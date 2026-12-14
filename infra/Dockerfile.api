@@ -10,10 +10,12 @@ WORKDIR /app
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml* tsconfig.base.json ./
 COPY packages/shared/package.json ./packages/shared/package.json
 COPY apps/api/package.json ./apps/api/package.json
-RUN pnpm install --frozen-lockfile || pnpm install
+COPY apps/web/package.json ./apps/web/package.json
+RUN pnpm install --frozen-lockfile
 
 FROM deps AS build
 WORKDIR /app
+ENV DATABASE_URL="postgresql://build:build@localhost:5432/build?schema=public"
 COPY packages/shared ./packages/shared
 COPY apps/api ./apps/api
 RUN pnpm --filter @potenza/shared build \

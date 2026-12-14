@@ -4,4 +4,6 @@ build
 coverage
 pnpm-lock.yaml
 apps/web/dev-dist
+playwright-report
+test-results
 docs/*.md

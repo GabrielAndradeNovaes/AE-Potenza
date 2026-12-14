@@ -10,7 +10,8 @@ Este arquivo define regras **obrigatórias e inegociáveis** para qualquer agent
 - `apps/web`: Frontend Vue 3 (`<script setup lang="ts">`), Vite, Vuetify 3, Pinia, Vue Router, TanStack Query, Chart.js e Vite PWA.
 - `packages/shared`: Pacote `@potenza/shared` com enums, tipos de contrato, constantes de domínio, regras puras (dinheiro/datas/LGPD) e schemas Zod.
 - `infra/`: Docker Compose (PostgreSQL 16 + Redis 7), Dockerfiles multi-stage e configuração Nginx.
-- `docs/`: Especificação completa (`01` a `08`). Mantenha os contratos em `docs/` sincronizados com qualquer alteração de API ou schema.
+- `docs/`: Especificação completa (`01` a `09`). Mantenha os contratos em `docs/` sincronizados com qualquer alteração de API ou schema.
+- `.github/workflows/ci.yml` e `commitlint.config.mjs`: Pipeline de CI/CD no GitHub Actions e validação de Conventional Commits.
 
 ---
 
@@ -98,3 +99,21 @@ pnpm --filter @potenza/api prisma:generate
 - Regras puras (financeiro, datas, LGPD, máquina de estados) → testes unitários em `packages/shared` e `apps/api`.
 - Qualquer novo endpoint → testes de integração cobrindo: sucesso, validação `422` RFC 7807, tentativa Anti-IDOR (`403 STORE_SCOPE_FORBIDDEN`) e **Payload Stripping** por perfil.
 - Fluxos críticos de UI → testes E2E Playwright + verificação de acessibilidade `@axe-core/playwright`.
+
+---
+
+## 7. Governança Git, Commits Semânticos e CI/CD (Obrigatório)
+
+Toda alteração ou entrega concluída neste repositório **DEVE** obrigatoriamente seguir este fluxo antes de ser considerada finalizada:
+
+1. **Validação Local Completa**: Executar e garantir exit code `0` em `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test` e `pnpm build` (além de `prisma:validate` e `prisma:generate` sempre que houver alteração de schema).
+2. **Auditoria de Arquivos Sensíveis**: Conferir `git status` e `git diff --cached` para assegurar que **nenhum arquivo sensível** (`.env`, chaves privadas VAPID/JWT, dumps SQL, certificados ou artefatos temporários) seja adicionado ao controle de versão.
+3. **Commits Semânticos (Conventional Commits)**: Toda mensagem de commit deve seguir estritamente o padrão `<tipo>(<escopo>): <descrição imperativa curta>`, validado por `commitlint.config.mjs` e pelo CI:
+   - Tipos permitidos: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`.
+   - Exemplos válidos:
+     - `ci(github): configurar workflow de CI e validacao de commits semanticos`
+     - `feat(reports): implementar dashboard executivo com agregacoes PostgreSQL`
+     - `feat(commissions): implementar fechamento quinzenal de comissoes e repasse Pix`
+     - `test(e2e): adicionar suite Playwright com auditoria WCAG axe-core`
+4. **Push Obrigatório para o GitHub**: Após cada entrega validada e commitada, executar `git push` para o repositório remoto (`origin main` ou branch ativa em caso de PR) para acionar automaticamente o pipeline do **GitHub Actions** (`.github/workflows/ci.yml`).
+   - **PROIBIDO** usar `git push --force` ou reescrever histórico na branch `main`.

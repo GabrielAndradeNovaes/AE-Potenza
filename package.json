@@ -17,6 +17,10 @@
     "format:check": "prettier --check .",
     "typecheck": "pnpm --filter @potenza/shared typecheck && pnpm --filter @potenza/api typecheck && pnpm --filter @potenza/web typecheck",
     "test": "pnpm -r test",
+    "test:e2e": "playwright test",
+    "test:e2e:report": "playwright show-report",
+    "commitlint": "commitlint --edit",
+    "commitlint:range": "commitlint --from HEAD~1 --to HEAD --verbose",
     "prisma:validate": "pnpm --filter @potenza/api prisma:validate",
     "prisma:generate": "pnpm --filter @potenza/api prisma:generate",
     "prisma:seed": "pnpm --filter @potenza/api prisma:seed",
@@ -25,7 +29,11 @@
     "infra:down": "docker compose -f infra/docker-compose.yml down"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.10.2",
+    "@commitlint/cli": "^19.8.0",
+    "@commitlint/config-conventional": "^19.8.0",
     "@eslint/js": "^9.22.0",
+    "@playwright/test": "^1.51.1",
     "eslint": "^9.22.0",
     "eslint-config-prettier": "^10.1.1",
     "eslint-plugin-vue": "^10.0.0",

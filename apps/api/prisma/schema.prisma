@@ -109,7 +109,8 @@ model Brand {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  stores Store[]
+  stores             Store[]
+  commissionClosings CommissionClosing[]
 
   @@map("brands")
 }
@@ -131,6 +132,7 @@ model Store {
   orderApprovals        OrderApproval[]
   commissionClosings    CommissionClosing[]
   commissionEntries     CommissionEntry[]
+  commissionEntryOrders CommissionEntryOrder[]
   notificationDeliveries NotificationDelivery[]
   auditLogs             AuditLog[]
 
@@ -176,6 +178,7 @@ model User {
   paidCommissionClosings   CommissionClosing[]    @relation("ClosingPaidBy")
   canceledCommissionClosings CommissionClosing[]  @relation("ClosingCanceledBy")
   paidCommissionEntries    CommissionEntry[]      @relation("CommissionEntryPaidBy")
+  reversedCommissionEntries CommissionEntry[]     @relation("CommissionEntryReversedBy")
   updatedCommissionSettings CommissionSetting[]   @relation("CommissionSettingUpdatedBy")
   auditLogs                AuditLog[]
 
@@ -260,8 +263,9 @@ model Vendor {
 
   vendorStores      VendorStore[]
   ordersAsAc        ServiceOrder[]    @relation("OrderVendorAc")
-  ordersAsVeic      ServiceOrder[]    @relation("OrderVendorVeic")
-  commissionEntries CommissionEntry[]
+  ordersAsVeic          ServiceOrder[]         @relation("OrderVendorVeic")
+  commissionEntries     CommissionEntry[]
+  commissionEntryOrders CommissionEntryOrder[]
 
   @@index([roleType, isActive])
   @@map("vendors")
@@ -355,8 +359,9 @@ model ServiceOrder {
   assignedInstaller User?              @relation("OrderAssignedInstaller", fields: [assignedInstallerId], references: [id], onDelete: Restrict)
   canceledBy        User?              @relation("OrderCanceledBy", fields: [canceledById], references: [id], onDelete: Restrict)
   items             ServiceOrderItem[]
-  approvals         OrderApproval[]
-  commissionEntries CommissionEntry[]
+  approvals             OrderApproval[]
+  commissionEntries     CommissionEntry[]
+  commissionEntryOrders CommissionEntryOrder[]
 
   // Indices compostos planejados para consultas quentes multi-loja
   @@index([storeId, status, serviceDate])
@@ -433,62 +438,104 @@ model CommissionSetting {
 }
 
 model CommissionClosing {
-  id                 String                  @id @default(uuid()) @db.Uuid
-  referenceCode      String                  @unique @map("reference_code") @db.VarChar(48)
-  storeId            String?                 @map("store_id") @db.Uuid
-  periodStart        DateTime                @map("period_start") @db.Date
-  periodEnd          DateTime                @map("period_end") @db.Date
-  status             CommissionClosingStatus @default(FECHADO)
-  totalAmount        Decimal                 @default(0.00) @map("total_amount") @db.Decimal(12, 2)
-  closedById         String                  @map("closed_by_id") @db.Uuid
-  paidAt             DateTime?               @map("paid_at") @db.Timestamptz(3)
-  paidById           String?                 @map("paid_by_id") @db.Uuid
-  canceledAt         DateTime?               @map("canceled_at") @db.Timestamptz(3)
-  canceledById       String?                 @map("canceled_by_id") @db.Uuid
-  cancellationReason String?                 @map("cancellation_reason") @db.Text
-  createdAt          DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt          DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id                      String                  @id @default(uuid()) @db.Uuid
+  referenceCode           String                  @unique @map("reference_code") @db.VarChar(48)
+  brandId                 String?                 @map("brand_id") @db.Uuid
+  storeId                 String?                 @map("store_id") @db.Uuid
+  periodStart             DateTime                @map("period_start") @db.Date
+  periodEnd               DateTime                @map("period_end") @db.Date
+  status                  CommissionClosingStatus @default(FECHADO)
+  totalAmount             Decimal                 @default(0.00) @map("total_amount") @db.Decimal(12, 2)
+  acRatePercentSnapshot   Decimal                 @default(5.00) @map("ac_rate_percent_snapshot") @db.Decimal(5, 2)
+  veicRatePercentSnapshot Decimal                 @default(2.00) @map("veic_rate_percent_snapshot") @db.Decimal(5, 2)
+  closedById              String                  @map("closed_by_id") @db.Uuid
+  paidAt                  DateTime?               @map("paid_at") @db.Timestamptz(3)
+  paidById                String?                 @map("paid_by_id") @db.Uuid
+  canceledAt              DateTime?               @map("canceled_at") @db.Timestamptz(3)
+  canceledById            String?                 @map("canceled_by_id") @db.Uuid
+  cancellationReason      String?                 @map("cancellation_reason") @db.Text
+  createdAt               DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt               DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  store      Store?            @relation(fields: [storeId], references: [id], onDelete: Restrict)
-  closedBy   User              @relation("ClosingClosedBy", fields: [closedById], references: [id], onDelete: Restrict)
-  paidBy     User?             @relation("ClosingPaidBy", fields: [paidById], references: [id], onDelete: Restrict)
-  canceledBy User?             @relation("ClosingCanceledBy", fields: [canceledById], references: [id], onDelete: Restrict)
-  entries    CommissionEntry[]
+  brand       Brand?                 @relation(fields: [brandId], references: [id], onDelete: Restrict)
+  store       Store?                 @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  closedBy    User                   @relation("ClosingClosedBy", fields: [closedById], references: [id], onDelete: Restrict)
+  paidBy      User?                  @relation("ClosingPaidBy", fields: [paidById], references: [id], onDelete: Restrict)
+  canceledBy  User?                  @relation("ClosingCanceledBy", fields: [canceledById], references: [id], onDelete: Restrict)
+  entries     CommissionEntry[]
+  entryOrders CommissionEntryOrder[]
 
+  @@index([brandId, periodStart, periodEnd])
   @@index([storeId, periodStart, periodEnd])
   @@index([status, createdAt(sort: Desc)])
   @@map("commission_closings")
 }
 
 model CommissionEntry {
-  id                 String                 @id @default(uuid()) @db.Uuid
-  closingId          String                 @map("closing_id") @db.Uuid
-  orderId            String                 @map("order_id") @db.Uuid
-  storeId            String                 @map("store_id") @db.Uuid
-  vendorId           String                 @map("vendor_id") @db.Uuid
-  vendorRole         CommissionVendorRole   @map("vendor_role")
-  vendorNameSnapshot String                 @map("vendor_name_snapshot") @db.VarChar(120)
-  pixKeyTypeSnapshot PixKeyType             @map("pix_key_type_snapshot")
-  pixKeySnapshot     String                 @map("pix_key_snapshot") @db.VarChar(160)
-  commissionAmount   Decimal                @map("commission_amount") @db.Decimal(12, 2)
-  payoutStatus       CommissionPayoutStatus @default(PENDENTE) @map("payout_status")
-  paidAt             DateTime?              @map("paid_at") @db.Timestamptz(3)
-  paidById           String?                @map("paid_by_id") @db.Uuid
-  paymentReference   String?                @map("payment_reference") @db.VarChar(120)
-  createdAt          DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt          DateTime               @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id                      String                 @id @default(uuid()) @db.Uuid
+  closingId               String                 @map("closing_id") @db.Uuid
+  orderId                 String?                @map("order_id") @db.Uuid
+  storeId                 String?                @map("store_id") @db.Uuid
+  vendorId                String                 @map("vendor_id") @db.Uuid
+  vendorRole              CommissionVendorRole   @map("vendor_role")
+  rolesSummary            String                 @default("AC") @map("roles_summary") @db.VarChar(32)
+  ordersCount             Int                    @default(1) @map("orders_count")
+  grossBaseAmount         Decimal                @default(0.00) @map("gross_base_amount") @db.Decimal(12, 2)
+  acRatePercentSnapshot   Decimal                @default(5.00) @map("ac_rate_percent_snapshot") @db.Decimal(5, 2)
+  veicRatePercentSnapshot Decimal                @default(2.00) @map("veic_rate_percent_snapshot") @db.Decimal(5, 2)
+  vendorNameSnapshot      String                 @map("vendor_name_snapshot") @db.VarChar(120)
+  pixKeyTypeSnapshot      PixKeyType             @map("pix_key_type_snapshot")
+  pixKeySnapshot          String                 @map("pix_key_snapshot") @db.VarChar(160)
+  commissionAmount        Decimal                @map("commission_amount") @db.Decimal(12, 2)
+  payoutStatus            CommissionPayoutStatus @default(PENDENTE) @map("payout_status")
+  paidAt                  DateTime?              @map("paid_at") @db.Timestamptz(3)
+  paidById                String?                @map("paid_by_id") @db.Uuid
+  paymentReference        String?                @map("payment_reference") @db.VarChar(120)
+  reversedAt              DateTime?              @map("reversed_at") @db.Timestamptz(3)
+  reversedById            String?                @map("reversed_by_id") @db.Uuid
+  reversedReason          String?                @map("reversed_reason") @db.Text
+  createdAt               DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt               DateTime               @updatedAt @map("updated_at") @db.Timestamptz(3)
 
-  closing CommissionClosing @relation(fields: [closingId], references: [id], onDelete: Restrict)
-  order   ServiceOrder      @relation(fields: [orderId], references: [id], onDelete: Restrict)
-  store   Store             @relation(fields: [storeId], references: [id], onDelete: Restrict)
-  vendor  Vendor            @relation(fields: [vendorId], references: [id], onDelete: Restrict)
-  paidBy  User?             @relation("CommissionEntryPaidBy", fields: [paidById], references: [id], onDelete: Restrict)
+  closing     CommissionClosing      @relation(fields: [closingId], references: [id], onDelete: Restrict)
+  order       ServiceOrder?          @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  store       Store?                 @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  vendor      Vendor                 @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+  paidBy      User?                  @relation("CommissionEntryPaidBy", fields: [paidById], references: [id], onDelete: Restrict)
+  reversedBy  User?                  @relation("CommissionEntryReversedBy", fields: [reversedById], references: [id], onDelete: Restrict)
+  entryOrders CommissionEntryOrder[]
 
-  @@unique([orderId, vendorId, vendorRole])
+  @@unique([closingId, vendorId, pixKeySnapshot])
   @@index([closingId, payoutStatus])
   @@index([vendorId, payoutStatus, createdAt(sort: Desc)])
   @@index([storeId, payoutStatus])
   @@map("commission_entries")
+}
+
+model CommissionEntryOrder {
+  id                  String               @id @default(uuid()) @db.Uuid
+  entryId             String               @map("entry_id") @db.Uuid
+  closingId           String               @map("closing_id") @db.Uuid
+  orderId             String               @map("order_id") @db.Uuid
+  storeId             String               @map("store_id") @db.Uuid
+  vendorId            String               @map("vendor_id") @db.Uuid
+  vendorRole          CommissionVendorRole @map("vendor_role")
+  orderGrossAmount    Decimal              @map("order_gross_amount") @db.Decimal(12, 2)
+  ratePercentSnapshot Decimal              @map("rate_percent_snapshot") @db.Decimal(5, 2)
+  commissionAmount    Decimal              @map("commission_amount") @db.Decimal(12, 2)
+  createdAt           DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  entry   CommissionEntry   @relation(fields: [entryId], references: [id], onDelete: Restrict)
+  closing CommissionClosing @relation(fields: [closingId], references: [id], onDelete: Restrict)
+  order   ServiceOrder      @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  store   Store             @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  vendor  Vendor            @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+
+  @@unique([orderId, vendorId, vendorRole])
+  @@index([entryId])
+  @@index([closingId])
+  @@index([storeId])
+  @@map("commission_entry_orders")
 }
 
 // -----------------------------------------------------------------------------

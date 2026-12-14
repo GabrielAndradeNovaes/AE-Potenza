@@ -1,7 +1,10 @@
 import { Module } from '@nestjs/common';
+import { CommissionsController } from './commissions.controller';
+import { CommissionsService } from './commissions.service';
 
-/**
- * Dominio Commissions (Sprint 5): Fechamento quinzenal/periodico de comissoes e repasse Pix.
- */
-@Module({})
+@Module({
+  controllers: [CommissionsController],
+  providers: [CommissionsService],
+  exports: [CommissionsService],
+})
 export class CommissionsModule {}

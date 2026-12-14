@@ -28,11 +28,19 @@ export interface NavItemConfig {
 
 export const NAV_ITEMS: NavItemConfig[] = [
   {
+    id: 'dashboard',
+    title: 'Dashboard Executivo',
+    to: '/dashboard',
+    icon: mdiViewDashboardOutline,
+    roles: [UserRole.GESTOR],
+    section: 'operacao',
+  },
+  {
     id: 'home',
     title: 'Visao Geral',
     to: '/',
     icon: mdiViewDashboardOutline,
-    roles: [UserRole.GESTOR, UserRole.VENDEDOR, UserRole.INSTALADOR, UserRole.CONSULTOR],
+    roles: [UserRole.VENDEDOR, UserRole.INSTALADOR, UserRole.CONSULTOR],
     section: 'operacao',
   },
   {
@@ -82,7 +90,6 @@ export const NAV_ITEMS: NavItemConfig[] = [
     icon: mdiCashMultiple,
     roles: [UserRole.GESTOR],
     section: 'gestao',
-    sprintTag: 'Sprint 5',
   },
   {
     id: 'vendors',

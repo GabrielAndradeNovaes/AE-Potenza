@@ -5,6 +5,8 @@ import FirstAccessView from '@/features/auth/FirstAccessView.vue';
 import LoginView from '@/features/auth/LoginView.vue';
 import BoardView from '@/features/board/BoardView.vue';
 import CatalogView from '@/features/catalog/CatalogView.vue';
+import CommissionsView from '@/features/commissions/CommissionsView.vue';
+import DashboardView from '@/features/dashboard/DashboardView.vue';
 import HomeView from '@/features/home/HomeView.vue';
 import UpcomingModuleView from '@/features/home/UpcomingModuleView.vue';
 import OrderCreateView from '@/features/orders/OrderCreateView.vue';
@@ -59,6 +61,17 @@ export const router = createRouter({
         title: 'Visao Geral',
         requiresAuth: true,
         layout: 'app',
+      },
+    },
+    {
+      path: '/dashboard',
+      name: 'dashboard',
+      component: DashboardView,
+      meta: {
+        title: 'Dashboard Executivo',
+        requiresAuth: true,
+        layout: 'app',
+        roles: [UserRole.GESTOR],
       },
     },
     {
@@ -143,13 +156,12 @@ export const router = createRouter({
     {
       path: '/commissions',
       name: 'commissions',
-      component: UpcomingModuleView,
+      component: CommissionsView,
       meta: {
         title: 'Comissoes & Pix',
         requiresAuth: true,
         layout: 'app',
         roles: [UserRole.GESTOR],
-        sprint: 'Sprint 5',
       },
     },
     {
@@ -203,9 +215,11 @@ router.beforeEach(async (to) => {
     document.title = `${to.meta.title} · AE Potenza`;
   }
 
+  const defaultRouteForUser = authStore.user?.role === UserRole.GESTOR ? '/dashboard' : '/';
+
   if (to.meta.public) {
     if (authStore.isAuthenticated) {
-      return authStore.mustChangePassword ? '/first-access' : '/';
+      return authStore.mustChangePassword ? '/first-access' : defaultRouteForUser;
     }
     return true;
   }
@@ -222,13 +236,17 @@ router.beforeEach(async (to) => {
   }
 
   if (!authStore.mustChangePassword && to.name === 'first-access') {
-    return '/';
+    return defaultRouteForUser;
+  }
+
+  if (to.name === 'home' && authStore.user?.role === UserRole.GESTOR) {
+    return '/dashboard';
   }
 
   if (to.meta.roles && to.meta.roles.length > 0 && !authStore.hasAnyRole(to.meta.roles)) {
     const uiStore = useUiStore();
     uiStore.notify('Seu perfil nao possui permissao para acessar esta area.', 'warning');
-    return '/';
+    return defaultRouteForUser;
   }
 
   return true;

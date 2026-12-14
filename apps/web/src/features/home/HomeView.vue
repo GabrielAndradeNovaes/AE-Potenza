@@ -132,10 +132,10 @@ const activeScopeSummary = computed(() => {
             <v-icon :icon="mdiCheckCircleOutline" size="18" color="success" aria-hidden="true" />
             <span>Status da Plataforma</span>
           </div>
-          <div class="text-subtitle-1 font-weight-bold mb-1">Sprint 3 Ativa</div>
+          <div class="text-subtitle-1 font-weight-bold mb-1">Plataforma Operacional Ativa</div>
           <p class="text-body-2 text-medium-emphasis mb-0">
-            Inbox de Aprovacoes &lt; 36h, Kanban de Patio + Modo TV, WebSockets em tempo real e Web
-            Push PWA ativos.
+            Agendamentos com validacao de prazo, Patio Kanban + Modo TV, WebSockets em tempo real e
+            notificacoes corporativas ativos.
           </p>
         </v-card>
       </v-col>

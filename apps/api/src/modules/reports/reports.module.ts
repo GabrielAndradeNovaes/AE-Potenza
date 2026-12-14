@@ -1,7 +1,10 @@
 import { Module } from '@nestjs/common';
+import { ReportsController } from './reports.controller';
+import { ReportsService } from './reports.service';
 
-/**
- * Dominio Reports (Sprint 6): Dashboard Executivo agregado no Postgres e exports CSV/PDF A4 Paisagem.
- */
-@Module({})
+@Module({
+  controllers: [ReportsController],
+  providers: [ReportsService],
+  exports: [ReportsService],
+})
 export class ReportsModule {}

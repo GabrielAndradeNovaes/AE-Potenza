@@ -88,3 +88,64 @@ export function calculateOrderFinancials(
     marginPercent,
   };
 }
+
+/**
+ * Converte um percentual decimal canonico (0.00 a 100.00, ex.: "5.00" ou "2.5")
+ * para basis points inteiros (1% = 100 bps, 100% = 10000 bps) sem ponto flutuante.
+ */
+export function parsePercentToBasisPoints(percentValue: string): number {
+  const trimmed = percentValue.trim();
+  if (!DECIMAL_MONEY_REGEX.test(trimmed)) {
+    throw new Error(`Percentual invalido: "${percentValue}"`);
+  }
+  const [wholePart, fractionalPart = ''] = trimmed.split('.');
+  const bps = Number(wholePart) * 100 + Number(fractionalPart.padEnd(2, '0'));
+  if (!Number.isSafeInteger(bps) || bps < 0 || bps > 10000) {
+    throw new Error(`Percentual fora do intervalo permitido (0.00 a 100.00): "${percentValue}"`);
+  }
+  return bps;
+}
+
+/**
+ * Calcula comissao em centavos inteiros com arredondamento HALF_UP.
+ * Exemplo: grossCents = 100000 (R$ 1000,00) e ratePercent = "5.00" -> 5000 (R$ 50,00).
+ */
+export function calculateCommissionCents(grossCents: number, ratePercent: string): number {
+  if (!Number.isSafeInteger(grossCents) || grossCents < 0) {
+    throw new Error(`Valor bruto em centavos invalido: ${grossCents}`);
+  }
+  const bps = parsePercentToBasisPoints(ratePercent);
+  return Math.floor((grossCents * bps + 5000) / 10000);
+}
+
+/**
+ * Calcula participacao percentual (0.00 a 100.00) em aritmetica inteira (HALF_UP).
+ */
+export function calculateRatioPercent(numerator: number, denominator: number): string {
+  if (denominator <= 0 || numerator <= 0) {
+    return '0.00';
+  }
+  const bps = Math.floor((numerator * 10000 + Math.floor(denominator / 2)) / denominator);
+  const whole = Math.floor(bps / 100);
+  const fraction = String(bps % 100).padStart(2, '0');
+  return `${whole}.${fraction}`;
+}
+
+/**
+ * Calcula variacao percentual frente ao periodo anterior (ex.: +12.50 ou -8.33).
+ * Retorna null quando ambos os periodos sao zero.
+ */
+export function calculatePeriodDeltaPercent(
+  currentCents: number,
+  previousCents: number,
+): number | null {
+  if (previousCents === 0) {
+    if (currentCents === 0) return null;
+    return 100;
+  }
+  const diff = currentCents - previousCents;
+  const sign = diff < 0 ? -1 : 1;
+  const absDiff = Math.abs(diff);
+  const bps = Math.floor((absDiff * 10000 + Math.floor(previousCents / 2)) / previousCents);
+  return Number(((sign * bps) / 100).toFixed(2));
+}

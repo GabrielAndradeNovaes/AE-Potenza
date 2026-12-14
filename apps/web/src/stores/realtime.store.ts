@@ -47,6 +47,7 @@ export const useRealtimeStore = defineStore('realtime', () => {
           void registeredQueryClient.invalidateQueries({ queryKey: ['board'] });
           void registeredQueryClient.invalidateQueries({ queryKey: ['orders'] });
           void registeredQueryClient.invalidateQueries({ queryKey: ['approvals'] });
+          void registeredQueryClient.invalidateQueries({ queryKey: ['reports'] });
         }
       },
       onOrderEvent: () => {
@@ -54,6 +55,7 @@ export const useRealtimeStore = defineStore('realtime', () => {
         if (registeredQueryClient) {
           void registeredQueryClient.invalidateQueries({ queryKey: ['board'] });
           void registeredQueryClient.invalidateQueries({ queryKey: ['orders'] });
+          void registeredQueryClient.invalidateQueries({ queryKey: ['reports'] });
         }
       },
       onApprovalEvent: (eventName, payload) => {
@@ -64,6 +66,7 @@ export const useRealtimeStore = defineStore('realtime', () => {
           void registeredQueryClient.invalidateQueries({ queryKey: ['approvals'] });
           void registeredQueryClient.invalidateQueries({ queryKey: ['orders'] });
           void registeredQueryClient.invalidateQueries({ queryKey: ['board'] });
+          void registeredQueryClient.invalidateQueries({ queryKey: ['reports'] });
         }
 
         if (eventName === 'approval:requested' && role === UserRole.GESTOR) {

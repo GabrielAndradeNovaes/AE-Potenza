@@ -7,17 +7,23 @@ import {
   UserRole,
   BoardSlaLevel,
   buildWhatsAppOrderMessage,
+  calculateCommissionCents,
   calculateOrderFinancials,
+  calculatePeriodDeltaPercent,
+  calculateRatioPercent,
   detectPixKeyType,
   evaluateBoardSla,
   evaluatePasswordStrength,
   formatCentsToDecimal,
   formatCpf,
+  getCurrentMonthRangeInSaoPaulo,
+  getPreviousEqualDateRange,
   isValidCpf,
   maskCpf,
   maskEmail,
   maskPixKey,
   parseDecimalToCents,
+  parsePercentToBasisPoints,
   sanitizeCsvCell,
   validateOrderSchedule,
 } from '../index';
@@ -244,5 +250,30 @@ describe('Board SLA evaluation (America/Sao_Paulo)', () => {
     });
     expect(done.slaLevel).toBe(BoardSlaLevel.DONE);
     expect(done.isOverdue).toBe(false);
+  });
+});
+
+describe('Sprint 4 commission math & reporting period helpers', () => {
+  it('calculates commissions in exact integer cents with HALF_UP rounding', () => {
+    expect(parsePercentToBasisPoints('5.00')).toBe(500);
+    expect(parsePercentToBasisPoints('2.5')).toBe(250);
+    expect(calculateCommissionCents(100000, '5.00')).toBe(5000);
+    expect(calculateCommissionCents(100000, '2.00')).toBe(2000);
+    // 33.33 * 5.00% = 1.6665 -> HALF_UP = 1.67 (167 cents)
+    expect(calculateCommissionCents(3333, '5.00')).toBe(167);
+    // 0.10 * 5.00% = 0.005 -> HALF_UP = 0.01 (1 cent)
+    expect(calculateCommissionCents(10, '5.00')).toBe(1);
+    expect(calculateRatioPercent(30000, 100000)).toBe('30.00');
+    expect(calculatePeriodDeltaPercent(120000, 100000)).toBe(20);
+    expect(calculatePeriodDeltaPercent(80000, 100000)).toBe(-20);
+    expect(calculatePeriodDeltaPercent(0, 0)).toBeNull();
+  });
+
+  it('computes month and equal-length previous periods accurately', () => {
+    const month = getCurrentMonthRangeInSaoPaulo(new Date('2026-02-15T15:00:00.000Z'));
+    expect(month).toEqual({ startDate: '2026-02-01', endDate: '2026-02-28' });
+
+    const prevFortnight = getPreviousEqualDateRange('2026-12-16', '2026-12-30');
+    expect(prevFortnight).toEqual({ startDate: '2026-12-01', endDate: '2026-12-15' });
   });
 });

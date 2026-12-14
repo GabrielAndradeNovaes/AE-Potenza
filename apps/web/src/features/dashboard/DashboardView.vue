@@ -1,0 +1,766 @@
+<script setup lang="ts">
+import {
+  mdiAlertCircleOutline,
+  mdiBellAlertOutline,
+  mdiCashMultiple,
+  mdiChartBar,
+  mdiCheckCircleOutline,
+  mdiClockAlertOutline,
+  mdiGiftOutline,
+  mdiMinus,
+  mdiOpenInNew,
+  mdiRefresh,
+  mdiShieldAlertOutline,
+  mdiTableEye,
+  mdiTrendingDown,
+  mdiTrendingUp,
+} from '@mdi/js';
+import {
+  formatCentsToBrl,
+  getCurrentMonthRangeInSaoPaulo,
+  parseDecimalToCents,
+} from '@potenza/shared';
+import { useQuery } from '@tanstack/vue-query';
+import {
+  BarElement,
+  CategoryScale,
+  type ChartData,
+  Chart as ChartJS,
+  type ChartOptions,
+  Legend,
+  LinearScale,
+  Title,
+  Tooltip,
+} from 'chart.js';
+import { computed, ref } from 'vue';
+import { Bar } from 'vue-chartjs';
+import WebPushBanner from '@/features/notifications/WebPushBanner.vue';
+import OrderDetailDrawer from '@/features/orders/OrderDetailDrawer.vue';
+import { formatIsoDateBr } from '@/features/orders/order-status.meta';
+import { ApiError } from '@/services/api-client';
+import { getDashboardReportApi } from '@/services/reports.api';
+import { useScopeStore } from '@/stores/scope.store';
+
+ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend);
+
+type PeriodPreset = 'month' | 'first-half' | 'second-half' | 'custom';
+type RevenueGrouping = 'brand' | 'store';
+
+const scopeStore = useScopeStore();
+
+const initialMonth = getCurrentMonthRangeInSaoPaulo();
+const periodPreset = ref<PeriodPreset>('month');
+const startDate = ref(initialMonth.startDate);
+const endDate = ref(initialMonth.endDate);
+const revenueGrouping = ref<RevenueGrouping>('brand');
+const showRevenueTable = ref(false);
+const showCourtesyTable = ref(false);
+const drawerOrderId = ref<string | null>(null);
+
+function applyPeriodPreset(preset: PeriodPreset): void {
+  periodPreset.value = preset;
+  if (preset === 'custom') return;
+  const month = getCurrentMonthRangeInSaoPaulo();
+  const ym = month.startDate.slice(0, 7);
+  if (preset === 'month') {
+    startDate.value = month.startDate;
+    endDate.value = month.endDate;
+  } else if (preset === 'first-half') {
+    startDate.value = `${ym}-01`;
+    endDate.value = `${ym}-15`;
+  } else {
+    startDate.value = `${ym}-16`;
+    endDate.value = month.endDate;
+  }
+}
+
+const queryFilters = computed(() => ({
+  startDate: startDate.value,
+  endDate: endDate.value,
+  brandId: scopeStore.activeBrandIdFilter,
+  storeId: scopeStore.activeStoreIdFilter,
+}));
+
+const {
+  data: report,
+  isLoading,
+  isFetching,
+  isError,
+  error,
+  refetch,
+} = useQuery({
+  queryKey: ['reports', 'dashboard', queryFilters],
+  queryFn: () => getDashboardReportApi(queryFilters.value),
+});
+
+function formatMoney(val: string | undefined): string {
+  if (!val) return 'R$ 0,00';
+  try {
+    return formatCentsToBrl(parseDecimalToCents(val));
+  } catch {
+    return 'R$ 0,00';
+  }
+}
+
+function toChartNumber(val: string): number {
+  return parseDecimalToCents(val) / 100;
+}
+
+const errorMessage = computed(() => {
+  if (!isError.value) return null;
+  const err = error.value;
+  return err instanceof ApiError ? err.detail : 'Nao foi possivel carregar o Dashboard Executivo.';
+});
+
+const revenueSeriesRows = computed(() => {
+  if (!report.value) return [];
+  if (revenueGrouping.value === 'brand') {
+    return report.value.byBrand.map((item) => ({
+      key: item.brandId,
+      label: item.brandName,
+      grossRevenue: item.grossRevenue,
+      rcTotal: item.rcTotal,
+      netProfit: item.netProfit,
+      marginPct: item.marginPct,
+      salesCount: item.salesCount,
+      courtesyCount: item.courtesyCount,
+    }));
+  }
+  return report.value.byStore.map((item) => ({
+    key: item.storeId,
+    label: item.storeName,
+    grossRevenue: item.grossRevenue,
+    rcTotal: item.rcTotal,
+    netProfit: item.netProfit,
+    marginPct: item.marginPct,
+    salesCount: item.salesCount,
+    courtesyCount: item.courtesyCount,
+  }));
+});
+
+const revenueChartData = computed<ChartData<'bar'>>(() => ({
+  labels: revenueSeriesRows.value.map((r) => r.label),
+  datasets: [
+    {
+      label: 'Faturamento Bruto (R$)',
+      data: revenueSeriesRows.value.map((r) => toChartNumber(r.grossRevenue)),
+      backgroundColor: '#0F172A',
+      borderRadius: 4,
+    },
+    {
+      label: 'Lucro Liquido (R$)',
+      data: revenueSeriesRows.value.map((r) => toChartNumber(r.netProfit)),
+      backgroundColor: '#C2410C',
+      borderRadius: 4,
+    },
+  ],
+}));
+
+const revenueChartOptions: ChartOptions<'bar'> = {
+  responsive: true,
+  maintainAspectRatio: false,
+  plugins: {
+    legend: {
+      position: 'bottom',
+      labels: { boxWidth: 12, usePointStyle: true },
+    },
+    tooltip: {
+      callbacks: {
+        label: (ctx) => {
+          const val = typeof ctx.parsed.y === 'number' ? ctx.parsed.y : 0;
+          return `${ctx.dataset.label}: ${new Intl.NumberFormat('pt-BR', {
+            style: 'currency',
+            currency: 'BRL',
+          }).format(val)}`;
+        },
+      },
+    },
+  },
+  scales: {
+    y: {
+      beginAtZero: true,
+      ticks: {
+        callback: (value) =>
+          new Intl.NumberFormat('pt-BR', {
+            style: 'currency',
+            currency: 'BRL',
+            maximumFractionDigits: 0,
+          }).format(Number(value)),
+      },
+    },
+  },
+};
+
+const courtesyChartData = computed<ChartData<'bar'>>(() => {
+  const rows = report.value?.byBrand ?? [];
+  return {
+    labels: rows.map((b) => b.brandName),
+    datasets: [
+      {
+        label: 'O.S. Venda (Margem 30%)',
+        data: rows.map((b) => b.salesCount),
+        backgroundColor: '#1E293B',
+        borderRadius: 4,
+      },
+      {
+        label: 'O.S. Cortesia (Margem 0%)',
+        data: rows.map((b) => b.courtesyCount),
+        backgroundColor: '#EA580C',
+        borderRadius: 4,
+      },
+    ],
+  };
+});
+
+const courtesyChartOptions: ChartOptions<'bar'> = {
+  responsive: true,
+  maintainAspectRatio: false,
+  plugins: {
+    legend: {
+      position: 'bottom',
+      labels: { boxWidth: 12, usePointStyle: true },
+    },
+  },
+  scales: {
+    x: { stacked: true },
+    y: {
+      stacked: true,
+      beginAtZero: true,
+      ticks: { precision: 0 },
+    },
+  },
+};
+
+const deltaMeta = computed(() => {
+  const delta = report.value?.kpis.previousPeriodDeltaPct;
+  if (delta === null || delta === undefined) {
+    return { text: 'Sem base anterior', color: 'secondary', icon: mdiMinus };
+  }
+  if (delta > 0) {
+    return { text: `+${delta.toFixed(1)}% vs. anterior`, color: 'success', icon: mdiTrendingUp };
+  }
+  if (delta < 0) {
+    return { text: `${delta.toFixed(1)}% vs. anterior`, color: 'error', icon: mdiTrendingDown };
+  }
+  return { text: '0.0% vs. anterior', color: 'secondary', icon: mdiMinus };
+});
+
+function formatHoursRemaining(hours: number, isOverdue: boolean): string {
+  if (isOverdue) {
+    return `Atrasada ${Math.abs(hours).toFixed(1)}h`;
+  }
+  return `Restam ${hours.toFixed(1)}h`;
+}
+</script>
+
+<template>
+  <section aria-labelledby="dashboard-heading">
+    <div class="d-flex flex-wrap align-center justify-space-between ga-4 mb-5">
+      <div>
+        <h1 id="dashboard-heading" class="text-h5 font-weight-bold mb-1">Dashboard Executivo</h1>
+        <p class="text-body-2 text-medium-emphasis mb-0">
+          Indicadores financeiros e operacionais consolidados no PostgreSQL (fuso
+          America/Sao_Paulo).
+        </p>
+      </div>
+
+      <div class="d-flex flex-wrap align-center ga-2">
+        <v-btn
+          variant="outlined"
+          color="secondary"
+          :prepend-icon="mdiRefresh"
+          :loading="isFetching"
+          class="potenza-touch-target"
+          @click="refetch()"
+        >
+          Atualizar
+        </v-btn>
+      </div>
+    </div>
+
+    <WebPushBanner class="mb-5" />
+
+    <!-- Filtros rapidos de periodo -->
+    <v-card class="pa-4 mb-5">
+      <div class="d-flex flex-wrap align-center justify-space-between ga-3">
+        <v-btn-toggle
+          :model-value="periodPreset"
+          mandatory
+          color="primary"
+          variant="outlined"
+          density="comfortable"
+          aria-label="Selecionar periodo rapido do dashboard"
+          @update:model-value="applyPeriodPreset($event as PeriodPreset)"
+        >
+          <v-btn value="month" class="text-none">Mes Atual</v-btn>
+          <v-btn value="first-half" class="text-none">1a Quinzena</v-btn>
+          <v-btn value="second-half" class="text-none">2a Quinzena</v-btn>
+          <v-btn value="custom" class="text-none">Personalizado</v-btn>
+        </v-btn-toggle>
+
+        <div class="d-flex flex-wrap align-center ga-2">
+          <v-text-field
+            v-model="startDate"
+            type="date"
+            label="Inicio"
+            density="compact"
+            hide-details
+            style="min-width: 155px"
+            @update:model-value="periodPreset = 'custom'"
+          />
+          <v-text-field
+            v-model="endDate"
+            type="date"
+            label="Fim"
+            density="compact"
+            hide-details
+            style="min-width: 155px"
+            @update:model-value="periodPreset = 'custom'"
+          />
+        </div>
+      </div>
+    </v-card>
+
+    <v-alert v-if="errorMessage" type="error" variant="tonal" class="mb-5" role="alert">
+      {{ errorMessage }}
+    </v-alert>
+
+    <!-- 5 Cartoes KPI Executivos -->
+    <v-row v-if="isLoading" class="mb-4">
+      <v-col v-for="n in 5" :key="n" cols="12" sm="6" lg="4" xl="2">
+        <v-skeleton-loader type="article" class="potenza-card" />
+      </v-col>
+    </v-row>
+
+    <v-row v-else-if="report" class="mb-5">
+      <!-- KPI 1: Faturamento Bruto -->
+      <v-col cols="12" sm="6" md="4" xl="2">
+        <v-card class="pa-4 h-100">
+          <div class="d-flex align-center justify-space-between mb-2">
+            <span class="text-caption text-medium-emphasis font-weight-semibold">
+              Faturamento Bruto
+            </span>
+            <v-icon :icon="mdiCashMultiple" size="18" color="secondary" aria-hidden="true" />
+          </div>
+          <div class="text-h6 font-weight-bold tabular-nums mb-2">
+            {{ formatMoney(report.kpis.grossRevenue) }}
+          </div>
+          <v-chip
+            size="x-small"
+            :color="deltaMeta.color"
+            :prepend-icon="deltaMeta.icon"
+            variant="tonal"
+            class="font-weight-semibold tabular-nums"
+          >
+            {{ deltaMeta.text }}
+          </v-chip>
+          <div class="text-caption text-medium-emphasis mt-2 tabular-nums">
+            {{ report.kpis.totalOrders }} O.S. ativas no periodo
+          </div>
+        </v-card>
+      </v-col>
+
+      <!-- KPI 2: Valor RC -->
+      <v-col cols="12" sm="6" md="4" xl="2">
+        <v-card class="pa-4 h-100">
+          <div class="d-flex align-center justify-space-between mb-2">
+            <span class="text-caption text-medium-emphasis font-weight-semibold">Valor RC</span>
+            <v-icon :icon="mdiChartBar" size="18" color="secondary" aria-hidden="true" />
+          </div>
+          <div class="text-h6 font-weight-bold tabular-nums mb-2">
+            {{ formatMoney(report.kpis.rcTotal) }}
+          </div>
+          <div class="text-caption text-medium-emphasis tabular-nums">
+            70% sobre vendas ({{ report.kpis.salesCount }} O.S.) + 100% em cortesias
+          </div>
+        </v-card>
+      </v-col>
+
+      <!-- KPI 3: Margem Liquida -->
+      <v-col cols="12" sm="6" md="4" xl="3">
+        <v-card class="pa-4 h-100">
+          <div class="d-flex align-center justify-space-between mb-2">
+            <span class="text-caption text-medium-emphasis font-weight-semibold">
+              Margem Liquida (Lucro)
+            </span>
+            <v-icon :icon="mdiCheckCircleOutline" size="18" color="success" aria-hidden="true" />
+          </div>
+          <div class="text-h6 font-weight-bold text-success tabular-nums mb-2">
+            {{ formatMoney(report.kpis.netProfit) }}
+          </div>
+          <v-chip
+            size="x-small"
+            color="success"
+            variant="tonal"
+            class="font-weight-semibold tabular-nums"
+          >
+            Margem efetiva: {{ report.kpis.marginPct }}%
+          </v-chip>
+        </v-card>
+      </v-col>
+
+      <!-- KPI 4: Impacto de Cortesias -->
+      <v-col cols="12" sm="6" md="6" xl="3">
+        <v-card class="pa-4 h-100">
+          <div class="d-flex align-center justify-space-between mb-2">
+            <span class="text-caption text-medium-emphasis font-weight-semibold">
+              Impacto de Cortesias
+            </span>
+            <v-icon :icon="mdiGiftOutline" size="18" color="primary-accent" aria-hidden="true" />
+          </div>
+          <div class="text-h6 font-weight-bold tabular-nums mb-2">
+            {{ formatMoney(report.kpis.courtesyRcTotal) }}
+          </div>
+          <v-chip
+            size="x-small"
+            :color="report.kpis.courtesyCount > 0 ? 'warning' : 'secondary'"
+            variant="tonal"
+            class="font-weight-semibold tabular-nums"
+          >
+            {{ report.kpis.courtesyCount }} O.S. ({{ report.kpis.courtesySharePct }}% do volume)
+          </v-chip>
+          <div class="text-caption text-medium-emphasis mt-2">Custo absorvido (margem 0%)</div>
+        </v-card>
+      </v-col>
+
+      <!-- KPI 5: Alertas de SLA & Aprovacoes -->
+      <v-col cols="12" sm="12" md="6" xl="2">
+        <v-card class="pa-4 h-100">
+          <div class="d-flex align-center justify-space-between mb-2">
+            <span class="text-caption text-medium-emphasis font-weight-semibold">
+              Alertas Operacionais
+            </span>
+            <v-icon
+              :icon="mdiShieldAlertOutline"
+              size="18"
+              :color="report.kpis.criticalSlaCount > 0 ? 'error' : 'secondary'"
+              aria-hidden="true"
+            />
+          </div>
+          <div class="d-flex align-baseline ga-2 mb-2">
+            <span class="text-h6 font-weight-bold tabular-nums">
+              {{ report.kpis.criticalSlaCount }}
+            </span>
+            <span class="text-caption text-medium-emphasis">SLA critico (&lt; 2h)</span>
+          </div>
+          <div class="text-caption font-weight-semibold tabular-nums">
+            {{ report.kpis.pendingApprovalsCount }} aprovacao(oes) &lt; 36h pendente(s)
+          </div>
+        </v-card>
+      </v-col>
+    </v-row>
+
+    <!-- Graficos Principais + Painel Lateral de Alertas -->
+    <v-row v-if="report">
+      <v-col cols="12" lg="8">
+        <!-- Grafico 1: Faturamento vs Lucro Liquido -->
+        <v-card class="pa-5 mb-5">
+          <div class="d-flex flex-wrap align-center justify-space-between ga-3 mb-4">
+            <div>
+              <h2 class="text-subtitle-1 font-weight-bold">Faturamento vs. Lucro Liquido</h2>
+              <p class="text-caption text-medium-emphasis mb-0">
+                Comparativo financeiro consolidado de
+                {{ formatIsoDateBr(report.period.startDate) }} a
+                {{ formatIsoDateBr(report.period.endDate) }} (exclui O.S. canceladas).
+              </p>
+            </div>
+            <div class="d-flex align-center ga-2">
+              <v-btn-toggle
+                v-model="revenueGrouping"
+                mandatory
+                density="compact"
+                color="primary"
+                variant="outlined"
+                aria-label="Agrupar grafico por bandeira ou loja"
+              >
+                <v-btn value="brand" size="small" class="text-none">Por Bandeira</v-btn>
+                <v-btn value="store" size="small" class="text-none">Por Loja</v-btn>
+              </v-btn-toggle>
+              <v-btn
+                size="small"
+                variant="text"
+                :prepend-icon="mdiTableEye"
+                class="text-none"
+                @click="showRevenueTable = !showRevenueTable"
+              >
+                {{ showRevenueTable ? 'Ocultar tabela' : 'Ver tabela' }}
+              </v-btn>
+            </div>
+          </div>
+
+          <div
+            v-if="revenueSeriesRows.length === 0"
+            class="text-body-2 text-medium-emphasis py-10 text-center"
+          >
+            Nenhuma O.S. ativa encontrada neste periodo e escopo.
+          </div>
+          <div
+            v-else
+            class="chart-container"
+            role="img"
+            :aria-label="`Grafico de barras comparando Faturamento Bruto e Lucro Liquido ${revenueGrouping === 'brand' ? 'por bandeira' : 'por loja'} com ${revenueSeriesRows.length} itens.`"
+          >
+            <Bar :data="revenueChartData" :options="revenueChartOptions" />
+          </div>
+
+          <div v-if="showRevenueTable && revenueSeriesRows.length > 0" class="mt-4 overflow-x-auto">
+            <v-table density="compact">
+              <thead>
+                <tr>
+                  <th scope="col">{{ revenueGrouping === 'brand' ? 'Bandeira' : 'Loja' }}</th>
+                  <th scope="col" class="text-right">Faturamento</th>
+                  <th scope="col" class="text-right">Valor RC</th>
+                  <th scope="col" class="text-right">Lucro Liquido</th>
+                  <th scope="col" class="text-right">Margem</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="row in revenueSeriesRows" :key="row.key">
+                  <td class="font-weight-medium">{{ row.label }}</td>
+                  <td class="text-right tabular-nums">{{ formatMoney(row.grossRevenue) }}</td>
+                  <td class="text-right tabular-nums">{{ formatMoney(row.rcTotal) }}</td>
+                  <td class="text-right tabular-nums text-success font-weight-semibold">
+                    {{ formatMoney(row.netProfit) }}
+                  </td>
+                  <td class="text-right tabular-nums">{{ row.marginPct }}%</td>
+                </tr>
+              </tbody>
+            </v-table>
+          </div>
+        </v-card>
+
+        <!-- Grafico 2: Venda vs Cortesia por Bandeira -->
+        <v-card class="pa-5 mb-5">
+          <div class="d-flex flex-wrap align-center justify-space-between ga-3 mb-4">
+            <div>
+              <h2 class="text-subtitle-1 font-weight-bold">Venda vs. Cortesia por Bandeira</h2>
+              <p class="text-caption text-medium-emphasis mb-0">
+                Monitoramento de erosao de margem por volume de cortesias (margem 0%).
+              </p>
+            </div>
+            <v-btn
+              size="small"
+              variant="text"
+              :prepend-icon="mdiTableEye"
+              class="text-none"
+              @click="showCourtesyTable = !showCourtesyTable"
+            >
+              {{ showCourtesyTable ? 'Ocultar tabela' : 'Ver tabela' }}
+            </v-btn>
+          </div>
+
+          <div
+            v-if="report.byBrand.length === 0"
+            class="text-body-2 text-medium-emphasis py-10 text-center"
+          >
+            Sem dados de bandeiras para o periodo selecionado.
+          </div>
+          <div
+            v-else
+            class="chart-container"
+            role="img"
+            :aria-label="`Grafico de barras empilhadas comparando quantidade de O.S. de Venda e Cortesia em ${report.byBrand.length} bandeiras.`"
+          >
+            <Bar :data="courtesyChartData" :options="courtesyChartOptions" />
+          </div>
+
+          <div v-if="showCourtesyTable && report.byBrand.length > 0" class="mt-4 overflow-x-auto">
+            <v-table density="compact">
+              <thead>
+                <tr>
+                  <th scope="col">Bandeira</th>
+                  <th scope="col" class="text-right">Vendas</th>
+                  <th scope="col" class="text-right">Cortesias</th>
+                  <th scope="col" class="text-right">Margem Efetiva</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="brand in report.byBrand" :key="brand.brandId">
+                  <td class="font-weight-medium">{{ brand.brandName }}</td>
+                  <td class="text-right tabular-nums">{{ brand.salesCount }}</td>
+                  <td class="text-right tabular-nums">{{ brand.courtesyCount }}</td>
+                  <td class="text-right tabular-nums">{{ brand.marginPct }}%</td>
+                </tr>
+              </tbody>
+            </v-table>
+          </div>
+        </v-card>
+
+        <!-- Rankings Top 5 Servicos e Top 5 Vendedores AC -->
+        <v-row>
+          <v-col cols="12" md="6">
+            <v-card class="pa-5 h-100">
+              <h2 class="text-subtitle-1 font-weight-bold mb-3">Top 5 Servicos no Periodo</h2>
+              <div v-if="report.topServices.length === 0" class="text-body-2 text-medium-emphasis">
+                Nenhum servico registrado no periodo.
+              </div>
+              <v-list v-else density="compact" class="pa-0">
+                <v-list-item
+                  v-for="svc in report.topServices"
+                  :key="svc.serviceId"
+                  class="px-0 border-b"
+                >
+                  <v-list-item-title class="text-body-2 font-weight-medium">
+                    {{ svc.serviceName }}
+                  </v-list-item-title>
+                  <v-list-item-subtitle class="text-caption tabular-nums">
+                    {{ svc.serviceCode }} · {{ svc.category }} · {{ svc.quantity }} un.
+                  </v-list-item-subtitle>
+                  <template #append>
+                    <span class="text-body-2 font-weight-bold tabular-nums">
+                      {{ formatMoney(svc.grossRevenue) }}
+                    </span>
+                  </template>
+                </v-list-item>
+              </v-list>
+            </v-card>
+          </v-col>
+
+          <v-col cols="12" md="6">
+            <v-card class="pa-5 h-100">
+              <h2 class="text-subtitle-1 font-weight-bold mb-3">Top 5 Vendedores AC</h2>
+              <div v-if="report.topSellers.length === 0" class="text-body-2 text-medium-emphasis">
+                Nenhum vendedor AC vinculado no periodo.
+              </div>
+              <v-list v-else density="compact" class="pa-0">
+                <v-list-item
+                  v-for="seller in report.topSellers"
+                  :key="seller.vendorId"
+                  class="px-0 border-b"
+                >
+                  <v-list-item-title class="text-body-2 font-weight-medium">
+                    {{ seller.vendorName }}
+                  </v-list-item-title>
+                  <v-list-item-subtitle class="text-caption tabular-nums">
+                    {{ seller.ordersCount }} O.S. no periodo
+                  </v-list-item-subtitle>
+                  <template #append>
+                    <span class="text-body-2 font-weight-bold tabular-nums">
+                      {{ formatMoney(seller.grossRevenue) }}
+                    </span>
+                  </template>
+                </v-list-item>
+              </v-list>
+            </v-card>
+          </v-col>
+        </v-row>
+      </v-col>
+
+      <!-- Painel Lateral: Pendencias < 36h e SLA Critico -->
+      <v-col cols="12" lg="4">
+        <v-card class="pa-5 mb-5">
+          <div class="d-flex align-center justify-space-between mb-3">
+            <div class="d-flex align-center ga-2">
+              <v-icon
+                :icon="mdiBellAlertOutline"
+                size="20"
+                color="primary-accent"
+                aria-hidden="true"
+              />
+              <h2 class="text-subtitle-1 font-weight-bold">Aprovacoes Pendentes (&lt; 36h)</h2>
+            </div>
+            <v-btn
+              to="/approvals"
+              size="small"
+              variant="text"
+              color="primary"
+              :append-icon="mdiOpenInNew"
+              class="text-none"
+            >
+              Inbox
+            </v-btn>
+          </div>
+
+          <div
+            v-if="report.pendingApprovals.length === 0"
+            class="text-body-2 text-medium-emphasis py-4"
+          >
+            Nenhuma aprovacao urgente pendente no escopo selecionado.
+          </div>
+          <v-list v-else density="comfortable" class="pa-0">
+            <v-list-item
+              v-for="item in report.pendingApprovals"
+              :key="item.approvalId"
+              :to="`/approvals?orderId=${item.orderId}`"
+              class="px-2 rounded mb-2 border"
+            >
+              <v-list-item-title class="text-body-2 font-weight-semibold">
+                O.S. #{{ item.orderNumber }} · {{ item.vehicleModel }}
+              </v-list-item-title>
+              <v-list-item-subtitle class="text-caption">
+                {{ item.storeName }} · Entrega {{ formatIsoDateBr(item.deliveryDate) }}
+                {{ item.deliveryTime }}
+              </v-list-item-subtitle>
+              <template #append>
+                <v-chip
+                  size="x-small"
+                  color="warning"
+                  :prepend-icon="mdiClockAlertOutline"
+                  variant="tonal"
+                  class="font-weight-semibold tabular-nums"
+                >
+                  {{ item.hoursToDelivery }}h
+                </v-chip>
+              </template>
+            </v-list-item>
+          </v-list>
+        </v-card>
+
+        <v-card class="pa-5">
+          <div class="d-flex align-center ga-2 mb-3">
+            <v-icon :icon="mdiAlertCircleOutline" size="20" color="error" aria-hidden="true" />
+            <h2 class="text-subtitle-1 font-weight-bold">Veiculos em SLA Critico</h2>
+          </div>
+
+          <div
+            v-if="report.criticalSlaOrders.length === 0"
+            class="text-body-2 text-medium-emphasis py-4"
+          >
+            Nenhum veiculo atrasado ou com entrega em menos de 2 horas.
+          </div>
+          <v-list v-else density="comfortable" class="pa-0">
+            <v-list-item
+              v-for="item in report.criticalSlaOrders"
+              :key="item.orderId"
+              class="px-2 rounded mb-2 border cursor-pointer"
+              @click="drawerOrderId = item.orderId"
+            >
+              <v-list-item-title class="text-body-2 font-weight-semibold">
+                O.S. #{{ item.orderNumber }} · {{ item.vehicleModel }}
+              </v-list-item-title>
+              <v-list-item-subtitle class="text-caption">
+                {{ item.storeName }} · {{ item.serviceCategory }} ·
+                {{ formatIsoDateBr(item.deliveryDate) }} {{ item.deliveryTime }}
+              </v-list-item-subtitle>
+              <template #append>
+                <v-chip
+                  size="x-small"
+                  color="error"
+                  :prepend-icon="mdiAlertCircleOutline"
+                  variant="tonal"
+                  class="font-weight-semibold tabular-nums"
+                >
+                  {{ formatHoursRemaining(item.hoursRemaining, item.isOverdue) }}
+                </v-chip>
+              </template>
+            </v-list-item>
+          </v-list>
+        </v-card>
+      </v-col>
+    </v-row>
+
+    <OrderDetailDrawer
+      :order-id="drawerOrderId"
+      @close="drawerOrderId = null"
+      @select-order="drawerOrderId = $event"
+    />
+  </section>
+</template>
+
+<style scoped>
+.chart-container {
+  position: relative;
+  height: 290px;
+  width: 100%;
+}
+</style>

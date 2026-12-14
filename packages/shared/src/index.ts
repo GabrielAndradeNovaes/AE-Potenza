@@ -10,3 +10,4 @@ export * from './schemas/common';
 export * from './contracts/auth-users';
 export * from './contracts/sprint2';
 export * from './contracts/sprint3';
+export * from './contracts/sprint4';

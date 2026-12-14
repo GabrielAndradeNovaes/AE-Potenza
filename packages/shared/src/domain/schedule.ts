@@ -109,3 +109,41 @@ export function validateOrderSchedule(params: {
     isUrgent,
   };
 }
+
+/**
+ * Retorna o primeiro e ultimo dia (YYYY-MM-DD) do mes atual em America/Sao_Paulo.
+ */
+export function getCurrentMonthRangeInSaoPaulo(referenceNow: Date = new Date()): {
+  startDate: string;
+  endDate: string;
+} {
+  const today = getTodayInSaoPaulo(referenceNow);
+  const [yearStr, monthStr] = today.split('-');
+  const year = Number(yearStr);
+  const month = Number(monthStr);
+  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return {
+    startDate: `${yearStr}-${monthStr}-01`,
+    endDate: `${yearStr}-${monthStr}-${String(lastDay).padStart(2, '0')}`,
+  };
+}
+
+/**
+ * Dado um intervalo [startDate, endDate] inclusivo (YYYY-MM-DD), retorna o periodo
+ * imediatamente anterior com exatamente a mesma quantidade de dias calendario.
+ */
+export function getPreviousEqualDateRange(
+  startDate: string,
+  endDate: string,
+): { startDate: string; endDate: string } {
+  const startMs = Date.parse(`${startDate}T00:00:00.000Z`);
+  const endMs = Date.parse(`${endDate}T00:00:00.000Z`);
+  const dayMs = 24 * 60 * 60 * 1000;
+  const inclusiveDays = Math.max(1, Math.round((endMs - startMs) / dayMs) + 1);
+  const prevEndMs = startMs - dayMs;
+  const prevStartMs = prevEndMs - (inclusiveDays - 1) * dayMs;
+  return {
+    startDate: new Date(prevStartMs).toISOString().slice(0, 10),
+    endDate: new Date(prevEndMs).toISOString().slice(0, 10),
+  };
+}

@@ -1,0 +1,91 @@
+:root {
+  --potenza-sidebar: #020617;
+  --potenza-bg: #f8fafc;
+  --potenza-surface: #ffffff;
+  --potenza-border: #e2e8f0;
+  --potenza-text-primary: #0f172a;
+  --potenza-text-secondary: #475569;
+  --potenza-accent: #ea580c;
+  --potenza-cta: #c2410c;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--potenza-bg);
+  color: var(--potenza-text-primary);
+  font-family:
+    'Inter',
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Foco visivel obrigatorio WCAG 2.1 AA */
+:focus-visible {
+  outline: 2px solid var(--potenza-accent);
+  outline-offset: 2px;
+}
+
+/* Skip link acessivel para navegacao por teclado */
+.skip-link {
+  position: absolute;
+  top: -100px;
+  left: 16px;
+  z-index: 2000;
+  background-color: var(--potenza-sidebar);
+  color: #f8fafc;
+  padding: 12px 16px;
+  border-radius: 6px;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.skip-link:focus {
+  top: 12px;
+}
+
+/* Prevencao de scroll chaining em drawers e paineis rolaveis */
+.potenza-drawer-scroll {
+  overscroll-behavior: contain;
+}
+
+/* Trava de rolagem de fundo em drawer mobile */
+body.potenza-scroll-locked {
+  overflow: hidden;
+  touch-action: none;
+}
+
+/* Superficies corporativas de baixa elevacao com borda sutil 1px */
+.potenza-card {
+  background-color: var(--potenza-surface);
+  border: 1px solid var(--potenza-border);
+  border-radius: 8px;
+}
+
+/* Alvos de toque >= 44x44px em dispositivos moveis */
+@media (pointer: coarse) {
+  .potenza-touch-target {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

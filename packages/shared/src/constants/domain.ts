@@ -1,0 +1,9 @@
+export const POTENZA_TIMEZONE = 'America/Sao_Paulo' as const;
+export const URGENCY_THRESHOLD_HOURS = 36 as const;
+export const MIN_DELIVERY_HOUR = 8 as const;
+export const SALE_RC_RATE_PERCENT = 70 as const;
+export const COURTESY_RC_RATE_PERCENT = 100 as const;
+export const MAX_PAGE_LIMIT = 100 as const;
+export const DEFAULT_PAGE_LIMIT = 20 as const;
+export const MIN_JUSTIFICATION_LENGTH = 10 as const;
+export const MIN_CANCELLATION_REASON_LENGTH = 10 as const;

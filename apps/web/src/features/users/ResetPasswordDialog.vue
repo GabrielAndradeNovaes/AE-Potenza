@@ -1,0 +1,107 @@
+<script setup lang="ts">
+import { mdiAlertCircleOutline, mdiKeyVariant } from '@mdi/js';
+import { type UserListItemDto, evaluatePasswordStrength } from '@potenza/shared';
+import { computed, ref, watch } from 'vue';
+
+const props = defineProps<{
+  modelValue: boolean;
+  user: UserListItemDto | null;
+  saving: boolean;
+  errorMessage: string | null;
+}>();
+
+const emit = defineEmits<{
+  'update:modelValue': [value: boolean];
+  confirm: [userId: string, newPassword: string];
+}>();
+
+const newPassword = ref('');
+const localError = ref<string | null>(null);
+
+const strength = computed(() => evaluatePasswordStrength(newPassword.value));
+
+watch(
+  () => props.modelValue,
+  (open) => {
+    if (open) {
+      newPassword.value = '';
+      localError.value = null;
+    }
+  },
+);
+
+function handleSubmit(): void {
+  localError.value = null;
+  if (!strength.value.valid) {
+    localError.value =
+      'A senha temporaria deve ter minimo 8 caracteres, letra maiuscula, minuscula e numero.';
+    return;
+  }
+  if (props.user) {
+    emit('confirm', props.user.id, newPassword.value);
+  }
+}
+</script>
+
+<template>
+  <v-dialog
+    :model-value="modelValue"
+    max-width="460"
+    aria-labelledby="reset-password-dialog-title"
+    @update:model-value="emit('update:modelValue', $event)"
+  >
+    <v-card class="pa-6">
+      <h2 id="reset-password-dialog-title" class="text-h6 font-weight-bold mb-1">
+        Redefinir Senha de Acesso
+      </h2>
+      <p class="text-body-2 text-medium-emphasis mb-4">
+        Colaborador: <strong>{{ user?.fullName }}</strong>. Todas as sessoes ativas serao revogadas
+        e uma nova senha sera exigida no proximo login.
+      </p>
+
+      <v-alert
+        v-if="localError || errorMessage"
+        type="error"
+        variant="tonal"
+        :icon="mdiAlertCircleOutline"
+        class="mb-4"
+        role="alert"
+      >
+        {{ localError || errorMessage }}
+      </v-alert>
+
+      <v-form @submit.prevent="handleSubmit">
+        <v-text-field
+          v-model="newPassword"
+          label="Nova senha temporaria"
+          type="password"
+          hint="Minimo 8 caracteres, maiuscula, minuscula e numero"
+          persistent-hint
+          required
+          :disabled="saving"
+          class="mb-5"
+        />
+
+        <div class="d-flex justify-end ga-2">
+          <v-btn
+            variant="outlined"
+            color="secondary"
+            :disabled="saving"
+            @click="emit('update:modelValue', false)"
+          >
+            Cancelar
+          </v-btn>
+          <v-btn
+            type="submit"
+            color="primary"
+            :prepend-icon="mdiKeyVariant"
+            :loading="saving"
+            class="potenza-touch-target"
+          >
+            Redefinir Senha
+          </v-btn>
+        </div>
+      </v-form>
+    </v-card>
+  </v-dialog>
+</template>

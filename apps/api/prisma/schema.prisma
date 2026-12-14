@@ -1,0 +1,586 @@
+// =============================================================================
+// Schema Prisma — Gestao de Servicos AE Potenza (PostgreSQL 16)
+// Regras criticas:
+// - Zero hard delete em entidades operacionais, financeiras e auditoria
+// - Precisao financeira exata via @db.Decimal(12, 2)
+// - Indices compostos planejados para consultas quentes multi-loja
+// - Snapshots historicos de vendedores/Pix e itens de servico na O.S.
+// =============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// -----------------------------------------------------------------------------
+// ENUMS DE DOMINIO
+// -----------------------------------------------------------------------------
+
+enum UserRole {
+  GESTOR
+  VENDEDOR
+  INSTALADOR
+  CONSULTOR
+}
+
+enum ServiceCategory {
+  GERAL
+  INSULFILM
+}
+
+enum OrderType {
+  VENDA
+  CORTESIA
+}
+
+enum OrderStatus {
+  AGUARDANDO_APROVACAO
+  AGENDADO
+  EM_EXECUCAO
+  CONCLUIDO
+  CANCELADO
+}
+
+enum ApprovalStatus {
+  PENDENTE
+  APROVADO
+  RECUSADO
+}
+
+enum VendorRoleType {
+  AC
+  VEIC
+  AMBOS
+}
+
+enum CommissionVendorRole {
+  AC
+  VEIC
+}
+
+enum PixKeyType {
+  CPF
+  CNPJ
+  EMAIL
+  PHONE
+  EVP
+}
+
+enum CommissionClosingStatus {
+  ABERTO
+  FECHADO
+  PAGO
+  CANCELADO
+}
+
+enum CommissionPayoutStatus {
+  PENDENTE
+  PAGO
+  CANCELADO
+}
+
+enum NotificationChannel {
+  WEBSOCKET
+  WEB_PUSH
+  EMAIL
+  WHATSAPP
+}
+
+enum NotificationStatus {
+  PENDENTE
+  ENVIADO
+  FALHOU
+  LIDO
+}
+
+// -----------------------------------------------------------------------------
+// ESTRUTURA ORGANIZACIONAL (7 BANDEIRAS / 16 CONCESSIONARIAS)
+// -----------------------------------------------------------------------------
+
+model Brand {
+  id        String   @id @default(uuid()) @db.Uuid
+  code      String   @unique @db.VarChar(24)
+  name      String   @db.VarChar(60)
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  stores Store[]
+
+  @@map("brands")
+}
+
+model Store {
+  id        String   @id @default(uuid()) @db.Uuid
+  brandId   String   @map("brand_id") @db.Uuid
+  code      String   @unique @db.VarChar(32)
+  name      String   @db.VarChar(80)
+  timezone  String   @default("America/Sao_Paulo") @db.VarChar(64)
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  brand                 Brand                  @relation(fields: [brandId], references: [id], onDelete: Restrict)
+  userStores            UserStore[]
+  vendorStores          VendorStore[]
+  serviceOrders         ServiceOrder[]
+  orderApprovals        OrderApproval[]
+  commissionClosings    CommissionClosing[]
+  commissionEntries     CommissionEntry[]
+  notificationDeliveries NotificationDelivery[]
+  auditLogs             AuditLog[]
+
+  @@index([brandId, isActive])
+  @@map("stores")
+}
+
+// -----------------------------------------------------------------------------
+// USUARIOS, RBAC, ESCOPO MULTI-LOJA N:N E SESSOES
+// -----------------------------------------------------------------------------
+
+model User {
+  id                  String    @id @default(uuid()) @db.Uuid
+  fullName            String    @map("full_name") @db.VarChar(120)
+  /// PII (LGPD): armazenado com 11 digitos normalizados; redact obrigatorio nos logs
+  cpf                 String    @unique @db.VarChar(11)
+  /// PII (LGPD): armazenado em lowercase
+  email               String    @unique @db.VarChar(160)
+  /// Credencial critica (Argon2id): nunca serializar em DTO ou logs
+  passwordHash        String    @map("password_hash") @db.Text
+  role                UserRole
+  allStores           Boolean   @default(false) @map("all_stores")
+  mustChangePassword  Boolean   @default(false) @map("must_change_password")
+  isActive            Boolean   @default(true) @map("is_active")
+  failedLoginAttempts Int       @default(0) @map("failed_login_attempts")
+  lockedUntil         DateTime? @map("locked_until") @db.Timestamptz(3)
+  lastLoginAt         DateTime? @map("last_login_at") @db.Timestamptz(3)
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt           DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  userStores               UserStore[]
+  refreshTokens            RefreshToken[]
+  pushSubscriptions        PushSubscription[]
+  notificationDeliveries   NotificationDelivery[]
+  idempotencyKeys          IdempotencyKey[]
+  createdOrders            ServiceOrder[]         @relation("OrderCreatedBy")
+  installedOrders          ServiceOrder[]         @relation("OrderAssignedInstaller")
+  canceledOrders           ServiceOrder[]         @relation("OrderCanceledBy")
+  requestedApprovals       OrderApproval[]        @relation("ApprovalRequestedBy")
+  decidedApprovals         OrderApproval[]        @relation("ApprovalDecidedBy")
+  closedCommissionClosings CommissionClosing[]    @relation("ClosingClosedBy")
+  paidCommissionClosings   CommissionClosing[]    @relation("ClosingPaidBy")
+  canceledCommissionClosings CommissionClosing[]  @relation("ClosingCanceledBy")
+  paidCommissionEntries    CommissionEntry[]      @relation("CommissionEntryPaidBy")
+  updatedCommissionSettings CommissionSetting[]   @relation("CommissionSettingUpdatedBy")
+  auditLogs                AuditLog[]
+
+  @@index([role, isActive])
+  @@map("users")
+}
+
+model UserStore {
+  userId    String   @map("user_id") @db.Uuid
+  storeId   String   @map("store_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Restrict)
+  store Store @relation(fields: [storeId], references: [id], onDelete: Restrict)
+
+  @@id([userId, storeId])
+  @@index([storeId])
+  @@map("user_stores")
+}
+
+model RefreshToken {
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  tokenHash    String    @unique @map("token_hash") @db.VarChar(128)
+  familyId     String    @map("family_id") @db.Uuid
+  expiresAt    DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt    DateTime? @map("revoked_at") @db.Timestamptz(3)
+  replacedById String?   @unique @map("replaced_by_id") @db.Uuid
+  ipAddress    String?   @map("ip_address") @db.VarChar(64)
+  userAgent    String?   @map("user_agent") @db.VarChar(512)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user       User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  replacedBy RefreshToken? @relation("RefreshTokenRotation", fields: [replacedById], references: [id], onDelete: SetNull)
+  replaces   RefreshToken? @relation("RefreshTokenRotation")
+
+  @@index([familyId])
+  @@index([userId, revokedAt])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
+}
+
+// -----------------------------------------------------------------------------
+// CATALOGO OFICIAL DE SERVICOS (27 SERVICOS — GERAL / INSULFILM)
+// -----------------------------------------------------------------------------
+
+model ServiceCatalog {
+  id               String          @id @default(uuid()) @db.Uuid
+  code             String          @unique @db.VarChar(32)
+  name             String          @db.VarChar(140)
+  description      String?         @db.Text
+  category         ServiceCategory
+  defaultPrice     Decimal         @default(0.00) @map("default_price") @db.Decimal(12, 2)
+  estimatedMinutes Int             @default(60) @map("estimated_minutes")
+  isActive         Boolean         @default(true) @map("is_active")
+  createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  orderItems ServiceOrderItem[]
+
+  @@index([category, isActive])
+  @@map("service_catalog")
+}
+
+// -----------------------------------------------------------------------------
+// VENDEDORES (AC / VEIC / AMBOS) E CHAVES PIX
+// -----------------------------------------------------------------------------
+
+model Vendor {
+  id         String         @id @default(uuid()) @db.Uuid
+  name       String         @db.VarChar(120)
+  /// PII (LGPD): 11 digitos normalizados; opcional apenas se cadastro legado temporario
+  cpf        String?        @unique @db.VarChar(11)
+  roleType   VendorRoleType @map("role_type")
+  pixKeyType PixKeyType     @map("pix_key_type")
+  /// PII + Financeiro (LGPD): redact nos logs e stripping fora de GESTOR
+  pixKey     String         @map("pix_key") @db.VarChar(160)
+  allStores  Boolean        @default(false) @map("all_stores")
+  isActive   Boolean        @default(true) @map("is_active")
+  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  vendorStores      VendorStore[]
+  ordersAsAc        ServiceOrder[]    @relation("OrderVendorAc")
+  ordersAsVeic      ServiceOrder[]    @relation("OrderVendorVeic")
+  commissionEntries CommissionEntry[]
+
+  @@index([roleType, isActive])
+  @@map("vendors")
+}
+
+model VendorStore {
+  vendorId  String   @map("vendor_id") @db.Uuid
+  storeId   String   @map("store_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  vendor Vendor @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+  store  Store  @relation(fields: [storeId], references: [id], onDelete: Restrict)
+
+  @@id([vendorId, storeId])
+  @@index([storeId])
+  @@map("vendor_stores")
+}
+
+// -----------------------------------------------------------------------------
+// ORDENS DE SERVICO, ITENS E APROVACOES URGENTES (< 36H)
+// -----------------------------------------------------------------------------
+
+model ServiceOrder {
+  id                  String          @id @default(uuid()) @db.Uuid
+  orderNumber         Int             @unique @default(autoincrement()) @map("order_number")
+  /// Vincula 2 O.S. geradas no split automatico (GERAL + INSULFILM) da mesma venda
+  orderGroupId        String?         @map("order_group_id") @db.Uuid
+  storeId             String          @map("store_id") @db.Uuid
+  serviceCategory     ServiceCategory @map("service_category")
+  orderType           OrderType       @map("order_type")
+  status              OrderStatus     @default(AGENDADO)
+
+  // Identificacao do veiculo, pedido/RC e cliente
+  externalOrderRef    String?         @map("external_order_ref") @db.VarChar(64)
+  rcReference         String?         @map("rc_reference") @db.VarChar(64)
+  vehicleModel        String          @map("vehicle_model") @db.VarChar(100)
+  vehiclePlate        String?         @map("vehicle_plate") @db.VarChar(16)
+  vehicleChassis      String?         @map("vehicle_chassis") @db.VarChar(32)
+  vehicleColor        String?         @map("vehicle_color") @db.VarChar(40)
+  /// PII (LGPD): cliente final (opcional quando operacao interna usa apenas veiculo/chassi/pedido)
+  customerName        String?         @map("customer_name") @db.VarChar(120)
+  /// PII (LGPD): telefone do cliente (omitido/mascarado para INSTALADOR)
+  customerPhone       String?         @map("customer_phone") @db.VarChar(24)
+
+  // Agendamento (Timezone America/Sao_Paulo)
+  serviceDate         DateTime        @map("service_date") @db.Date
+  serviceTime         String          @default("08:00") @map("service_time") @db.VarChar(5)
+  deliveryDate        DateTime        @map("delivery_date") @db.Date
+  deliveryTime        String          @map("delivery_time") @db.VarChar(5)
+  isUrgent            Boolean         @default(false) @map("is_urgent")
+  urgencyJustification String?        @map("urgency_justification") @db.Text
+
+  // Financeiro exato (DECIMAL 12,2 — nunca float; rc/margin stripped fora de GESTOR)
+  grossAmount         Decimal         @map("gross_amount") @db.Decimal(12, 2)
+  rcAmount            Decimal         @map("rc_amount") @db.Decimal(12, 2)
+  marginAmount        Decimal         @map("margin_amount") @db.Decimal(12, 2)
+
+  // Vendedores vinculados + snapshots imutaveis da chave Pix no momento da O.S.
+  vendorAcId                 String?     @map("vendor_ac_id") @db.Uuid
+  vendorAcNameSnapshot       String?     @map("vendor_ac_name_snapshot") @db.VarChar(120)
+  vendorAcPixTypeSnapshot    PixKeyType? @map("vendor_ac_pix_type_snapshot")
+  vendorAcPixKeySnapshot     String?     @map("vendor_ac_pix_key_snapshot") @db.VarChar(160)
+
+  vendorVeicId               String?     @map("vendor_veic_id") @db.Uuid
+  vendorVeicNameSnapshot     String?     @map("vendor_veic_name_snapshot") @db.VarChar(120)
+  vendorVeicPixTypeSnapshot  PixKeyType? @map("vendor_veic_pix_type_snapshot")
+  vendorVeicPixKeySnapshot   String?     @map("vendor_veic_pix_key_snapshot") @db.VarChar(160)
+
+  // Notas e rastreamento de execucao
+  commercialNotes     String?         @map("commercial_notes") @db.Text
+  technicalNotes      String?         @map("technical_notes") @db.Text
+  createdById         String          @map("created_by_id") @db.Uuid
+  assignedInstallerId String?         @map("assigned_installer_id") @db.Uuid
+  startedAt           DateTime?       @map("started_at") @db.Timestamptz(3)
+  completedAt         DateTime?       @map("completed_at") @db.Timestamptz(3)
+
+  // Cancelamento logico obrigatorio (Zero Hard Delete)
+  canceledAt          DateTime?       @map("canceled_at") @db.Timestamptz(3)
+  canceledById        String?         @map("canceled_by_id") @db.Uuid
+  cancellationReason  String?         @map("cancellation_reason") @db.Text
+
+  // Controle de concorrencia otimista no Kanban
+  version             Int             @default(1)
+  createdAt           DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime        @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  store             Store              @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  vendorAc          Vendor?            @relation("OrderVendorAc", fields: [vendorAcId], references: [id], onDelete: Restrict)
+  vendorVeic        Vendor?            @relation("OrderVendorVeic", fields: [vendorVeicId], references: [id], onDelete: Restrict)
+  createdBy         User               @relation("OrderCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  assignedInstaller User?              @relation("OrderAssignedInstaller", fields: [assignedInstallerId], references: [id], onDelete: Restrict)
+  canceledBy        User?              @relation("OrderCanceledBy", fields: [canceledById], references: [id], onDelete: Restrict)
+  items             ServiceOrderItem[]
+  approvals         OrderApproval[]
+  commissionEntries CommissionEntry[]
+
+  // Indices compostos planejados para consultas quentes multi-loja
+  @@index([storeId, status, serviceDate])
+  @@index([storeId, serviceCategory, status])
+  @@index([deliveryDate, status])
+  @@index([storeId, orderType, serviceDate])
+  @@index([storeId, createdAt(sort: Desc)])
+  @@index([orderGroupId])
+  @@index([externalOrderRef])
+  @@index([rcReference])
+  @@map("service_orders")
+}
+
+model ServiceOrderItem {
+  id                  String   @id @default(uuid()) @db.Uuid
+  orderId             String   @map("order_id") @db.Uuid
+  serviceId           String   @map("service_id") @db.Uuid
+  serviceCodeSnapshot String   @map("service_code_snapshot") @db.VarChar(32)
+  serviceNameSnapshot String   @map("service_name_snapshot") @db.VarChar(140)
+  unitPrice           Decimal  @map("unit_price") @db.Decimal(12, 2)
+  quantity            Int      @default(1)
+  totalPrice          Decimal  @map("total_price") @db.Decimal(12, 2)
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  order   ServiceOrder   @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  service ServiceCatalog @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+
+  @@index([orderId])
+  @@index([serviceId])
+  @@map("service_order_items")
+}
+
+model OrderApproval {
+  id                   String         @id @default(uuid()) @db.Uuid
+  orderId              String         @map("order_id") @db.Uuid
+  storeId              String         @map("store_id") @db.Uuid
+  status               ApprovalStatus @default(PENDENTE)
+  requestedById        String         @map("requested_by_id") @db.Uuid
+  urgencyJustification String         @map("urgency_justification") @db.Text
+  hoursToDelivery      Decimal        @map("hours_to_delivery") @db.Decimal(6, 2)
+  decidedById          String?        @map("decided_by_id") @db.Uuid
+  decisionReason       String?        @map("decision_reason") @db.Text
+  decidedAt            DateTime?      @map("decided_at") @db.Timestamptz(3)
+  createdAt            DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  order       ServiceOrder @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  store       Store        @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  requestedBy User         @relation("ApprovalRequestedBy", fields: [requestedById], references: [id], onDelete: Restrict)
+  decidedBy   User?        @relation("ApprovalDecidedBy", fields: [decidedById], references: [id], onDelete: Restrict)
+
+  @@index([storeId, status, createdAt(sort: Desc)])
+  @@index([orderId])
+  @@map("order_approvals")
+}
+
+// -----------------------------------------------------------------------------
+// PARAMETROS, FECHAMENTO DE COMISSOES E REPASSE PIX
+// -----------------------------------------------------------------------------
+
+model CommissionSetting {
+  id                        String   @id @default(uuid()) @db.Uuid
+  scopeKey                  String   @unique @default("DEFAULT") @map("scope_key") @db.VarChar(32)
+  acRatePercent             Decimal  @default(5.00) @map("ac_rate_percent") @db.Decimal(5, 2)
+  veicRatePercent           Decimal  @default(2.00) @map("veic_rate_percent") @db.Decimal(5, 2)
+  courtesyAppliesCommission Boolean  @default(false) @map("courtesy_applies_commission")
+  updatedById               String?  @map("updated_by_id") @db.Uuid
+  createdAt                 DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                 DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  updatedBy User? @relation("CommissionSettingUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict)
+
+  @@map("commission_settings")
+}
+
+model CommissionClosing {
+  id                 String                  @id @default(uuid()) @db.Uuid
+  referenceCode      String                  @unique @map("reference_code") @db.VarChar(48)
+  storeId            String?                 @map("store_id") @db.Uuid
+  periodStart        DateTime                @map("period_start") @db.Date
+  periodEnd          DateTime                @map("period_end") @db.Date
+  status             CommissionClosingStatus @default(FECHADO)
+  totalAmount        Decimal                 @default(0.00) @map("total_amount") @db.Decimal(12, 2)
+  closedById         String                  @map("closed_by_id") @db.Uuid
+  paidAt             DateTime?               @map("paid_at") @db.Timestamptz(3)
+  paidById           String?                 @map("paid_by_id") @db.Uuid
+  canceledAt         DateTime?               @map("canceled_at") @db.Timestamptz(3)
+  canceledById       String?                 @map("canceled_by_id") @db.Uuid
+  cancellationReason String?                 @map("cancellation_reason") @db.Text
+  createdAt          DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  store      Store?            @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  closedBy   User              @relation("ClosingClosedBy", fields: [closedById], references: [id], onDelete: Restrict)
+  paidBy     User?             @relation("ClosingPaidBy", fields: [paidById], references: [id], onDelete: Restrict)
+  canceledBy User?             @relation("ClosingCanceledBy", fields: [canceledById], references: [id], onDelete: Restrict)
+  entries    CommissionEntry[]
+
+  @@index([storeId, periodStart, periodEnd])
+  @@index([status, createdAt(sort: Desc)])
+  @@map("commission_closings")
+}
+
+model CommissionEntry {
+  id                 String                 @id @default(uuid()) @db.Uuid
+  closingId          String                 @map("closing_id") @db.Uuid
+  orderId            String                 @map("order_id") @db.Uuid
+  storeId            String                 @map("store_id") @db.Uuid
+  vendorId           String                 @map("vendor_id") @db.Uuid
+  vendorRole         CommissionVendorRole   @map("vendor_role")
+  vendorNameSnapshot String                 @map("vendor_name_snapshot") @db.VarChar(120)
+  pixKeyTypeSnapshot PixKeyType             @map("pix_key_type_snapshot")
+  pixKeySnapshot     String                 @map("pix_key_snapshot") @db.VarChar(160)
+  commissionAmount   Decimal                @map("commission_amount") @db.Decimal(12, 2)
+  payoutStatus       CommissionPayoutStatus @default(PENDENTE) @map("payout_status")
+  paidAt             DateTime?              @map("paid_at") @db.Timestamptz(3)
+  paidById           String?                @map("paid_by_id") @db.Uuid
+  paymentReference   String?                @map("payment_reference") @db.VarChar(120)
+  createdAt          DateTime               @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime               @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  closing CommissionClosing @relation(fields: [closingId], references: [id], onDelete: Restrict)
+  order   ServiceOrder      @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  store   Store             @relation(fields: [storeId], references: [id], onDelete: Restrict)
+  vendor  Vendor            @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+  paidBy  User?             @relation("CommissionEntryPaidBy", fields: [paidById], references: [id], onDelete: Restrict)
+
+  @@unique([orderId, vendorId, vendorRole])
+  @@index([closingId, payoutStatus])
+  @@index([vendorId, payoutStatus, createdAt(sort: Desc)])
+  @@index([storeId, payoutStatus])
+  @@map("commission_entries")
+}
+
+// -----------------------------------------------------------------------------
+// NOTIFICACOES (WEB PUSH VAPID + ABSTRACAO MULTICANAL)
+// -----------------------------------------------------------------------------
+
+model PushSubscription {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  endpoint   String    @unique @db.Text
+  /// Segredo de canal Web Push: nunca expor em logs ou DTOs
+  p256dhKey  String    @map("p256dh_key") @db.Text
+  /// Segredo de canal Web Push: nunca expor em logs ou DTOs
+  authSecret String    @map("auth_secret") @db.Text
+  userAgent  String?   @map("user_agent") @db.VarChar(512)
+  isActive   Boolean   @default(true) @map("is_active")
+  lastUsedAt DateTime? @map("last_used_at") @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId, isActive])
+  @@map("push_subscriptions")
+}
+
+model NotificationDelivery {
+  id           String              @id @default(uuid()) @db.Uuid
+  userId       String              @map("user_id") @db.Uuid
+  storeId      String?             @map("store_id") @db.Uuid
+  channel      NotificationChannel
+  eventType    String              @map("event_type") @db.VarChar(64)
+  title        String              @db.VarChar(160)
+  body         String              @db.Text
+  payloadJson  Json?               @map("payload_json") @db.JsonB
+  status       NotificationStatus  @default(PENDENTE)
+  errorMessage String?             @map("error_message") @db.Text
+  sentAt       DateTime?           @map("sent_at") @db.Timestamptz(3)
+  readAt       DateTime?           @map("read_at") @db.Timestamptz(3)
+  createdAt    DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user  User   @relation(fields: [userId], references: [id], onDelete: Restrict)
+  store Store? @relation(fields: [storeId], references: [id], onDelete: Restrict)
+
+  @@index([userId, status, createdAt(sort: Desc)])
+  @@index([storeId, createdAt(sort: Desc)])
+  @@map("notification_deliveries")
+}
+
+// -----------------------------------------------------------------------------
+// IDEMPOTENCIA E TRILHA DE AUDITORIA IMUTAVEL (APPEND-ONLY)
+// -----------------------------------------------------------------------------
+
+model IdempotencyKey {
+  id             String   @id @default(uuid()) @db.Uuid
+  key            String   @db.VarChar(128)
+  userId         String   @map("user_id") @db.Uuid
+  route          String   @db.VarChar(160)
+  requestHash    String   @map("request_hash") @db.VarChar(128)
+  responseStatus Int      @map("response_status")
+  responseBody   Json     @map("response_body") @db.JsonB
+  expiresAt      DateTime @map("expires_at") @db.Timestamptz(3)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, route, key])
+  @@index([expiresAt])
+  @@map("idempotency_keys")
+}
+
+model AuditLog {
+  id            String    @id @default(uuid()) @db.Uuid
+  entity        String    @db.VarChar(64)
+  entityId      String    @map("entity_id") @db.VarChar(64)
+  action        String    @db.VarChar(64)
+  actorId       String?   @map("actor_id") @db.Uuid
+  actorRole     UserRole? @map("actor_role")
+  storeId       String?   @map("store_id") @db.Uuid
+  beforeJson    Json?     @map("before_json") @db.JsonB
+  afterJson     Json?     @map("after_json") @db.JsonB
+  metadataJson  Json?     @map("metadata_json") @db.JsonB
+  ipAddress     String?   @map("ip_address") @db.VarChar(64)
+  userAgent     String?   @map("user_agent") @db.VarChar(512)
+  correlationId String?   @map("correlation_id") @db.VarChar(64)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  actor User?  @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  store Store? @relation(fields: [storeId], references: [id], onDelete: Restrict)
+
+  @@index([entity, entityId, createdAt(sort: Desc)])
+  @@index([storeId, createdAt(sort: Desc)])
+  @@index([actorId, createdAt(sort: Desc)])
+  @@map("audit_logs")
+}

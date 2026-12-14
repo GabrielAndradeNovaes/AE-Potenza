@@ -1,0 +1,104 @@
+import { ApprovalStatus, UserRole } from '@potenza/shared';
+import type { QueryClient } from '@tanstack/vue-query';
+import { defineStore } from 'pinia';
+import { ref } from 'vue';
+import { listApprovalsApi } from '@/services/approvals.api';
+import { type RealtimeConnectionStatus, realtimeService } from '@/services/realtime.service';
+import { useUiStore } from './ui.store';
+
+let registeredQueryClient: QueryClient | null = null;
+
+export function registerRealtimeQueryClient(client: QueryClient): void {
+  registeredQueryClient = client;
+}
+
+export const useRealtimeStore = defineStore('realtime', () => {
+  const status = ref<RealtimeConnectionStatus>('disconnected');
+  const pendingApprovalsCount = ref(0);
+  const lastEventAt = ref<string | null>(null);
+
+  async function refreshPendingApprovalsCount(role: UserRole | undefined): Promise<void> {
+    if (role !== UserRole.GESTOR) {
+      pendingApprovalsCount.value = 0;
+      return;
+    }
+    try {
+      const res = await listApprovalsApi({
+        page: 1,
+        pageSize: 1,
+        status: ApprovalStatus.PENDENTE,
+      });
+      pendingApprovalsCount.value = res.pendingCount;
+    } catch {
+      // Nao bloqueia UI se falhar temporariamente
+    }
+  }
+
+  function connect(token: string, role: UserRole | undefined): void {
+    void refreshPendingApprovalsCount(role);
+
+    realtimeService.connect(token, {
+      onStatusChange: (next) => {
+        status.value = next;
+      },
+      onReconnected: () => {
+        void refreshPendingApprovalsCount(role);
+        if (registeredQueryClient) {
+          void registeredQueryClient.invalidateQueries({ queryKey: ['board'] });
+          void registeredQueryClient.invalidateQueries({ queryKey: ['orders'] });
+          void registeredQueryClient.invalidateQueries({ queryKey: ['approvals'] });
+        }
+      },
+      onOrderEvent: () => {
+        lastEventAt.value = new Date().toISOString();
+        if (registeredQueryClient) {
+          void registeredQueryClient.invalidateQueries({ queryKey: ['board'] });
+          void registeredQueryClient.invalidateQueries({ queryKey: ['orders'] });
+        }
+      },
+      onApprovalEvent: (eventName, payload) => {
+        lastEventAt.value = new Date().toISOString();
+        void refreshPendingApprovalsCount(role);
+
+        if (registeredQueryClient) {
+          void registeredQueryClient.invalidateQueries({ queryKey: ['approvals'] });
+          void registeredQueryClient.invalidateQueries({ queryKey: ['orders'] });
+          void registeredQueryClient.invalidateQueries({ queryKey: ['board'] });
+        }
+
+        if (eventName === 'approval:requested' && role === UserRole.GESTOR) {
+          const uiStore = useUiStore();
+          uiStore.notify(
+            `Nova aprovacao < 36h: O.S. #${payload.orderNumber} (${payload.storeName})`,
+            'warning',
+          );
+        }
+      },
+    });
+  }
+
+  function updateToken(token: string): void {
+    realtimeService.updateToken(token);
+  }
+
+  function disconnect(): void {
+    realtimeService.disconnect();
+    status.value = 'disconnected';
+    pendingApprovalsCount.value = 0;
+  }
+
+  function setPendingCount(count: number): void {
+    pendingApprovalsCount.value = Math.max(0, count);
+  }
+
+  return {
+    status,
+    pendingApprovalsCount,
+    lastEventAt,
+    connect,
+    updateToken,
+    disconnect,
+    refreshPendingApprovalsCount,
+    setPendingCount,
+  };
+});

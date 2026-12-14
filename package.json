@@ -1,0 +1,49 @@
+{
+  "name": "potenza-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Plataforma corporativa multi-loja Gestao de Servicos AE Potenza",
+  "packageManager": "pnpm@10.6.5",
+  "engines": {
+    "node": ">=22.0.0",
+    "pnpm": ">=9.0.0"
+  },
+  "scripts": {
+    "dev:api": "pnpm --filter @potenza/api dev",
+    "dev:web": "pnpm --filter @potenza/web dev",
+    "build": "pnpm --filter @potenza/shared build && pnpm --filter @potenza/api build && pnpm --filter @potenza/web build",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "pnpm --filter @potenza/shared typecheck && pnpm --filter @potenza/api typecheck && pnpm --filter @potenza/web typecheck",
+    "test": "pnpm -r test",
+    "prisma:validate": "pnpm --filter @potenza/api prisma:validate",
+    "prisma:generate": "pnpm --filter @potenza/api prisma:generate",
+    "prisma:seed": "pnpm --filter @potenza/api prisma:seed",
+    "prisma:bootstrap-admin": "pnpm --filter @potenza/api prisma:bootstrap-admin",
+    "infra:up": "docker compose -f infra/docker-compose.yml up -d",
+    "infra:down": "docker compose -f infra/docker-compose.yml down"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.22.0",
+    "eslint": "^9.22.0",
+    "eslint-config-prettier": "^10.1.1",
+    "eslint-plugin-vue": "^10.0.0",
+    "globals": "^16.0.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2",
+    "typescript-eslint": "^8.26.1",
+    "vitest": "^3.0.9",
+    "vue-eslint-parser": "^10.1.1"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "@prisma/client",
+      "@prisma/engines",
+      "@swc/core",
+      "argon2",
+      "esbuild",
+      "prisma"
+    ]
+  }
+}

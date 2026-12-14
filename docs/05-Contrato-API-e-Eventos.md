@@ -196,15 +196,18 @@ Todas as respostas `4xx`/`5xx` seguem **RFC 7807**, sem vazar stack trace ou nom
 | `POST` | `/api/v1/approvals/:orderId/approve` | `GESTOR` + `StoreScopeGuard` + `Idempotency` | Aprovação em 1 clique (`AGUARDANDO_APROVACAO -> AGENDADO`), valida `version`, audita e emite eventos WebSocket pós-commit. |
 | `POST` | `/api/v1/approvals/:orderId/reject` | `GESTOR` + `StoreScopeGuard` + `Idempotency` | Recusa com `decisionNotes` obrigatório (>= 10 chars) (`AGUARDANDO_APROVACAO -> CANCELADO`, zero hard delete). |
 
-### 2.8 `commissions` (Comissões & Pix)
+### 2.8 `commissions` (Comissões & Pix — Exclusivo `GESTOR`)
 | Método | Rota | Guards / Roles | Descrição |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/api/v1/commissions/closings/preview` | `GESTOR` + `StoreScopeGuard` | Prévia de consolidação por período/quinzena e lojas. |
-| `POST` | `/api/v1/commissions/closings` | `GESTOR` + `StoreScopeGuard` + `Idempotency` | Gera fechamento oficial + lançamentos `PENDENTE` com snapshots Pix. |
-| `GET` | `/api/v1/commissions/closings` | `GESTOR` + `StoreScopeGuard` | Lista paginada de fechamentos. |
-| `GET` | `/api/v1/commissions/closings/:id` | `GESTOR` + `StoreScopeGuard` | Detalhe do fechamento com chaves Pix para pagamento. |
-| `PATCH` | `/api/v1/commissions/entries/:id/pay` | `GESTOR` + `StoreScopeGuard` | Marca repasse individual como `PAGO` (com referência e auditoria). |
-| `POST` | `/api/v1/commissions/closings/:id/pay-batch` | `GESTOR` + `StoreScopeGuard` | Baixa em lote de lançamentos selecionados em transação única. |
+| `GET` | `/api/v1/commissions/settings` | `GESTOR` | Consulta parâmetros vigentes de comissão (`acPercentage`, `veicPercentage`, política de cortesia `0%`). |
+| `PATCH` | `/api/v1/commissions/settings` | `GESTOR` | Atualiza percentuais para futuros fechamentos com gravação em `audit_logs` (lotes antigos preservam snapshots). |
+| `GET` | `/api/v1/commissions/preview` | `GESTOR` + `StoreScopeGuard` | Prévia consolidada multi-loja (filtrável por `startDate`, `endDate`, `brandId`, `storeId`) sobre O.S. `CONCLUIDO` + `VENDA` ainda não fechadas, em centavos inteiros (`HALF_UP`) a partir dos snapshots de Pix. |
+| `GET` | `/api/v1/commissions/batches` | `GESTOR` + `StoreScopeGuard` | Lista paginada de lotes gerados no escopo do Gestor. |
+| `POST` | `/api/v1/commissions/batches` | `GESTOR` + `StoreScopeGuard` + `Idempotency` | Gera fechamento oficial em `prisma.$transaction`, consolidando repasses por vendedor e vinculando cada O.S. em `commission_entry_orders` (impede pagamento duplicado). |
+| `GET` | `/api/v1/commissions/batches/:id` | `GESTOR` + `StoreScopeGuard` | Detalhe do lote com KPIs (`totalAmount`, `pendingAmount`, `paidAmount`) e lançamentos Pix completos. |
+| `GET` | `/api/v1/commissions/batches/:id/export/csv` | `GESTOR` + `StoreScopeGuard` | Exporta planilha CSV de repasse Pix (UTF-8 BOM, `;`) sanitizada contra CSV Formula Injection. |
+| `POST` | `/api/v1/commissions/entries/:id/mark-paid` | `GESTOR` + `StoreScopeGuard` | Marca repasse individual como `PAGO` (`paymentReference` opcional), atualiza status do lote e audita atomicamente. |
+| `POST` | `/api/v1/commissions/entries/:id/reverse` | `GESTOR` + `StoreScopeGuard` | Estorna repasse `PAGO -> PENDENTE` exigindo `reason >= 10 caracteres`, gravando em `audit_logs` (zero hard delete). |
 
 ### 2.9 `notifications`, `reports` & `audit`
 | Método | Rota | Guards / Roles | Descrição |
@@ -213,9 +216,9 @@ Todas as respostas `4xx`/`5xx` seguem **RFC 7807**, sem vazar stack trace ou nom
 | `POST` | `/api/v1/notifications/subscriptions` | `JwtAuthGuard` | Registra/atualiza assinatura Web Push (`endpoint`, `p256dh`, `auth`) do dispositivo atual. |
 | `DELETE` | `/api/v1/notifications/subscriptions` | `JwtAuthGuard` | Remove assinatura Web Push ao desabilitar alertas ou deslogar. |
 | `POST` | `/api/v1/notifications/test` | `GESTOR` | Envia Web Push de teste para os dispositivos registrados do gestor autenticado. |
-| `GET` | `/api/v1/reports/dashboard` | `GESTOR` + `StoreScopeGuard` | KPIs agregados no Postgres por bandeira, loja, cortesias e aprovações `< 36h`. |
-| `GET` | `/api/v1/reports/orders/export.csv` | `GESTOR`, `VENDEDOR`, `CONSULTOR` + `StoreScopeGuard` | Exportação CSV filtrada por escopo e perfil (protegida contra Formula Injection). |
-| `GET` | `/api/v1/reports/orders/export.pdf` | `GESTOR`, `VENDEDOR`, `CONSULTOR` + `StoreScopeGuard` | Exportação PDF **A4 Paisagem** filtrada por escopo e perfil. |
+| `GET` | `/api/v1/reports/dashboard` | `GESTOR` + `StoreScopeGuard` | Dashboard Executivo 100% agregado no PostgreSQL (KPIs excluindo `CANCELADO`, `CORTESIA` = 0% lucro, delta vs. período anterior, séries `byBrand`/`byStore`, `topServices`, `topSellers`, `pendingApprovals` e `criticalSlaOrders`). |
+| `GET` | `/api/v1/orders/export/csv` | `GESTOR`, `VENDEDOR`, `CONSULTOR` + `StoreScopeGuard` | Exportação CSV filtrada por escopo e perfil (protegida contra Formula Injection e Payload Stripping). |
+| `GET` | `/api/v1/orders/export/pdf` | `GESTOR`, `VENDEDOR`, `CONSULTOR` + `StoreScopeGuard` | Exportação PDF **A4 Paisagem** filtrada por escopo e perfil. |
 | `GET` | `/api/v1/audit/logs` | `GESTOR` + `StoreScopeGuard` | Consulta paginada da trilha imutável de auditoria por loja, entidade, ator e período. |
 
 ---

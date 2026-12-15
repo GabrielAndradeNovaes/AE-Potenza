@@ -8,8 +8,6 @@ import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
 import {
   AuditAction,
-  CommissionClosingStatus,
-  CommissionPayoutStatus,
   CommissionVendorRole,
   OrderStatus,
   OrderType,

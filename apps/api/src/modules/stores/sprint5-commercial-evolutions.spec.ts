@@ -381,8 +381,10 @@ function createSprint5Harness() {
   function hydrateOrder(o: MemOrder) {
     const store = hydrateStore(stores.find((s) => s.id === o.storeId)!);
     const createdBy = users.find((u) => u.id === o.createdById)!;
-    const vendorAc = o.vendorAcId ? vendors.find((v) => v.id === o.vendorAcId) ?? null : null;
-    const vendorVeic = o.vendorVeicId ? vendors.find((v) => v.id === o.vendorVeicId) ?? null : null;
+    const vendorAc = o.vendorAcId ? (vendors.find((v) => v.id === o.vendorAcId) ?? null) : null;
+    const vendorVeic = o.vendorVeicId
+      ? (vendors.find((v) => v.id === o.vendorVeicId) ?? null)
+      : null;
     const activeEos = entryOrders.filter((eo) => eo.orderId === o.id);
     return {
       ...o,
@@ -410,8 +412,8 @@ function createSprint5Harness() {
   }
 
   function hydrateClosing(c: Record<string, unknown>) {
-    const brand = c.brandId ? brands.find((b) => b.id === c.brandId) ?? null : null;
-    const store = c.storeId ? stores.find((s) => s.id === c.storeId) ?? null : null;
+    const brand = c.brandId ? (brands.find((b) => b.id === c.brandId) ?? null) : null;
+    const store = c.storeId ? (stores.find((s) => s.id === c.storeId) ?? null) : null;
     const closedBy = users.find((u) => u.id === c.closedById)!;
     const closingEntries = entries
       .filter((e) => e.closingId === c.id)
@@ -475,11 +477,7 @@ function createSprint5Harness() {
           })
           .map(hydrateStore);
       },
-      findUnique: async ({
-        where,
-      }: {
-        where: { id?: string; code?: string; cnpj?: string };
-      }) => {
+      findUnique: async ({ where }: { where: { id?: string; code?: string; cnpj?: string } }) => {
         const found = stores.find(
           (s) =>
             (where.id && s.id === where.id) ||
@@ -488,11 +486,7 @@ function createSprint5Harness() {
         );
         return found ? hydrateStore(found) : null;
       },
-      findFirst: async ({
-        where,
-      }: {
-        where: { cnpj?: string; id?: { not?: string } };
-      }) => {
+      findFirst: async ({ where }: { where: { cnpj?: string; id?: { not?: string } } }) => {
         const found = stores.find(
           (s) => s.cnpj === where.cnpj && (!where.id?.not || s.id !== where.id.not),
         );
@@ -510,13 +504,7 @@ function createSprint5Harness() {
         stores.push(created);
         return hydrateStore(created);
       },
-      update: async ({
-        where,
-        data,
-      }: {
-        where: { id: string };
-        data: Partial<MemStore>;
-      }) => {
+      update: async ({ where, data }: { where: { id: string }; data: Partial<MemStore> }) => {
         const found = stores.find((s) => s.id === where.id)!;
         Object.assign(found, data);
         return hydrateStore(found);
@@ -684,7 +672,16 @@ function createSprint5Harness() {
   return {
     prismaMock,
     reset,
-    getState: () => ({ brands, stores, vendors, vendorStores, orders, closings, entries, auditLogs }),
+    getState: () => ({
+      brands,
+      stores,
+      vendors,
+      vendorStores,
+      orders,
+      closings,
+      entries,
+      auditLogs,
+    }),
   };
 }
 

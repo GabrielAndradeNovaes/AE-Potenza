@@ -2,9 +2,13 @@
 import {
   mdiAlertCircleOutline,
   mdiCallSplit,
+  mdiCashMultiple,
+  mdiDomain,
   mdiDownloadOutline,
   mdiFilePdfBox,
+  mdiGiftOutline,
   mdiMagnify,
+  mdiPencilOutline,
   mdiPlus,
   mdiRefresh,
 } from '@mdi/js';
@@ -32,6 +36,12 @@ const scopeStore = useScopeStore();
 const uiStore = useUiStore();
 
 const isGestor = computed(() => authStore.user?.role === UserRole.GESTOR);
+
+const activeSingleStore = computed(() => {
+  const id = scopeStore.activeStoreIdFilter;
+  if (!id) return null;
+  return scopeStore.stores.find((s) => s.id === id) ?? null;
+});
 
 const page = ref(1);
 const pageSize = ref(20);
@@ -184,13 +194,13 @@ function formatMoney(val: string | undefined): string {
         </v-btn>
         <v-btn
           variant="outlined"
-          color="secondary"
+          color="primary"
           :prepend-icon="mdiFilePdfBox"
           :loading="exportingPdf"
-          class="potenza-touch-target"
+          class="potenza-touch-target text-none"
           @click="handleExportPdf"
         >
-          Exportar PDF
+          Emitir Relatorio Oficial (PDF)
         </v-btn>
         <v-btn
           to="/orders/new"
@@ -203,35 +213,122 @@ function formatMoney(val: string | undefined): string {
       </div>
     </div>
 
-    <!-- Resumo agregado no Postgres (com Payload Stripping por perfil) -->
+    <!-- Barra discreta com Dados Fiscais da unidade filtrada (cabecalho do Relatorio Oficial) -->
+    <v-card v-if="activeSingleStore" class="pa-3 px-4 mb-4">
+      <div class="d-flex flex-wrap align-center justify-space-between ga-3">
+        <div class="d-flex flex-wrap align-center ga-3 text-caption">
+          <div class="d-flex align-center ga-2">
+            <v-icon :icon="mdiDomain" size="18" color="secondary" aria-hidden="true" />
+            <strong class="text-body-2 text-high-emphasis">
+              {{ activeSingleStore.legalName || activeSingleStore.name }}
+            </strong>
+          </div>
+          <span class="text-medium-emphasis tabular-nums">
+            CNPJ: <strong>{{ activeSingleStore.cnpjFormatted || 'Nao cadastrado' }}</strong>
+          </span>
+          <span
+            v-if="activeSingleStore.stateRegistration"
+            class="text-medium-emphasis tabular-nums"
+          >
+            IE: <strong>{{ activeSingleStore.stateRegistration }}</strong>
+          </span>
+          <span v-if="activeSingleStore.address" class="text-medium-emphasis">
+            {{ activeSingleStore.address }}
+          </span>
+        </div>
+
+        <v-btn
+          v-if="isGestor"
+          :to="`/stores?editStoreId=${activeSingleStore.id}`"
+          size="small"
+          variant="text"
+          color="primary"
+          :prepend-icon="mdiPencilOutline"
+          class="text-none"
+        >
+          Editar Dados Fiscais
+        </v-btn>
+      </div>
+    </v-card>
+
+    <!-- 2 Cards Comparativos: Vendas vs. Cortesias (com Payload Stripping rigoroso por perfil) -->
     <v-row v-if="data?.summary" dense class="mb-4">
-      <v-col cols="6" sm="3">
-        <v-card class="pa-4">
-          <div class="text-caption text-medium-emphasis">Total de O.S.</div>
-          <div class="text-h6 font-weight-bold tabular-nums">{{ data.summary.totalOrders }}</div>
-        </v-card>
-      </v-col>
-      <v-col v-if="data.summary.grossAmount !== undefined" cols="6" sm="3">
-        <v-card class="pa-4">
-          <div class="text-caption text-medium-emphasis">Valor Bruto</div>
-          <div class="text-h6 font-weight-bold tabular-nums">
-            {{ formatMoney(data.summary.grossAmount) }}
+      <v-col cols="12" md="6">
+        <v-card class="pa-4 h-100">
+          <div class="d-flex align-center justify-space-between mb-2">
+            <div class="d-flex align-center ga-2">
+              <v-icon :icon="mdiCashMultiple" size="18" color="secondary" aria-hidden="true" />
+              <span class="text-subtitle-2 font-weight-bold">Operacoes de Venda</span>
+            </div>
+            <v-chip
+              size="x-small"
+              color="secondary"
+              variant="tonal"
+              class="tabular-nums font-weight-semibold"
+            >
+              {{ data.summary.sales?.count ?? 0 }} O.S. ativa(s)
+            </v-chip>
+          </div>
+
+          <div class="d-flex flex-wrap align-baseline ga-5">
+            <div v-if="data.summary.sales?.grossAmount !== undefined">
+              <div class="text-caption text-medium-emphasis">Faturamento Bruto</div>
+              <div class="text-h6 font-weight-bold tabular-nums">
+                {{ formatMoney(data.summary.sales.grossAmount) }}
+              </div>
+            </div>
+            <div v-if="isGestor && data.summary.sales?.rcAmount !== undefined">
+              <div class="text-caption text-medium-emphasis">Valor RC (70%)</div>
+              <div class="text-subtitle-1 font-weight-semibold tabular-nums">
+                {{ formatMoney(data.summary.sales.rcAmount) }}
+              </div>
+            </div>
+            <div v-if="isGestor && data.summary.sales?.netProfit !== undefined">
+              <div class="text-caption text-medium-emphasis">Lucro Liquido (30%)</div>
+              <div class="text-subtitle-1 font-weight-bold text-success tabular-nums">
+                {{ formatMoney(data.summary.sales.netProfit) }}
+              </div>
+            </div>
           </div>
         </v-card>
       </v-col>
-      <v-col v-if="isGestor && data.summary.rcAmount !== undefined" cols="6" sm="3">
-        <v-card class="pa-4">
-          <div class="text-caption text-medium-emphasis">Valor RC</div>
-          <div class="text-h6 font-weight-bold tabular-nums">
-            {{ formatMoney(data.summary.rcAmount) }}
+
+      <v-col cols="12" md="6">
+        <v-card class="pa-4 h-100">
+          <div class="d-flex align-center justify-space-between mb-2">
+            <div class="d-flex align-center ga-2">
+              <v-icon :icon="mdiGiftOutline" size="18" color="primary-accent" aria-hidden="true" />
+              <span class="text-subtitle-2 font-weight-bold">Operacoes de Cortesia</span>
+            </div>
+            <v-chip
+              size="x-small"
+              color="warning"
+              variant="tonal"
+              class="tabular-nums font-weight-semibold"
+            >
+              {{ data.summary.courtesy?.count ?? 0 }} O.S. ativa(s)
+            </v-chip>
           </div>
-        </v-card>
-      </v-col>
-      <v-col v-if="isGestor && data.summary.netProfit !== undefined" cols="6" sm="3">
-        <v-card class="pa-4">
-          <div class="text-caption text-medium-emphasis">Lucro Liquido</div>
-          <div class="text-h6 font-weight-bold text-success tabular-nums">
-            {{ formatMoney(data.summary.netProfit) }}
+
+          <div class="d-flex flex-wrap align-baseline ga-5">
+            <div v-if="data.summary.courtesy?.grossAmount !== undefined">
+              <div class="text-caption text-medium-emphasis">Valor de Cortesia</div>
+              <div class="text-h6 font-weight-bold tabular-nums">
+                {{ formatMoney(data.summary.courtesy.grossAmount) }}
+              </div>
+            </div>
+            <div v-if="isGestor && data.summary.courtesy?.rcAmount !== undefined">
+              <div class="text-caption text-medium-emphasis">RC Absorvido (100%)</div>
+              <div class="text-subtitle-1 font-weight-semibold text-warning tabular-nums">
+                {{ formatMoney(data.summary.courtesy.rcAmount) }}
+              </div>
+            </div>
+            <div v-if="isGestor">
+              <div class="text-caption text-medium-emphasis">Margem Liquida</div>
+              <div class="text-subtitle-1 font-weight-semibold text-medium-emphasis tabular-nums">
+                0,0% (R$ 0,00)
+              </div>
+            </div>
           </div>
         </v-card>
       </v-col>

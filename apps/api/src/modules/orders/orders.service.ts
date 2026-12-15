@@ -47,7 +47,7 @@ import type { ListOrdersQueryDto } from './dto/list-orders.query.dto';
 import type { TransitionOrderDto } from './dto/transition-order.dto';
 import type { UpdateOrderDto } from './dto/update-order.dto';
 import { type OrderWithRelationsRecord, formatDbDateToIso, toOrderDto } from './orders.mapper';
-import { generateOrdersLandscapePdf } from './orders-pdf.util';
+import { type PdfFiscalStoreInfo, generateOrdersLandscapePdf } from './orders-pdf.util';
 
 const ORDER_WITH_RELATIONS_INCLUDE = {
   store: {
@@ -408,7 +408,10 @@ export class OrdersService {
       [safeSortBy]: query.sortOrder,
     };
 
-    const [total, items, aggregateAll, aggregateCourtesy] = await Promise.all([
+    const activeFinancialClause: Prisma.ServiceOrderWhereInput =
+      query.status === OrderStatus.CANCELADO ? {} : { status: { not: OrderStatus.CANCELADO } };
+
+    const [total, items, aggregateAll, aggregateSales, aggregateCourtesy] = await Promise.all([
       this.prisma.serviceOrder.count({ where }),
       this.prisma.serviceOrder.findMany({
         where,
@@ -418,7 +421,7 @@ export class OrdersService {
         take: limit,
       }),
       this.prisma.serviceOrder.aggregate({
-        where,
+        where: { AND: [where, activeFinancialClause] },
         _sum: {
           grossAmount: true,
           rcAmount: true,
@@ -428,14 +431,34 @@ export class OrdersService {
       }),
       this.prisma.serviceOrder.aggregate({
         where: {
-          AND: [where, { orderType: OrderType.CORTESIA }],
+          AND: [where, activeFinancialClause, { orderType: OrderType.VENDA }],
         },
-        _sum: { rcAmount: true },
+        _sum: {
+          grossAmount: true,
+          rcAmount: true,
+          marginAmount: true,
+        },
+        _count: { _all: true },
+      }),
+      this.prisma.serviceOrder.aggregate({
+        where: {
+          AND: [where, activeFinancialClause, { orderType: OrderType.CORTESIA }],
+        },
+        _sum: {
+          grossAmount: true,
+          rcAmount: true,
+        },
         _count: { _all: true },
       }),
     ]);
 
-    const summary = this.buildRoleStrippedSummary(actor.role, aggregateAll, aggregateCourtesy);
+    const summary = this.buildRoleStrippedSummary(
+      actor.role,
+      total,
+      aggregateAll,
+      aggregateSales,
+      aggregateCourtesy,
+    );
 
     return {
       data: items.map((item) => toOrderDto(item, actor.role)),
@@ -1230,12 +1253,72 @@ export class OrdersService {
     const filterSummary =
       filterParts.length > 0 ? filterParts.join(' | ') : 'Todos os registros no escopo';
 
+    const fiscalStores = await this.resolveFiscalStoresForPdf(actor, query, orders);
+
     return generateOrdersLandscapePdf({
       orders,
       actorRole: actor.role,
       actorName: actor.fullName,
       filterSummary,
+      fiscalStores,
     });
+  }
+
+  private async resolveFiscalStoresForPdf(
+    actor: AuthenticatedUser,
+    query: ListOrdersQueryDto,
+    orders: OrderDto[],
+  ): Promise<PdfFiscalStoreInfo[]> {
+    if (typeof this.prisma.store?.findMany !== 'function') {
+      return [];
+    }
+
+    let targetStoreIds: string[] = [];
+    if (query.storeId) {
+      targetStoreIds = [query.storeId];
+    } else if (!actor.allStores && actor.storeIds.length === 1) {
+      targetStoreIds = [actor.storeIds[0]!];
+    } else {
+      const fromOrders = Array.from(new Set(orders.map((o) => o.storeId)));
+      targetStoreIds = fromOrders;
+    }
+
+    const where: Prisma.StoreWhereInput = {
+      ...(targetStoreIds.length > 0 ? { id: { in: targetStoreIds } } : {}),
+      ...(!actor.allStores ? { id: { in: actor.storeIds } } : {}),
+      ...(query.brandId ? { brandId: query.brandId } : {}),
+      ...(query.storeId ? { id: query.storeId } : {}),
+    };
+
+    const rows = await this.prisma.store.findMany({
+      where,
+      select: {
+        id: true,
+        code: true,
+        name: true,
+        legalName: true,
+        cnpj: true,
+        stateRegistration: true,
+        address: true,
+        phone: true,
+        managerName: true,
+        brand: { select: { name: true } },
+      },
+      orderBy: [{ brand: { name: 'asc' } }, { name: 'asc' }],
+    });
+
+    return rows.map((row) => ({
+      id: row.id,
+      code: row.code,
+      name: row.name,
+      brandName: row.brand?.name ?? '',
+      legalName: row.legalName ?? null,
+      cnpj: row.cnpj ?? null,
+      stateRegistration: row.stateRegistration ?? null,
+      address: row.address ?? null,
+      phone: row.phone ?? null,
+      managerName: row.managerName ?? null,
+    }));
   }
 
   private async loadOrdersForExport(
@@ -1254,6 +1337,7 @@ export class OrdersService {
 
   private buildRoleStrippedSummary(
     role: UserRole,
+    totalOrdersCount: number,
     allAgg: {
       _sum: {
         grossAmount: { toString(): string } | null;
@@ -1262,32 +1346,69 @@ export class OrdersService {
       };
       _count: { _all: number };
     },
+    salesAgg: {
+      _sum: {
+        grossAmount: { toString(): string } | null;
+        rcAmount: { toString(): string } | null;
+        marginAmount: { toString(): string } | null;
+      };
+      _count: { _all: number };
+    },
     courtesyAgg: {
-      _sum: { rcAmount: { toString(): string } | null };
+      _sum: {
+        grossAmount: { toString(): string } | null;
+        rcAmount: { toString(): string } | null;
+      };
       _count: { _all: number };
     },
   ): OrderListSummaryDto {
     if (role === UserRole.GESTOR) {
       return {
-        totalOrders: allAgg._count._all,
+        totalOrders: totalOrdersCount,
         courtesyCount: courtesyAgg._count._all,
         grossAmount: decimalLikeToString(allAgg._sum.grossAmount),
         rcAmount: decimalLikeToString(allAgg._sum.rcAmount),
         netProfit: decimalLikeToString(allAgg._sum.marginAmount),
         courtesyCost: decimalLikeToString(courtesyAgg._sum.rcAmount),
+        sales: {
+          count: salesAgg._count._all,
+          grossAmount: decimalLikeToString(salesAgg._sum.grossAmount),
+          rcAmount: decimalLikeToString(salesAgg._sum.rcAmount),
+          netProfit: decimalLikeToString(salesAgg._sum.marginAmount),
+        },
+        courtesy: {
+          count: courtesyAgg._count._all,
+          grossAmount: decimalLikeToString(courtesyAgg._sum.grossAmount),
+          rcAmount: decimalLikeToString(courtesyAgg._sum.rcAmount),
+          netProfit: '0.00',
+        },
       };
     }
 
     if (role === UserRole.VENDEDOR) {
       return {
-        totalOrders: allAgg._count._all,
+        totalOrders: totalOrdersCount,
         courtesyCount: courtesyAgg._count._all,
         grossAmount: decimalLikeToString(allAgg._sum.grossAmount),
+        sales: {
+          count: salesAgg._count._all,
+          grossAmount: decimalLikeToString(salesAgg._sum.grossAmount),
+        },
+        courtesy: {
+          count: courtesyAgg._count._all,
+          grossAmount: decimalLikeToString(courtesyAgg._sum.grossAmount),
+        },
       };
     }
 
     return {
-      totalOrders: allAgg._count._all,
+      totalOrders: totalOrdersCount,
+      sales: {
+        count: salesAgg._count._all,
+      },
+      courtesy: {
+        count: courtesyAgg._count._all,
+      },
     };
   }
 

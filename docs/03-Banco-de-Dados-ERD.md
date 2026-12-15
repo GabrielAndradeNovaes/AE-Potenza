@@ -46,6 +46,12 @@ erDiagram
         uuid brand_id FK
         varchar code UK
         varchar name
+        varchar legal_name
+        varchar cnpj UK
+        varchar state_registration
+        varchar address
+        varchar phone
+        varchar manager_name
         varchar timezone
         boolean is_active
     }
@@ -95,6 +101,9 @@ erDiagram
         enum role_type
         enum pix_key_type
         varchar pix_key
+        enum commission_mode
+        decimal commission_rate_pct
+        decimal commission_fixed_amount
         boolean all_stores
         boolean is_active
     }
@@ -172,12 +181,31 @@ erDiagram
     commission_closings {
         uuid id PK
         varchar reference_code UK
+        uuid brand_id FK
         uuid store_id FK
         date period_start
         date period_end
         enum status
         decimal total_amount
+        decimal ac_rate_percent_snapshot
+        decimal veic_rate_percent_snapshot
         timestamp paid_at
+    }
+
+    commission_entry_orders {
+        uuid id PK
+        uuid entry_id FK
+        uuid closing_id FK
+        uuid order_id FK
+        uuid store_id FK
+        uuid vendor_id FK
+        enum vendor_role
+        decimal order_gross_amount
+        enum commission_mode_snapshot
+        decimal commission_rate_snapshot
+        decimal commission_fixed_amount_snapshot
+        varchar rule_label_snapshot
+        decimal commission_amount
     }
 
     commission_entries {

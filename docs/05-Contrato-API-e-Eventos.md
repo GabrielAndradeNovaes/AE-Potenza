@@ -92,7 +92,10 @@ Todas as respostas `4xx`/`5xx` seguem **RFC 7807**, sem vazar stack trace ou nom
 ### 2.3 `stores` & `users`
 | Método | Rota | Guards / Roles | Descrição |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/api/v1/stores` | `JwtAuthGuard` | Lista bandeiras e lojas filtradas pelo escopo do usuário autenticado. |
+| `GET` | `/api/v1/stores` | `JwtAuthGuard` | Lista bandeiras e lojas (incluindo dados fiscais: `legalName`, `cnpj`, `cnpjFormatted`, `stateRegistration`, `address`, `phone`, `managerName`) filtradas pelo escopo do usuário autenticado. |
+| `POST` | `/api/v1/stores` | `GESTOR` Global (`allStores=true`) | Cadastra nova empresa/concessionária (com bandeira existente ou nova) validando CNPJ Módulo 11 + registro em `audit_logs`. |
+| `PATCH` | `/api/v1/stores/:id` | `GESTOR` + `StoreScopeGuard` | Atualiza nome e dados fiscais da unidade no escopo do gestor + `audit_logs`. |
+| `PATCH` | `/api/v1/stores/:id/status` | `GESTOR` Global (`allStores=true`) | Ativa ou desativa logicamente uma concessionária (zero hard delete) + `audit_logs`. |
 | `GET` | `/api/v1/users` | `GESTOR` + `StoreScopeGuard` | Lista paginada de usuários do escopo (CPF mascarado, sem `passwordHash`). |
 | `GET` | `/api/v1/users/:id` | `GESTOR` + `StoreScopeGuard` | Retorna detalhe do usuário e lojas vinculadas (respeitando escopo do gestor). |
 | `POST` | `/api/v1/users` | `GESTOR` + `StoreScopeGuard` | Cria usuário com `mustChangePassword = true` por padrão (atribuição `allStores=true` exige `GESTOR` global). |
@@ -111,26 +114,27 @@ Todas as respostas `4xx`/`5xx` seguem **RFC 7807**, sem vazar stack trace ou nom
 ### 2.5 `vendors` (Vendedores AC/VEIC & Chaves Pix)
 | Método | Rota | Guards / Roles | Descrição |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/api/v1/vendors` | `GESTOR` + `StoreScopeGuard` | Lista paginada de vendedores e chaves Pix no escopo do gestor. |
-| `GET` | `/api/v1/vendors/lookup` | `GESTOR`, `VENDEDOR` + `StoreScopeGuard` | Autocomplete para O.S. (`storeId`, `type=AC\|VEIC`, `q`): retorna `hasPix` e `pixMasked` sem expor Pix completo. |
-| `POST` | `/api/v1/vendors` | `GESTOR` + `StoreScopeGuard` | Cadastra vendedor vinculado a 1..N lojas ou `allStores=true` e chave Pix. |
-| `PATCH` | `/api/v1/vendors/:id` | `GESTOR` + `StoreScopeGuard` | Atualiza dados, lojas ou chave Pix (sem alterar snapshots de O.S. passadas). |
+| `GET` | `/api/v1/vendors` | `GESTOR` + `StoreScopeGuard` | Lista paginada de vendedores, chaves Pix e regra de comissão (`DEFAULT`, `PERCENT`, `FIXED_PER_ORDER`) no escopo do gestor. |
+| `GET` | `/api/v1/vendors/lookup` | `GESTOR`, `VENDEDOR` + `StoreScopeGuard` | Autocomplete para O.S. (`storeId`, `type=AC\|VEIC`, `q`): retorna `hasPix` e `pixMasked` sem expor Pix completo (`commissionLabel` incluso apenas para `GESTOR`). |
+| `POST` | `/api/v1/vendors/quick-create` | `GESTOR`, `VENDEDOR` + `StoreScopeGuard` | Cadastro rápido na tela de O.S. Para `VENDEDOR`: força `allStores=false` na loja autorizada e `commissionMode=DEFAULT`, retornando apenas lookup LGPD mascarado (`409 VENDOR_ALREADY_EXISTS` em duplicidade). |
+| `POST` | `/api/v1/vendors` | `GESTOR` + `StoreScopeGuard` | Cadastra vendedor vinculado a 1..N lojas ou `allStores=true`, chave Pix e regra personalizada de comissão. |
+| `PATCH` | `/api/v1/vendors/:id` | `GESTOR` + `StoreScopeGuard` | Atualiza dados, lojas, regra de comissão ou chave Pix (sem alterar snapshots de O.S. ou lotes passados). |
 | `PATCH` | `/api/v1/vendors/:id/status` | `GESTOR` + `StoreScopeGuard` | Ativação/desativação lógica (zero hard delete). |
-| `POST` | `/api/v1/vendors/import-csv` | `GESTOR` + `StoreScopeGuard` | Importação CSV em lote (`Nome;Categoria;Chave Pix;Loja` ou `Nome;Chave Pix`) com upsert e relatório por linha. |
+| `POST` | `/api/v1/vendors/import-csv` | `GESTOR` + `StoreScopeGuard` | Importação CSV em lote (`Nome;Categoria;Chave Pix;Loja[;Modelo Comissao;Valor Comissao]` ou `Nome;Chave Pix`) com upsert e relatório por linha. |
 | `GET` | `/api/v1/vendors/template-csv` | `GESTOR` | Baixa modelo CSV UTF-8 padronizado. |
-| `GET` | `/api/v1/vendors/export-csv` | `GESTOR` + `StoreScopeGuard` | Exporta vendedores em CSV protegido contra Formula Injection. |
+| `GET` | `/api/v1/vendors/export-csv` | `GESTOR` + `StoreScopeGuard` | Exporta vendedores (incluindo regra de comissão) em CSV protegido contra Formula Injection. |
 
 ### 2.6 `orders` (Ordens de Serviço & Filas Operacionais)
 | Método | Rota | Guards / Roles | Descrição |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/api/v1/orders` | `JwtAuthGuard` + `StoreScopeGuard` | Lista paginada com filtros (`storeId`, `category`, `status`, `serviceDateFrom/To`, `deliveryDateFrom/To`, `orderType`, `search`). **Payload stripped por perfil.** |
+| `GET` | `/api/v1/orders` | `JwtAuthGuard` + `StoreScopeGuard` | Lista paginada com filtros (`storeId`, `category`, `status`, `startDate/endDate`, `type`, `search`) e `summary` agregado no PostgreSQL separado em `sales` vs. `courtesy`. **Payload stripped por perfil.** |
 | `GET` | `/api/v1/orders/board` | `JwtAuthGuard` + `StoreScopeGuard` | Visão otimizada para Kanban e Modo TV (`storeId`, `category: GERAL\|INSULFILM`). |
 | `GET` | `/api/v1/orders/:id` | `JwtAuthGuard` + `StoreScopeGuard` | Detalhe da O.S. com itens, histórico de aprovação e stripping rigoroso por perfil. |
 | `POST` | `/api/v1/orders` | `GESTOR`, `VENDEDOR` + `StoreScopeGuard` + `Idempotency` | Cria O.S. validando datas/hora (`America/Sao_Paulo`), regra `< 36h`, cálculo financeiro em centavos e snapshot de Pix. |
 | `PATCH` | `/api/v1/orders/:id` | `GESTOR` + `StoreScopeGuard` | Edição controlada de O.S. não concluída/cancelada (recalcula RC/margem e audita). |
 | `POST` | `/api/v1/orders/:id/transition` | `INSTALADOR`, `GESTOR` + `StoreScopeGuard` | Transição estrita de status (`AGENDADO -> EM_EXECUCAO -> CONCLUIDO`; reabertura restrita a `GESTOR` com `reason >= 10` chars), `version` otimista e emissão WebSocket pós-commit. |
 | `GET` | `/api/v1/orders/export/csv` | `GESTOR`, `VENDEDOR`, `CONSULTOR` + `StoreScopeGuard` | Exportação CSV filtrada com Payload Stripping e anti-Formula Injection. |
-| `GET` | `/api/v1/orders/export/pdf` | `GESTOR`, `VENDEDOR`, `CONSULTOR` + `StoreScopeGuard` | Exportação PDF **A4 Paisagem** filtrada com Payload Stripping. |
+| `GET` | `/api/v1/orders/export/pdf` | `GESTOR`, `VENDEDOR`, `CONSULTOR` + `StoreScopeGuard` | Relatório Oficial PDF **A4 Paisagem** com cabeçalho fiscal da unidade/grupo, separação explícita em 2 blocos (**Vendas** vs. **Cortesias** + subtotais + quadro consolidado) e Payload Stripping rigoroso. |
 | `POST` | `/api/v1/orders/:id/cancel` | `GESTOR`, `VENDEDOR` + `StoreScopeGuard` | Cancelamento lógico obrigatório com `reason` (>= 10 chars) e `version` otimista (`VENDEDOR` apenas em `AGUARDANDO_APROVACAO`). |
 | `GET` | `/api/v1/orders/:id/whatsapp-message` | `GESTOR`, `VENDEDOR`, `CONSULTOR` + `StoreScopeGuard` | Retorna texto padronizado de requisição eletrônica respeitando visibilidade do perfil. |
 
@@ -201,7 +205,7 @@ Todas as respostas `4xx`/`5xx` seguem **RFC 7807**, sem vazar stack trace ou nom
 | :--- | :--- | :--- | :--- |
 | `GET` | `/api/v1/commissions/settings` | `GESTOR` | Consulta parâmetros vigentes de comissão (`acPercentage`, `veicPercentage`, política de cortesia `0%`). |
 | `PATCH` | `/api/v1/commissions/settings` | `GESTOR` | Atualiza percentuais para futuros fechamentos com gravação em `audit_logs` (lotes antigos preservam snapshots). |
-| `GET` | `/api/v1/commissions/preview` | `GESTOR` + `StoreScopeGuard` | Prévia consolidada multi-loja (filtrável por `startDate`, `endDate`, `brandId`, `storeId`) sobre O.S. `CONCLUIDO` + `VENDA` ainda não fechadas, em centavos inteiros (`HALF_UP`) a partir dos snapshots de Pix. |
+| `GET` | `/api/v1/commissions/preview` | `GESTOR` + `StoreScopeGuard` | Prévia consolidada multi-loja sobre O.S. `CONCLUIDO` + `VENDA` ainda não fechadas, aplicando regras individuais (`DEFAULT`, `PERCENT` ou `FIXED_PER_ORDER`) em centavos (`HALF_UP`) com `ruleLabel` e snapshots de Pix. |
 | `GET` | `/api/v1/commissions/batches` | `GESTOR` + `StoreScopeGuard` | Lista paginada de lotes gerados no escopo do Gestor. |
 | `POST` | `/api/v1/commissions/batches` | `GESTOR` + `StoreScopeGuard` + `Idempotency` | Gera fechamento oficial em `prisma.$transaction`, consolidando repasses por vendedor e vinculando cada O.S. em `commission_entry_orders` (impede pagamento duplicado). |
 | `GET` | `/api/v1/commissions/batches/:id` | `GESTOR` + `StoreScopeGuard` | Detalhe do lote com KPIs (`totalAmount`, `pendingAmount`, `paidAmount`) e lançamentos Pix completos. |

@@ -138,6 +138,10 @@ Execute uma única vez na janela de implantação:
    ```bash
    pnpm --filter @potenza/api prisma:seed
    ```
+   > **DX Local (`.env` automático)**: todos os scripts Prisma (`seed.ts`, `bootstrap-admin.ts` e `seed-demo.ts`) importam `apps/api/prisma/load-env.ts`, carregando automaticamente `apps/api/.env` e, como fallback, o `.env` da raiz sem sobrescrever variáveis já definidas em CI/Docker.
+
+   > [!WARNING]
+   > **Ambiente de Demonstração / Homologação (`prisma:seed:demo`)**: exclusivamente fora de produção (`NODE_ENV !== 'production'`), é possível executar `pnpm --filter @potenza/api prisma:seed:demo` para popular dados fiscais fictícios realistas nas 16 lojas, 4 perfis de demonstração (`Potenza@2026`), 10 vendedores com os 3 modelos de comissão e 18 O.S. com datas dinâmicas (2 aprovações `< 36h`, 2 alertas de SLA crítico e O.S. concluídas prontas para Comissões). O script possui trava de segurança obrigatória e aborta imediatamente se `NODE_ENV=production`.
 3. **Criar o 1º Gestor Global (`all_stores = true`, `must_change_password = true`):**
    ```bash
    BOOTSTRAP_ADMIN_NAME="Diretoria AE Potenza" \

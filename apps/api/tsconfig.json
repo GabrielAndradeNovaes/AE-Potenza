@@ -16,7 +16,9 @@
   },
   "include": [
     "src/**/*.ts",
+    "prisma/load-env.ts",
     "prisma/seed.ts",
+    "prisma/seed-demo.ts",
     "prisma/bootstrap-admin.ts",
     "prisma/generate-vapid.ts"
   ],

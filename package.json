@@ -24,6 +24,7 @@
     "prisma:validate": "pnpm --filter @potenza/api prisma:validate",
     "prisma:generate": "pnpm --filter @potenza/api prisma:generate",
     "prisma:seed": "pnpm --filter @potenza/api prisma:seed",
+    "prisma:seed:demo": "pnpm --filter @potenza/api prisma:seed:demo",
     "prisma:bootstrap-admin": "pnpm --filter @potenza/api prisma:bootstrap-admin",
     "infra:up": "docker compose -f infra/docker-compose.yml up -d",
     "infra:down": "docker compose -f infra/docker-compose.yml down"

@@ -14,6 +14,7 @@
     "prisma:migrate:dev": "prisma migrate dev",
     "prisma:migrate:deploy": "prisma migrate deploy",
     "prisma:seed": "tsx prisma/seed.ts",
+    "prisma:seed:demo": "tsx prisma/seed-demo.ts",
     "prisma:bootstrap-admin": "tsx prisma/bootstrap-admin.ts",
     "vapid:generate": "tsx prisma/generate-vapid.ts"
   },

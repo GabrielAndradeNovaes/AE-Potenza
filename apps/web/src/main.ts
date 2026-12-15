@@ -1,4 +1,3 @@
-import '@/styles/main.css';
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query';
 import { createPinia } from 'pinia';
 import { createApp } from 'vue';
@@ -6,6 +5,7 @@ import App from './App.vue';
 import { router } from './plugins/router';
 import { vuetify } from './plugins/vuetify';
 import { registerRealtimeQueryClient } from './stores/realtime.store';
+import '@/styles/main.css';
 
 const queryClient = new QueryClient({
   defaultOptions: {

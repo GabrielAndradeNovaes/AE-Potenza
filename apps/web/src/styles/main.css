@@ -54,14 +54,51 @@ body {
 }
 
 /* Prevencao de scroll chaining em drawers e paineis rolaveis */
-.potenza-drawer-scroll {
+.potenza-drawer-scroll,
+.potenza-drawer-scroll .v-navigation-drawer__content {
   overscroll-behavior: contain;
 }
 
-/* Trava de rolagem de fundo em drawer mobile */
+/* Trava de rolagem de fundo em drawer mobile (html + body) */
+html.potenza-scroll-locked,
 body.potenza-scroll-locked {
   overflow: hidden;
   touch-action: none;
+}
+
+/* Garantia WCAG 2.1 AA (>= 4.5:1) para labels, hints e placeholders no tema claro */
+.v-theme--potenzaLight .v-label:not(.v-label--disabled),
+.v-theme--potenzaLight
+  .v-field:not(.v-field--disabled):not(.v-field--focused):not(.v-field--error)
+  .v-field-label {
+  color: #475569;
+  opacity: 1;
+}
+
+.v-theme--potenzaLight .v-field--focused:not(.v-field--error) .v-field-label {
+  color: rgb(var(--v-theme-primary));
+  opacity: 1;
+}
+
+.v-theme--potenzaLight .v-field--error .v-field-label {
+  color: rgb(var(--v-theme-error));
+  opacity: 1;
+}
+
+.v-theme--potenzaLight .v-messages:not(.text-error),
+.v-theme--potenzaLight .v-counter {
+  color: #475569;
+  opacity: 1;
+}
+
+.v-theme--potenzaLight .v-field--active .v-field__input::placeholder,
+.v-theme--potenzaLight .v-field--no-label .v-field__input::placeholder,
+.v-theme--potenzaLight .v-field--active input::placeholder,
+.v-theme--potenzaLight .v-field--no-label input::placeholder,
+.v-theme--potenzaLight .v-field--active textarea::placeholder,
+.v-theme--potenzaLight .v-field--no-label textarea::placeholder {
+  color: #475569;
+  opacity: 1;
 }
 
 /* Superficies corporativas de baixa elevacao com borda sutil 1px */

@@ -7,6 +7,9 @@ describe('AE Potenza Design System tokens', () => {
     expect(potenzaLightTheme.colors?.background).toBe('#F8FAFC');
     expect(potenzaLightTheme.colors?.primary).toBe('#C2410C');
     expect(potenzaLightTheme.colors?.['primary-accent']).toBe('#EA580C');
+    expect(Number(potenzaLightTheme.variables?.['medium-emphasis-opacity'])).toBeGreaterThanOrEqual(
+      0.75,
+    );
   });
 
   it('defines high-contrast dark theme for TV workshop mode', () => {

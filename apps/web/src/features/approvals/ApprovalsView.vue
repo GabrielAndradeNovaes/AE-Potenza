@@ -230,7 +230,7 @@ function formatDateTime(iso: string | null): string {
             <v-chip
               v-if="(data?.pendingCount ?? 0) > 0"
               size="x-small"
-              color="primary-accent"
+              color="primary"
               variant="flat"
               class="ml-2 font-weight-bold tabular-nums"
             >

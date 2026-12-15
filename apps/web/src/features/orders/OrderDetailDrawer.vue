@@ -48,21 +48,17 @@ const cancelDialogOpen = ref(false);
 const cancelReason = ref('');
 const cancelError = ref<string | null>(null);
 
-// Trava de rolagem no body enquanto o slide-over drawer estiver aberto (WCAG/Mobile UX)
+// Trava de rolagem no html/body enquanto o slide-over drawer estiver aberto (WCAG/Mobile UX)
 watch(
   isOpen,
   (open) => {
-    if (typeof document !== 'undefined') {
-      document.body.classList.toggle('potenza-scroll-locked', open);
-    }
+    uiStore.setScrollLock('order-detail-drawer', open);
   },
   { immediate: true },
 );
 
 onUnmounted(() => {
-  if (typeof document !== 'undefined') {
-    document.body.classList.remove('potenza-scroll-locked');
-  }
+  uiStore.setScrollLock('order-detail-drawer', false);
 });
 
 const {

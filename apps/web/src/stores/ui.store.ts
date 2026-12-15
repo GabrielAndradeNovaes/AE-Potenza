@@ -11,6 +11,7 @@ export type ToastTone = 'success' | 'error' | 'warning' | 'info';
 
 export const useUiStore = defineStore('ui', () => {
   const mobileDrawerOpen = ref(false);
+  const scrollLockOwners = new Set<string>();
   const snackbar = ref<{
     visible: boolean;
     message: string;
@@ -23,11 +24,25 @@ export const useUiStore = defineStore('ui', () => {
     icon: mdiInformationOutline,
   });
 
+  function syncDocumentScrollLock(): void {
+    if (typeof document === 'undefined') return;
+    const locked = scrollLockOwners.size > 0;
+    document.body.classList.toggle('potenza-scroll-locked', locked);
+    document.documentElement.classList.toggle('potenza-scroll-locked', locked);
+  }
+
+  function setScrollLock(owner: string, locked: boolean): void {
+    if (locked) {
+      scrollLockOwners.add(owner);
+    } else {
+      scrollLockOwners.delete(owner);
+    }
+    syncDocumentScrollLock();
+  }
+
   function setMobileDrawer(open: boolean): void {
     mobileDrawerOpen.value = open;
-    if (typeof document !== 'undefined') {
-      document.body.classList.toggle('potenza-scroll-locked', open);
-    }
+    setScrollLock('mobile-nav-drawer', open);
   }
 
   function toggleMobileDrawer(): void {
@@ -56,6 +71,7 @@ export const useUiStore = defineStore('ui', () => {
   return {
     mobileDrawerOpen,
     snackbar,
+    setScrollLock,
     setMobileDrawer,
     toggleMobileDrawer,
     notify,

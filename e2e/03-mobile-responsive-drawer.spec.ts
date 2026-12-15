@@ -1,6 +1,11 @@
 import { expect, test } from '@playwright/test';
 import { expectZeroSeriousA11yViolations } from './helpers/a11y';
-import { E2E_ADMIN_CPF, E2E_ADMIN_NEW_PASSWORD, loginViaUi } from './helpers/api';
+import {
+  E2E_ADMIN_CPF,
+  E2E_ADMIN_NEW_PASSWORD,
+  getAdminAccessToken,
+  loginViaUi,
+} from './helpers/api';
 
 test.use({
   viewport: { width: 390, height: 844 },
@@ -9,7 +14,9 @@ test.use({
 test.describe('03 — Responsividade Mobile (390x844), Topbar sem Sobreposicao e Scroll Lock', () => {
   test('garante zero sobreposicao na Topbar, drawer com overscroll contain e scroll lock no mobile', async ({
     page,
+    request,
   }) => {
+    await getAdminAccessToken(request);
     await loginViaUi(page, E2E_ADMIN_CPF, E2E_ADMIN_NEW_PASSWORD);
     await page.waitForURL('**/dashboard', { timeout: 15_000 });
 
@@ -42,27 +49,51 @@ test.describe('03 — Responsividade Mobile (390x844), Topbar sem Sobreposicao e
     });
     expect(topbarOverlap).toBeNull();
 
-    // 3. Abrir menu lateral mobile e validar overscroll-behavior: contain
+    // 3. Abrir menu lateral mobile e validar overscroll-behavior: contain + scroll lock
     await page.getByRole('button', { name: /Abrir menu de navegacao/i }).click();
     const drawer = page.locator('nav[aria-label="Navegacao principal AE Potenza"]');
     await expect(drawer).toBeVisible();
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            document.body.classList.contains('potenza-scroll-locked') &&
+            document.documentElement.classList.contains('potenza-scroll-locked'),
+        ),
+      )
+      .toBe(true);
+
     const overscroll = await drawer.evaluate((el) => getComputedStyle(el).overscrollBehaviorY);
     expect(['contain', 'none']).toContain(overscroll);
 
-    // Fechar drawer clicando no link Ordens de Servico
+    // Fechar drawer clicando no link Ordens de Servico e confirmar liberacao do scroll lock
     await drawer.getByText(/Ordens de Servico/i).click();
     await page.waitForURL('**/orders', { timeout: 15_000 });
+    await expect
+      .poll(() => page.evaluate(() => document.body.classList.contains('potenza-scroll-locked')))
+      .toBe(false);
     await expectZeroSeriousA11yViolations(page, 'Ordens de Servico (Mobile 390x844)');
 
-    // 4. Se houver O.S. listada, abrir Slide-Over Drawer e verificar trava de rolagem do body
-    const firstRow = page.locator('tbody tr').first();
-    if (await firstRow.isVisible().catch(() => false)) {
-      await firstRow.click();
-      await page.waitForTimeout(300);
-      const locked = await page.evaluate(() =>
-        document.body.classList.contains('potenza-scroll-locked'),
-      );
-      expect(locked).toBe(true);
+    // 4. Se houver O.S. real listada, abrir Slide-Over Drawer e verificar trava de rolagem
+    const firstOrderRow = page
+      .locator('tbody tr:not(.v-data-table-rows-no-data):not(.v-data-table-rows-loading)')
+      .first();
+    if (await firstOrderRow.isVisible({ timeout: 5_000 }).catch(() => false)) {
+      await firstOrderRow.click();
+      await expect
+        .poll(() =>
+          page.evaluate(
+            () =>
+              document.body.classList.contains('potenza-scroll-locked') &&
+              document.documentElement.classList.contains('potenza-scroll-locked'),
+          ),
+        )
+        .toBe(true);
+
+      await page.getByRole('button', { name: /Fechar painel de detalhes/i }).click();
+      await expect
+        .poll(() => page.evaluate(() => document.body.classList.contains('potenza-scroll-locked')))
+        .toBe(false);
     }
   });
 });

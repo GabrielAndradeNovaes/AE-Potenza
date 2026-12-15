@@ -30,7 +30,7 @@ test.describe('01 — Login Corporativo, Primeiro Acesso e Auditoria WCAG 2.1 AA
       await page.getByLabel(/Senha temporaria atual/i).fill(E2E_ADMIN_INITIAL_PASSWORD);
       await page.getByLabel(/Nova senha definitiva/i).fill(E2E_ADMIN_NEW_PASSWORD);
       await page.getByLabel(/Confirmar nova senha/i).fill(E2E_ADMIN_NEW_PASSWORD);
-      await page.getByRole('button', { name: /Salvar|Definir|Continuar/i }).click();
+      await page.getByRole('button', { name: /Atualizar Senha|Salvar|Definir|Continuar/i }).click();
 
       await page.waitForURL('**/dashboard', { timeout: 15_000 });
     } else {

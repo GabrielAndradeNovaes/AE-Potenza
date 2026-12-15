@@ -18,6 +18,11 @@ export const potenzaLightTheme: ThemeDefinition = {
     info: '#0369A1',
     error: '#B91C1C',
   },
+  variables: {
+    'high-emphasis-opacity': 0.94,
+    'medium-emphasis-opacity': 0.78,
+    'disabled-opacity': 0.45,
+  },
 };
 
 export const potenzaTvDarkTheme: ThemeDefinition = {

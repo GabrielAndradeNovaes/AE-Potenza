@@ -24,7 +24,7 @@ test.describe('02 — Fluxo Ponta a Ponta: O.S. < 36h -> Aprovacao -> Kanban -> 
     const authHeaders = { Authorization: `Bearer ${adminToken}` };
 
     // 1. Descobrir loja FIAT NP via API
-    const scopeRes = await request.get(`${E2E_API_URL}/stores/scope`, { headers: authHeaders });
+    const scopeRes = await request.get(`${E2E_API_URL}/stores`, { headers: authHeaders });
     expect(scopeRes.ok()).toBeTruthy();
     const scopeData = (await scopeRes.json()) as {
       stores: Array<{ id: string; code: string; name: string }>;
@@ -119,7 +119,7 @@ test.describe('02 — Fluxo Ponta a Ponta: O.S. < 36h -> Aprovacao -> Kanban -> 
     await serviceInput.click();
     await serviceInput.fill('VITRIFICACAO + LAVAGEM GERAL');
     await page
-      .getByRole('option', { name: /VITRIFICACAO \+ LAVAGEM GERAL/i })
+      .locator('.v-overlay--active .v-list-item', { hasText: /VITRIFICACAO \+ LAVAGEM GERAL/i })
       .first()
       .click();
     await page.getByRole('button', { name: /^Adicionar$/i }).click();
@@ -129,7 +129,7 @@ test.describe('02 — Fluxo Ponta a Ponta: O.S. < 36h -> Aprovacao -> Kanban -> 
     await vendorAcInput.click();
     await vendorAcInput.fill('Carlos E2E AC');
     await page
-      .getByRole('option', { name: /Carlos E2E AC/i })
+      .locator('.v-overlay--active .v-list-item', { hasText: /Carlos E2E AC/i })
       .first()
       .click();
 

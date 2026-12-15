@@ -15,7 +15,7 @@ import {
 } from '@mdi/js';
 import { UserRole } from '@potenza/shared';
 import { useQueryClient } from '@tanstack/vue-query';
-import { computed, ref, watch } from 'vue';
+import { computed, onUnmounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { useDisplay } from 'vuetify';
 import { NAV_ITEMS, ROLE_META } from '@/config/navigation';
@@ -51,10 +51,24 @@ const drawerModel = computed({
   },
 });
 
+const isMobileNavLockActive = computed(() => !lgAndUp.value && uiStore.mobileDrawerOpen);
+
+watch(
+  isMobileNavLockActive,
+  (locked) => {
+    uiStore.setScrollLock('mobile-nav-drawer', locked);
+  },
+  { immediate: true },
+);
+
 watch(lgAndUp, (isDesktop) => {
   if (isDesktop && uiStore.mobileDrawerOpen) {
     uiStore.setMobileDrawer(false);
   }
+});
+
+onUnmounted(() => {
+  uiStore.setScrollLock('mobile-nav-drawer', false);
 });
 
 const userRoleMeta = computed(() => {
@@ -197,7 +211,7 @@ async function handleVoluntaryPasswordChange(): Promise<void> {
             >
               <v-chip
                 size="x-small"
-                color="primary-accent"
+                color="primary"
                 variant="flat"
                 class="font-weight-bold tabular-nums"
               >
@@ -315,7 +329,7 @@ async function handleVoluntaryPasswordChange(): Promise<void> {
           <v-badge
             :content="realtimeStore.pendingApprovalsCount"
             :model-value="realtimeStore.pendingApprovalsCount > 0"
-            color="primary-accent"
+            color="primary"
           >
             <v-icon :icon="mdiBellAlertOutline" size="22" aria-hidden="true" />
           </v-badge>

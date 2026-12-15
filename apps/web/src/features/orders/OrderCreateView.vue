@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {
+  mdiAccountPlusOutline,
   mdiAlertCircleOutline,
   mdiAlertOutline,
   mdiArrowLeft,
@@ -20,6 +21,7 @@ import {
   ServiceCategory,
   UserRole,
   type VendorLookupItemDto,
+  VendorRoleType,
   calculateOrderFinancials,
   formatCentsToBrl,
   formatCentsToDecimal,
@@ -37,6 +39,7 @@ import { lookupVendorsApi } from '@/services/vendors.api';
 import { useAuthStore } from '@/stores/auth.store';
 import { ALL_SCOPE_VALUE, useScopeStore } from '@/stores/scope.store';
 import { useUiStore } from '@/stores/ui.store';
+import QuickVendorDialog from './QuickVendorDialog.vue';
 
 interface DraftOrderItem {
   service: ServiceCatalogItemDto;
@@ -85,6 +88,13 @@ const draftItems = ref<DraftOrderItem[]>([]);
 
 const sellerAcId = ref<string | null>(null);
 const sellerVeicId = ref<string | null>(null);
+const acSearchText = ref('');
+const veicSearchText = ref('');
+
+const quickVendorDialogOpen = ref(false);
+const quickVendorSlot = ref<'AC' | 'VEIC'>('AC');
+const quickVendorInitialName = ref('');
+const localQuickVendors = ref<VendorLookupItemDto[]>([]);
 
 const formError = ref<string | null>(null);
 const idempotencyKey = ref<string>(crypto.randomUUID());
@@ -114,7 +124,61 @@ const { data: veicVendors } = useQuery({
 watch(storeId, () => {
   sellerAcId.value = null;
   sellerVeicId.value = null;
+  localQuickVendors.value = [];
 });
+
+const selectedStoreObj = computed(
+  () => scopeStore.stores.find((s) => s.id === storeId.value) ?? null,
+);
+
+const mergedAcVendors = computed<VendorLookupItemDto[]>(() => {
+  const map = new Map<string, VendorLookupItemDto>();
+  for (const v of acVendors.value ?? []) map.set(v.id, v);
+  for (const v of localQuickVendors.value) {
+    if (v.type === VendorRoleType.AC || v.type === VendorRoleType.AMBOS) {
+      map.set(v.id, v);
+    }
+  }
+  return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
+});
+
+const mergedVeicVendors = computed<VendorLookupItemDto[]>(() => {
+  const map = new Map<string, VendorLookupItemDto>();
+  for (const v of veicVendors.value ?? []) map.set(v.id, v);
+  for (const v of localQuickVendors.value) {
+    if (v.type === VendorRoleType.VEIC || v.type === VendorRoleType.AMBOS) {
+      map.set(v.id, v);
+    }
+  }
+  return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
+});
+
+function openQuickVendor(slot: 'AC' | 'VEIC', prefillName = ''): void {
+  if (!storeId.value) {
+    uiStore.notify('Selecione uma concessionaria antes de cadastrar um vendedor.', 'warning');
+    return;
+  }
+  quickVendorSlot.value = slot;
+  quickVendorInitialName.value = prefillName;
+  quickVendorDialogOpen.value = true;
+}
+
+async function handleQuickVendorCreated(created: VendorLookupItemDto): Promise<void> {
+  localQuickVendors.value = [
+    ...localQuickVendors.value.filter((v) => v.id !== created.id),
+    created,
+  ];
+  if (quickVendorSlot.value === 'AC') {
+    sellerAcId.value = created.id;
+  } else {
+    sellerVeicId.value = created.id;
+  }
+  uiStore.notify(
+    `Vendedor "${created.name}" cadastrado e vinculado automaticamente a esta O.S.`,
+    'success',
+  );
+  await queryClient.invalidateQueries({ queryKey: ['vendors', 'lookup'] });
+}
 
 // Sempre que o payload muda, regenera Idempotency-Key para o novo envio
 watch(
@@ -126,10 +190,10 @@ watch(
 );
 
 const selectedAcVendor = computed<VendorLookupItemDto | null>(
-  () => acVendors.value?.find((v) => v.id === sellerAcId.value) ?? null,
+  () => mergedAcVendors.value.find((v) => v.id === sellerAcId.value) ?? null,
 );
 const selectedVeicVendor = computed<VendorLookupItemDto | null>(
-  () => veicVendors.value?.find((v) => v.id === sellerVeicId.value) ?? null,
+  () => mergedVeicVendors.value.find((v) => v.id === sellerVeicId.value) ?? null,
 );
 
 const hasGeralItem = computed(() =>
@@ -569,45 +633,123 @@ function handleSubmit(): void {
             </div>
           </v-card>
 
-          <!-- Bloco 4: Equipe Comercial (Autocomplete LGPD) -->
+          <!-- Bloco 4: Equipe Comercial (Autocomplete LGPD + Cadastro Rapido na Hora) -->
           <v-card class="pa-5">
             <h2 class="text-subtitle-1 font-weight-bold mb-4">
               4. Equipe Comercial &amp; Vinculo Automatico de Pix
             </h2>
             <v-row dense>
               <v-col cols="12" sm="6">
+                <div class="d-flex align-center justify-space-between mb-1">
+                  <span class="text-caption font-weight-semibold text-medium-emphasis">
+                    Vendedor AC (Acessorios)
+                  </span>
+                  <v-btn
+                    size="x-small"
+                    variant="text"
+                    color="primary"
+                    :prepend-icon="mdiAccountPlusOutline"
+                    class="text-none"
+                    @click="openQuickVendor('AC', acSearchText)"
+                  >
+                    + Cadastrar na hora
+                  </v-btn>
+                </div>
                 <v-autocomplete
                   v-model="sellerAcId"
-                  :items="acVendors ?? []"
+                  v-model:search="acSearchText"
+                  :items="mergedAcVendors"
                   item-title="name"
                   item-value="id"
                   label="Vendedor AC (Acessorios)"
                   clearable
-                />
+                >
+                  <template #no-data>
+                    <div class="pa-3 d-flex align-center justify-space-between ga-2">
+                      <span class="text-caption text-medium-emphasis">
+                        Nenhum vendedor AC encontrado.
+                      </span>
+                      <v-btn
+                        size="x-small"
+                        color="primary"
+                        variant="tonal"
+                        :prepend-icon="mdiAccountPlusOutline"
+                        class="text-none"
+                        @click="openQuickVendor('AC', acSearchText)"
+                      >
+                        Cadastrar agora
+                      </v-btn>
+                    </div>
+                  </template>
+                </v-autocomplete>
                 <div
                   v-if="selectedAcVendor?.hasPix"
                   class="d-flex align-center ga-1 text-caption text-success mt-n2 mb-2"
                 >
                   <v-icon :icon="mdiCheckCircleOutline" size="15" aria-hidden="true" />
-                  <span>Pix vinculado automaticamente ({{ selectedAcVendor.pixMasked }})</span>
+                  <span>
+                    Pix vinculado automaticamente ({{ selectedAcVendor.pixMasked }})
+                    <template v-if="isGestor && selectedAcVendor.commissionLabel">
+                      · {{ selectedAcVendor.commissionLabel }}
+                    </template>
+                  </span>
                 </div>
               </v-col>
 
               <v-col cols="12" sm="6">
+                <div class="d-flex align-center justify-space-between mb-1">
+                  <span class="text-caption font-weight-semibold text-medium-emphasis">
+                    Vendedor Veic (Veiculos)
+                  </span>
+                  <v-btn
+                    size="x-small"
+                    variant="text"
+                    color="primary"
+                    :prepend-icon="mdiAccountPlusOutline"
+                    class="text-none"
+                    @click="openQuickVendor('VEIC', veicSearchText)"
+                  >
+                    + Cadastrar na hora
+                  </v-btn>
+                </div>
                 <v-autocomplete
                   v-model="sellerVeicId"
-                  :items="veicVendors ?? []"
+                  v-model:search="veicSearchText"
+                  :items="mergedVeicVendors"
                   item-title="name"
                   item-value="id"
                   label="Vendedor Veic (Veiculos)"
                   clearable
-                />
+                >
+                  <template #no-data>
+                    <div class="pa-3 d-flex align-center justify-space-between ga-2">
+                      <span class="text-caption text-medium-emphasis">
+                        Nenhum vendedor Veic encontrado.
+                      </span>
+                      <v-btn
+                        size="x-small"
+                        color="primary"
+                        variant="tonal"
+                        :prepend-icon="mdiAccountPlusOutline"
+                        class="text-none"
+                        @click="openQuickVendor('VEIC', veicSearchText)"
+                      >
+                        Cadastrar agora
+                      </v-btn>
+                    </div>
+                  </template>
+                </v-autocomplete>
                 <div
                   v-if="selectedVeicVendor?.hasPix"
                   class="d-flex align-center ga-1 text-caption text-success mt-n2 mb-2"
                 >
                   <v-icon :icon="mdiCheckCircleOutline" size="15" aria-hidden="true" />
-                  <span>Pix vinculado automaticamente ({{ selectedVeicVendor.pixMasked }})</span>
+                  <span>
+                    Pix vinculado automaticamente ({{ selectedVeicVendor.pixMasked }})
+                    <template v-if="isGestor && selectedVeicVendor.commissionLabel">
+                      · {{ selectedVeicVendor.commissionLabel }}
+                    </template>
+                  </span>
                 </div>
               </v-col>
 
@@ -683,6 +825,16 @@ function handleSubmit(): void {
         </v-col>
       </v-row>
     </v-form>
+
+    <QuickVendorDialog
+      v-model="quickVendorDialogOpen"
+      :store-id="storeId"
+      :store-name="selectedStoreObj?.name ?? ''"
+      :default-role-type="quickVendorSlot === 'AC' ? VendorRoleType.AC : VendorRoleType.VEIC"
+      :is-gestor="isGestor"
+      :initial-name="quickVendorInitialName"
+      @created="handleQuickVendorCreated"
+    />
   </section>
 </template>
 

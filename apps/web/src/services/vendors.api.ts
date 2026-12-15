@@ -2,6 +2,7 @@ import type {
   CommissionVendorRole,
   CreateVendorPayload,
   PaginatedResponse,
+  QuickCreateVendorPayload,
   UpdateVendorPayload,
   UpdateVendorStatusPayload,
   VendorCsvImportReportDto,
@@ -53,6 +54,15 @@ export function lookupVendorsApi(params: {
 
 export function createVendorApi(payload: CreateVendorPayload): Promise<VendorListItemDto> {
   return apiRequest<VendorListItemDto>('/vendors', {
+    method: 'POST',
+    body: payload,
+  });
+}
+
+export function quickCreateVendorApi(
+  payload: QuickCreateVendorPayload,
+): Promise<VendorLookupItemDto> {
+  return apiRequest<VendorLookupItemDto>('/vendors/quick-create', {
     method: 'POST',
     body: payload,
   });

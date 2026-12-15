@@ -1,4 +1,4 @@
-import { PixKeyType, VendorRoleType } from '@potenza/shared';
+import { PixKeyType, VendorCommissionMode, VendorRoleType } from '@potenza/shared';
 import {
   ArrayUnique,
   IsArray,
@@ -7,9 +7,12 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   MaxLength,
   MinLength,
 } from 'class-validator';
+
+const DECIMAL_REGEX = /^\d+(?:\.\d{1,2})?$/;
 
 export class UpdateVendorDto {
   @IsOptional()
@@ -35,6 +38,20 @@ export class UpdateVendorDto {
   @IsString()
   @MaxLength(160)
   pixKey?: string;
+
+  @IsOptional()
+  @IsEnum(VendorCommissionMode)
+  commissionMode?: VendorCommissionMode;
+
+  @IsOptional()
+  @IsString()
+  @Matches(DECIMAL_REGEX, { message: 'Percentual de comissao invalido (ex.: "6.50").' })
+  commissionRatePct?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @Matches(DECIMAL_REGEX, { message: 'Valor fixo de comissao invalido (ex.: "120.00").' })
+  commissionFixedAmount?: string | null;
 
   @IsOptional()
   @IsBoolean()

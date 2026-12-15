@@ -2,14 +2,20 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import {
   AuditAction,
   type PaginatedResponse,
+  UserRole,
+  VendorCommissionMode,
   type VendorCsvImportErrorItem,
   type VendorCsvImportReportDto,
   type VendorListItemDto,
   type VendorLookupItemDto,
   VendorRoleType,
   detectPixKeyType,
+  formatCentsToDecimal,
+  formatVendorCommissionRuleLabel,
   isValidCpf,
   normalizeCpf,
+  parseDecimalToCents,
+  parsePercentToBasisPoints,
   sanitizeCsvCell,
 } from '@potenza/shared';
 import type { Prisma } from '@prisma/client';
@@ -24,6 +30,7 @@ import { parseCsvContent, stripLeadingFormulaChars } from './csv-parser.util';
 import type { CreateVendorDto } from './dto/create-vendor.dto';
 import type { ListVendorsQueryDto } from './dto/list-vendors.query.dto';
 import type { LookupVendorsQueryDto } from './dto/lookup-vendors.query.dto';
+import type { QuickCreateVendorDto } from './dto/quick-create-vendor.dto';
 import type { UpdateVendorStatusDto } from './dto/update-vendor-status.dto';
 import type { UpdateVendorDto } from './dto/update-vendor.dto';
 import {
@@ -141,12 +148,153 @@ export class VendorsService {
         roleType: true,
         pixKeyType: true,
         pixKey: true,
+        commissionMode: true,
+        commissionRatePct: true,
+        commissionFixedAmount: true,
       },
       orderBy: { name: 'asc' },
       take: 30,
     });
 
-    return items.map((item) => toVendorLookupItemDto(item));
+    return items.map((item) => toVendorLookupItemDto(item, actor.role));
+  }
+
+  async quickCreate(
+    actor: AuthenticatedUser,
+    dto: QuickCreateVendorDto,
+    meta: RequestMetadata,
+  ): Promise<VendorLookupItemDto> {
+    // 1. Validacao Anti-IDOR obrigatoria na loja alvo
+    if (!actor.allStores && !actor.storeIds.includes(dto.storeId)) {
+      throw new DomainException({
+        status: HttpStatus.FORBIDDEN,
+        code: 'STORE_SCOPE_FORBIDDEN',
+        title: 'Acesso negado a concessionaria',
+        detail: 'Voce nao possui permissao para cadastrar vendedores nesta concessionaria.',
+      });
+    }
+
+    const isGestor = actor.role === UserRole.GESTOR;
+    if (!isGestor && dto.allStores === true) {
+      throw new DomainException({
+        status: HttpStatus.FORBIDDEN,
+        code: 'STORE_SCOPE_FORBIDDEN',
+        title: 'Escopo global restrito',
+        detail: 'Vendedores so podem cadastrar novos vendedores vinculados a uma loja autorizada.',
+      });
+    }
+
+    if (isGestor && dto.allStores === true && !actor.allStores) {
+      throw new DomainException({
+        status: HttpStatus.FORBIDDEN,
+        code: 'STORE_SCOPE_FORBIDDEN',
+        title: 'Escopo global restrito',
+        detail: 'Apenas Gestor Global pode vincular vendedores a todas as lojas.',
+      });
+    }
+
+    await this.assertStoresExistAndActive([dto.storeId]);
+
+    const cleanName = dto.name.trim();
+    const cleanPixKey = dto.pixKey.trim();
+    const pixKeyType = dto.pixKeyType ?? detectPixKeyType(cleanPixKey);
+    const targetAllStores = isGestor && dto.allStores === true;
+    const targetStoreIds = targetAllStores ? [] : [dto.storeId];
+
+    // VENDEDOR sempre cria com comissao DEFAULT (nao pode definir taxa personalizada!)
+    const commissionConfig = isGestor
+      ? this.normalizeCommissionConfig(
+          dto.commissionMode ?? VendorCommissionMode.DEFAULT,
+          dto.commissionRatePct,
+          dto.commissionFixedAmount,
+        )
+      : {
+          commissionMode: VendorCommissionMode.DEFAULT,
+          commissionRatePct: null,
+          commissionFixedAmount: null,
+        };
+
+    // Prevencao de duplicidade trivial (mesmo nome + loja + categoria compativel)
+    const overlappingRoles: VendorRoleType[] =
+      dto.roleType === VendorRoleType.AMBOS
+        ? [VendorRoleType.AC, VendorRoleType.VEIC, VendorRoleType.AMBOS]
+        : [dto.roleType, VendorRoleType.AMBOS];
+
+    const duplicate = await this.prisma.vendor.findFirst({
+      where: {
+        isActive: true,
+        name: { equals: cleanName, mode: 'insensitive' },
+        roleType: { in: overlappingRoles },
+        OR: [{ allStores: true }, { vendorStores: { some: { storeId: dto.storeId } } }],
+      },
+      select: { id: true, name: true },
+    });
+
+    if (duplicate) {
+      throw new DomainException({
+        status: HttpStatus.CONFLICT,
+        code: 'VENDOR_ALREADY_EXISTS',
+        title: 'Vendedor ja cadastrado nesta loja',
+        detail: `Ja existe um vendedor ativo chamado "${duplicate.name}" vinculado a esta concessionaria para esta categoria.`,
+        errors: [{ field: 'name', message: 'Vendedor ja cadastrado nesta loja.' }],
+      });
+    }
+
+    const created = await this.prisma.$transaction(async (tx) => {
+      const vendor = await tx.vendor.create({
+        data: {
+          name: cleanName,
+          cpf: null,
+          roleType: dto.roleType,
+          pixKeyType,
+          pixKey: cleanPixKey,
+          commissionMode: commissionConfig.commissionMode,
+          commissionRatePct: commissionConfig.commissionRatePct,
+          commissionFixedAmount: commissionConfig.commissionFixedAmount,
+          allStores: targetAllStores,
+          isActive: true,
+          ...(targetStoreIds.length > 0
+            ? {
+                vendorStores: {
+                  create: targetStoreIds.map((storeId) => ({ storeId })),
+                },
+              }
+            : {}),
+        },
+        select: {
+          id: true,
+          name: true,
+          roleType: true,
+          pixKeyType: true,
+          pixKey: true,
+          commissionMode: true,
+          commissionRatePct: true,
+          commissionFixedAmount: true,
+        },
+      });
+
+      await this.auditService.record(tx, {
+        entity: 'vendors',
+        entityId: vendor.id,
+        action: AuditAction.VENDOR_QUICK_CREATED,
+        actorId: actor.id,
+        actorRole: actor.role,
+        storeId: dto.storeId,
+        after: {
+          name: vendor.name,
+          roleType: vendor.roleType,
+          pixKeyType: vendor.pixKeyType,
+          commissionMode: vendor.commissionMode,
+          allStores: targetAllStores,
+          storeIds: targetStoreIds,
+        },
+        requestMeta: meta,
+      });
+
+      return vendor;
+    });
+
+    return toVendorLookupItemDto(created, actor.role);
   }
 
   async create(
@@ -188,6 +336,11 @@ export class VendorsService {
 
     const cleanPixKey = dto.pixKey.trim();
     const pixKeyType = dto.pixKeyType ?? detectPixKeyType(cleanPixKey);
+    const commissionConfig = this.normalizeCommissionConfig(
+      dto.commissionMode ?? VendorCommissionMode.DEFAULT,
+      dto.commissionRatePct,
+      dto.commissionFixedAmount,
+    );
 
     const created = await this.prisma.$transaction(async (tx) => {
       const vendor = await tx.vendor.create({
@@ -197,6 +350,9 @@ export class VendorsService {
           roleType: dto.roleType,
           pixKeyType,
           pixKey: cleanPixKey,
+          commissionMode: commissionConfig.commissionMode,
+          commissionRatePct: commissionConfig.commissionRatePct,
+          commissionFixedAmount: commissionConfig.commissionFixedAmount,
           allStores: dto.allStores,
           isActive: true,
           ...(effectiveStoreIds.length > 0
@@ -221,6 +377,9 @@ export class VendorsService {
           name: vendor.name,
           roleType: vendor.roleType,
           pixKeyType: vendor.pixKeyType,
+          commissionMode: commissionConfig.commissionMode,
+          commissionRatePct: commissionConfig.commissionRatePct,
+          commissionFixedAmount: commissionConfig.commissionFixedAmount,
           allStores: vendor.allStores,
           storeIds: effectiveStoreIds,
         },
@@ -284,6 +443,25 @@ export class VendorsService {
       dto.pixKeyType ??
       (dto.pixKey !== undefined ? detectPixKeyType(nextPixKey) : existing.pixKeyType);
     const shouldSyncStores = dto.allStores !== undefined || dto.storeIds !== undefined;
+    const commissionChanged =
+      dto.commissionMode !== undefined ||
+      dto.commissionRatePct !== undefined ||
+      dto.commissionFixedAmount !== undefined;
+    const nextCommissionConfig = commissionChanged
+      ? this.normalizeCommissionConfig(
+          dto.commissionMode ?? existing.commissionMode ?? VendorCommissionMode.DEFAULT,
+          dto.commissionRatePct !== undefined
+            ? dto.commissionRatePct
+            : existing.commissionRatePct != null
+              ? String(existing.commissionRatePct)
+              : null,
+          dto.commissionFixedAmount !== undefined
+            ? dto.commissionFixedAmount
+            : existing.commissionFixedAmount != null
+              ? String(existing.commissionFixedAmount)
+              : null,
+        )
+      : null;
 
     const updated = await this.prisma.$transaction(async (tx) => {
       if (shouldSyncStores) {
@@ -301,6 +479,13 @@ export class VendorsService {
           ...(dto.name !== undefined ? { name: dto.name.trim() } : {}),
           ...(dto.cpf !== undefined ? { cpf: nextCpf } : {}),
           ...(dto.roleType !== undefined ? { roleType: dto.roleType } : {}),
+          ...(nextCommissionConfig
+            ? {
+                commissionMode: nextCommissionConfig.commissionMode,
+                commissionRatePct: nextCommissionConfig.commissionRatePct,
+                commissionFixedAmount: nextCommissionConfig.commissionFixedAmount,
+              }
+            : {}),
           pixKey: nextPixKey,
           pixKeyType: nextPixKeyType,
           allStores: nextAllStores,
@@ -318,6 +503,7 @@ export class VendorsService {
           name: existing.name,
           roleType: existing.roleType,
           pixKeyType: existing.pixKeyType,
+          commissionMode: existing.commissionMode ?? VendorCommissionMode.DEFAULT,
           allStores: existing.allStores,
           storeIds: currentStoreIds,
         },
@@ -325,6 +511,11 @@ export class VendorsService {
           name: vendor.name,
           roleType: vendor.roleType,
           pixKeyType: vendor.pixKeyType,
+          commissionMode: vendor.commissionMode,
+          commissionRatePct:
+            vendor.commissionRatePct != null ? String(vendor.commissionRatePct) : null,
+          commissionFixedAmount:
+            vendor.commissionFixedAmount != null ? String(vendor.commissionFixedAmount) : null,
           allStores: vendor.allStores,
           storeIds: nextStoreIds,
         },
@@ -455,6 +646,8 @@ export class VendorsService {
         ? stripLeadingFormulaChars(cells[1] ?? '')
         : stripLeadingFormulaChars(cells[2] ?? '');
       const rawStores = isSimplified ? '' : stripLeadingFormulaChars(cells[3] ?? '');
+      const rawCommMode = isSimplified ? '' : stripLeadingFormulaChars(cells[4] ?? '');
+      const rawCommValue = isSimplified ? '' : stripLeadingFormulaChars(cells[5] ?? '');
 
       if (rawName.length < 2) {
         errors.push({ line, reason: 'Nome do vendedor obrigatorio (minimo 2 caracteres).' });
@@ -527,6 +720,54 @@ export class VendorsService {
       const pixKeyType = detectPixKeyType(rawPix);
       const inferredCpf = pixKeyType === 'CPF' && isValidCpf(rawPix) ? normalizeCpf(rawPix) : null;
 
+      let csvCommConfig: {
+        commissionMode: VendorCommissionMode;
+        commissionRatePct: string | null;
+        commissionFixedAmount: string | null;
+      } | null = null;
+
+      if (rawCommMode.trim().length > 0) {
+        const modeUpper = rawCommMode.trim().toUpperCase();
+        const normalizedVal = rawCommValue.trim().replace(',', '.');
+        try {
+          if (modeUpper === 'DEFAULT' || modeUpper === 'PADRAO' || modeUpper === 'PADRÃO') {
+            csvCommConfig = {
+              commissionMode: VendorCommissionMode.DEFAULT,
+              commissionRatePct: null,
+              commissionFixedAmount: null,
+            };
+          } else if (modeUpper === 'PERCENT' || modeUpper === 'PERCENTUAL') {
+            csvCommConfig = this.normalizeCommissionConfig(
+              VendorCommissionMode.PERCENT,
+              normalizedVal,
+              null,
+            );
+          } else if (
+            modeUpper === 'FIXED_PER_ORDER' ||
+            modeUpper === 'FIXO' ||
+            modeUpper === 'FIXED'
+          ) {
+            csvCommConfig = this.normalizeCommissionConfig(
+              VendorCommissionMode.FIXED_PER_ORDER,
+              null,
+              normalizedVal,
+            );
+          } else {
+            errors.push({
+              line,
+              reason: `Modelo de comissao invalido "${rawCommMode}". Use DEFAULT, PERCENT ou FIXED_PER_ORDER.`,
+            });
+            continue;
+          }
+        } catch {
+          errors.push({
+            line,
+            reason: `Valor de comissao invalido "${rawCommValue}" para o modelo ${rawCommMode}.`,
+          });
+          continue;
+        }
+      }
+
       const existing = await this.prisma.vendor.findFirst({
         where: {
           OR: [
@@ -545,6 +786,13 @@ export class VendorsService {
             roleType,
             pixKeyType,
             pixKey: rawPix,
+            ...(csvCommConfig
+              ? {
+                  commissionMode: csvCommConfig.commissionMode,
+                  commissionRatePct: csvCommConfig.commissionRatePct,
+                  commissionFixedAmount: csvCommConfig.commissionFixedAmount,
+                }
+              : {}),
             allStores: targetAllStores,
             isActive: true,
             ...(targetStoreIds.length > 0
@@ -604,6 +852,13 @@ export class VendorsService {
             roleType,
             pixKeyType,
             pixKey: rawPix,
+            ...(csvCommConfig
+              ? {
+                  commissionMode: csvCommConfig.commissionMode,
+                  commissionRatePct: csvCommConfig.commissionRatePct,
+                  commissionFixedAmount: csvCommConfig.commissionFixedAmount,
+                }
+              : {}),
             allStores: targetAllStores,
             isActive: true,
           },
@@ -642,9 +897,10 @@ export class VendorsService {
 
   buildTemplateCsv(): string {
     const rows = [
-      ['Nome', 'Categoria', 'Chave Pix', 'Loja'],
-      ['Carlos Eduardo Silva', 'AC', '529.982.247-25', 'FIAT NP'],
-      ['Marina Oliveira', 'AMBOS', 'marina@aepotenza.com.br', 'TODAS'],
+      ['Nome', 'Categoria', 'Chave Pix', 'Loja', 'Modelo Comissao', 'Valor Comissao'],
+      ['Carlos Eduardo Silva', 'AC', '529.982.247-25', 'FIAT NP', 'DEFAULT', ''],
+      ['Marina Oliveira', 'AMBOS', 'marina@aepotenza.com.br', 'TODAS', 'PERCENT', '6.50'],
+      ['Rafael Santos', 'VEIC', '+5521999998888', 'JEEP VR', 'FIXED_PER_ORDER', '120.00'],
     ];
     const body = rows.map((cols) => cols.map((c) => sanitizeCsvCell(c)).join(';')).join('\r\n');
     return `\uFEFF${body}\r\n`;
@@ -659,25 +915,117 @@ export class VendorsService {
       take: 5000,
     });
 
-    const header = ['Nome', 'Categoria', 'Tipo Pix', 'Chave Pix', 'Lojas', 'Status'];
+    const header = [
+      'Nome',
+      'Categoria',
+      'Tipo Pix',
+      'Chave Pix',
+      'Lojas',
+      'Modelo Comissao',
+      'Regra Comissao',
+      'Status',
+    ];
     const lines = [header.map((col) => sanitizeCsvCell(col)).join(';')];
 
     for (const item of items) {
       const storesText = item.allStores
         ? 'TODAS'
         : item.vendorStores.map((vs) => vs.store.name).join(' | ');
+      const mode = item.commissionMode ?? VendorCommissionMode.DEFAULT;
+      const ruleLabel = formatVendorCommissionRuleLabel({
+        commissionMode: mode,
+        commissionRatePct: item.commissionRatePct != null ? String(item.commissionRatePct) : null,
+        commissionFixedAmount:
+          item.commissionFixedAmount != null ? String(item.commissionFixedAmount) : null,
+      });
       const row = [
         item.name,
         item.roleType,
         item.pixKeyType,
         item.pixKey,
         storesText,
+        mode,
+        ruleLabel,
         item.isActive ? 'ATIVO' : 'INATIVO',
       ];
       lines.push(row.map((cell) => sanitizeCsvCell(cell)).join(';'));
     }
 
     return `\uFEFF${lines.join('\r\n')}\r\n`;
+  }
+
+  private normalizeCommissionConfig(
+    mode: VendorCommissionMode,
+    rawRatePct: string | null | undefined,
+    rawFixedAmount: string | null | undefined,
+  ): {
+    commissionMode: VendorCommissionMode;
+    commissionRatePct: string | null;
+    commissionFixedAmount: string | null;
+  } {
+    if (mode === VendorCommissionMode.PERCENT) {
+      const cleaned = rawRatePct?.trim() ?? '';
+      if (!cleaned) {
+        throw new DomainException({
+          status: HttpStatus.UNPROCESSABLE_ENTITY,
+          code: 'VENDOR_COMMISSION_RATE_REQUIRED',
+          title: 'Percentual obrigatorio',
+          detail: 'Informe o percentual de comissao (0.00 a 100.00) para o modelo PERCENT.',
+          errors: [{ field: 'commissionRatePct', message: 'Informe um percentual valido.' }],
+        });
+      }
+      try {
+        const bps = parsePercentToBasisPoints(cleaned);
+        return {
+          commissionMode: VendorCommissionMode.PERCENT,
+          commissionRatePct: formatCentsToDecimal(bps),
+          commissionFixedAmount: null,
+        };
+      } catch {
+        throw new DomainException({
+          status: HttpStatus.UNPROCESSABLE_ENTITY,
+          code: 'VENDOR_INVALID_COMMISSION_RATE',
+          title: 'Percentual de comissao invalido',
+          detail: 'O percentual personalizado deve estar entre 0.00 e 100.00.',
+          errors: [{ field: 'commissionRatePct', message: 'Percentual entre 0.00 e 100.00.' }],
+        });
+      }
+    }
+
+    if (mode === VendorCommissionMode.FIXED_PER_ORDER) {
+      const cleaned = rawFixedAmount?.trim() ?? '';
+      if (!cleaned) {
+        throw new DomainException({
+          status: HttpStatus.UNPROCESSABLE_ENTITY,
+          code: 'VENDOR_COMMISSION_FIXED_REQUIRED',
+          title: 'Valor fixo obrigatorio',
+          detail: 'Informe o valor fixo em reais por O.S. para o modelo FIXED_PER_ORDER.',
+          errors: [{ field: 'commissionFixedAmount', message: 'Informe um valor valido >= 0.00.' }],
+        });
+      }
+      try {
+        const cents = parseDecimalToCents(cleaned);
+        return {
+          commissionMode: VendorCommissionMode.FIXED_PER_ORDER,
+          commissionRatePct: null,
+          commissionFixedAmount: formatCentsToDecimal(cents),
+        };
+      } catch {
+        throw new DomainException({
+          status: HttpStatus.UNPROCESSABLE_ENTITY,
+          code: 'VENDOR_INVALID_COMMISSION_FIXED',
+          title: 'Valor fixo de comissao invalido',
+          detail: 'Informe um valor monetario valido (>= 0.00) com ate 2 casas decimais.',
+          errors: [{ field: 'commissionFixedAmount', message: 'Valor monetario invalido.' }],
+        });
+      }
+    }
+
+    return {
+      commissionMode: VendorCommissionMode.DEFAULT,
+      commissionRatePct: null,
+      commissionFixedAmount: null,
+    };
   }
 
   private buildListWhere(

@@ -2,6 +2,7 @@
 import {
   mdiCashCheck,
   mdiCashClock,
+  mdiCashLock,
   mdiCashMultiple,
   mdiCheck,
   mdiCheckCircleOutline,
@@ -11,6 +12,7 @@ import {
   mdiContentCopy,
   mdiFileDelimitedOutline,
   mdiHistory,
+  mdiPercentOutline,
   mdiPlusCircleOutline,
   mdiRefresh,
   mdiUndoVariant,
@@ -19,6 +21,7 @@ import {
   type CommissionEntryDto,
   CommissionPayoutStatus,
   MIN_CANCELLATION_REASON_LENGTH,
+  VendorCommissionMode,
   formatCentsToBrl,
   getCurrentMonthRangeInSaoPaulo,
   parseDecimalToCents,
@@ -547,6 +550,7 @@ const previewErrorMessage = computed(() => {
                 <th scope="col" style="width: 44px"><span class="sr-only">Detalhes</span></th>
                 <th scope="col">Vendedor</th>
                 <th scope="col">Papeis &amp; Lojas</th>
+                <th scope="col">Regra Aplicada</th>
                 <th scope="col" class="text-right">O.S.</th>
                 <th scope="col" class="text-right">Base Bruta</th>
                 <th scope="col" class="text-right">Comissao</th>
@@ -581,6 +585,29 @@ const previewErrorMessage = computed(() => {
                       {{ vendor.storeCodes.join(', ') }}
                     </span>
                   </td>
+                  <td>
+                    <v-chip
+                      size="x-small"
+                      :color="
+                        vendor.commissionMode === VendorCommissionMode.DEFAULT
+                          ? 'secondary'
+                          : vendor.commissionMode === VendorCommissionMode.PERCENT
+                            ? 'primary'
+                            : 'info'
+                      "
+                      :prepend-icon="
+                        vendor.commissionMode === VendorCommissionMode.DEFAULT
+                          ? mdiCogOutline
+                          : vendor.commissionMode === VendorCommissionMode.PERCENT
+                            ? mdiPercentOutline
+                            : mdiCashLock
+                      "
+                      variant="tonal"
+                      class="font-weight-semibold tabular-nums"
+                    >
+                      {{ vendor.ruleLabel }}
+                    </v-chip>
+                  </td>
                   <td class="text-right tabular-nums">{{ vendor.ordersCount }}</td>
                   <td class="text-right tabular-nums">{{ formatMoney(vendor.grossBaseAmount) }}</td>
                   <td class="text-right tabular-nums font-weight-bold text-primary">
@@ -605,7 +632,7 @@ const previewErrorMessage = computed(() => {
                   v-if="expandedRowIds.has(`${vendor.vendorId}-${vendor.pixKey}`)"
                   class="bg-grey-lighten-5"
                 >
-                  <td colspan="7" class="pa-3">
+                  <td colspan="8" class="pa-3">
                     <div class="text-caption font-weight-bold mb-2">
                       Composicao das O.S. elegiveis ({{ vendor.allocations.length }} lancamento(s)):
                     </div>
@@ -620,7 +647,7 @@ const previewErrorMessage = computed(() => {
                           {{ alloc.vehicleModel }} · {{ formatIsoDateBr(alloc.serviceDate) }}
                         </span>
                         <span>
-                          Papel {{ alloc.vendorRole }} ({{ alloc.ratePercent }}% de
+                          Papel {{ alloc.vendorRole }} · {{ alloc.ruleLabel }} (base
                           {{ formatMoney(alloc.orderGrossAmount) }}) =
                           <strong>{{ formatMoney(alloc.commissionAmount) }}</strong>
                         </span>
@@ -683,6 +710,7 @@ const previewErrorMessage = computed(() => {
                 <th scope="col" style="width: 44px"><span class="sr-only">Detalhes</span></th>
                 <th scope="col">Vendedor</th>
                 <th scope="col">Papeis &amp; Lojas</th>
+                <th scope="col">Regra Aplicada</th>
                 <th scope="col" class="text-right">O.S. / Base</th>
                 <th scope="col" class="text-right">Comissao</th>
                 <th scope="col">Chave Pix</th>
@@ -718,6 +746,29 @@ const previewErrorMessage = computed(() => {
                     <span class="text-caption text-medium-emphasis">
                       {{ entry.storeCodes.join(', ') }}
                     </span>
+                  </td>
+                  <td>
+                    <v-chip
+                      size="x-small"
+                      :color="
+                        entry.commissionMode === VendorCommissionMode.DEFAULT
+                          ? 'secondary'
+                          : entry.commissionMode === VendorCommissionMode.PERCENT
+                            ? 'primary'
+                            : 'info'
+                      "
+                      :prepend-icon="
+                        entry.commissionMode === VendorCommissionMode.DEFAULT
+                          ? mdiCogOutline
+                          : entry.commissionMode === VendorCommissionMode.PERCENT
+                            ? mdiPercentOutline
+                            : mdiCashLock
+                      "
+                      variant="tonal"
+                      class="font-weight-semibold tabular-nums"
+                    >
+                      {{ entry.ruleLabel }}
+                    </v-chip>
                   </td>
                   <td class="text-right tabular-nums">
                     <div>{{ entry.ordersCount }} O.S.</div>
@@ -784,7 +835,7 @@ const previewErrorMessage = computed(() => {
                   </td>
                 </tr>
                 <tr v-if="expandedRowIds.has(entry.id)" class="bg-grey-lighten-5">
-                  <td colspan="8" class="pa-3">
+                  <td colspan="9" class="pa-3">
                     <div class="text-caption font-weight-bold mb-2">
                       Ordens vinculadas a este repasse ({{ entry.allocations.length }}):
                     </div>
@@ -799,7 +850,7 @@ const previewErrorMessage = computed(() => {
                           {{ alloc.vehicleModel }} · {{ formatIsoDateBr(alloc.serviceDate) }}
                         </span>
                         <span>
-                          Papel {{ alloc.vendorRole }} ({{ alloc.ratePercent }}% de
+                          Papel {{ alloc.vendorRole }} · {{ alloc.ruleLabel }} (base
                           {{ formatMoney(alloc.orderGrossAmount) }}) =
                           <strong>{{ formatMoney(alloc.commissionAmount) }}</strong>
                         </span>

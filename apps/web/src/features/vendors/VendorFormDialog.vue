@@ -12,6 +12,7 @@ import {
   type CreateVendorPayload,
   PixKeyType,
   type UpdateVendorPayload,
+  VendorCommissionMode,
   type VendorListItemDto,
   VendorRoleType,
   detectPixKeyType,
@@ -37,6 +38,9 @@ const name = ref('');
 const roleType = ref<VendorRoleType>(VendorRoleType.AMBOS);
 const pixKeyType = ref<PixKeyType>(PixKeyType.CPF);
 const pixKey = ref('');
+const commissionMode = ref<VendorCommissionMode>(VendorCommissionMode.DEFAULT);
+const commissionRatePct = ref('');
+const commissionFixedAmount = ref('');
 const allStores = ref(false);
 const selectedStoreIds = ref<string[]>([]);
 const localError = ref<string | null>(null);
@@ -57,6 +61,12 @@ const pixTypeOptions = [
   { title: 'Chave Aleatoria (EVP)', value: PixKeyType.EVP },
 ];
 
+const commissionModeOptions = [
+  { title: 'Padrao da Empresa (tabela global)', value: VendorCommissionMode.DEFAULT },
+  { title: 'Percentual Personalizado (%)', value: VendorCommissionMode.PERCENT },
+  { title: 'Valor Fixo por O.S. (R$)', value: VendorCommissionMode.FIXED_PER_ORDER },
+];
+
 watch(
   () => [props.modelValue, props.vendor] as const,
   ([open, target]) => {
@@ -67,6 +77,9 @@ watch(
       roleType.value = target.roleType;
       pixKeyType.value = target.pixKeyType;
       pixKey.value = target.pixKey;
+      commissionMode.value = target.commissionMode ?? VendorCommissionMode.DEFAULT;
+      commissionRatePct.value = target.commissionRatePct ?? '';
+      commissionFixedAmount.value = target.commissionFixedAmount ?? '';
       allStores.value = target.allStores;
       selectedStoreIds.value = target.stores.map((s) => s.id);
     } else {
@@ -74,6 +87,9 @@ watch(
       roleType.value = VendorRoleType.AMBOS;
       pixKeyType.value = PixKeyType.CPF;
       pixKey.value = '';
+      commissionMode.value = VendorCommissionMode.DEFAULT;
+      commissionRatePct.value = '';
+      commissionFixedAmount.value = '';
       allStores.value = false;
       selectedStoreIds.value = [];
     }
@@ -130,11 +146,32 @@ function handleSubmit(): void {
     return;
   }
 
+  const normalizedRate = commissionRatePct.value.trim().replace(',', '.');
+  const normalizedFixed = commissionFixedAmount.value.trim().replace(',', '.');
+
+  if (commissionMode.value === VendorCommissionMode.PERCENT) {
+    if (!/^\d+(?:\.\d{1,2})?$/.test(normalizedRate) || Number(normalizedRate) > 100) {
+      localError.value = 'Informe um percentual personalizado valido entre 0.00 e 100.00.';
+      return;
+    }
+  }
+  if (commissionMode.value === VendorCommissionMode.FIXED_PER_ORDER) {
+    if (!/^\d+(?:\.\d{1,2})?$/.test(normalizedFixed)) {
+      localError.value = 'Informe um valor fixo valido em reais (ex.: 120.00).';
+      return;
+    }
+  }
+
   const basePayload = {
     name: name.value.trim(),
     roleType: roleType.value,
     pixKeyType: pixKeyType.value,
     pixKey: pixKey.value.trim(),
+    commissionMode: commissionMode.value,
+    commissionRatePct:
+      commissionMode.value === VendorCommissionMode.PERCENT ? normalizedRate : null,
+    commissionFixedAmount:
+      commissionMode.value === VendorCommissionMode.FIXED_PER_ORDER ? normalizedFixed : null,
     allStores: props.actorAllStores ? allStores.value : false,
     storeIds: allStores.value ? [] : selectedStoreIds.value,
   };
@@ -226,6 +263,37 @@ function handleSubmit(): void {
                 required
                 :disabled="saving"
                 @blur="handlePixBlur"
+              />
+            </v-col>
+
+            <v-col cols="12" :sm="commissionMode === VendorCommissionMode.DEFAULT ? 12 : 7">
+              <v-select
+                v-model="commissionMode"
+                :items="commissionModeOptions"
+                label="Regra de Comissao"
+                :disabled="saving"
+              />
+            </v-col>
+            <v-col v-if="commissionMode === VendorCommissionMode.PERCENT" cols="12" sm="5">
+              <v-text-field
+                v-model="commissionRatePct"
+                label="Percentual Personalizado (%)"
+                placeholder="Ex.: 6.50"
+                hint="Aplicado sobre valor bruto em vendas (0% em cortesia)"
+                persistent-hint
+                required
+                :disabled="saving"
+              />
+            </v-col>
+            <v-col v-if="commissionMode === VendorCommissionMode.FIXED_PER_ORDER" cols="12" sm="5">
+              <v-text-field
+                v-model="commissionFixedAmount"
+                label="Valor Fixo por O.S. (R$)"
+                placeholder="Ex.: 120.00"
+                hint="Valor fixo por O.S. concluida de venda (0 em cortesia)"
+                persistent-hint
+                required
+                :disabled="saving"
               />
             </v-col>
           </v-row>

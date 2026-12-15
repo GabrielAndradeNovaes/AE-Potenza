@@ -3,10 +3,13 @@ import {
   mdiAccountPlusOutline,
   mdiAlertCircleOutline,
   mdiCancel,
+  mdiCashLock,
   mdiCheckCircleOutline,
+  mdiCogOutline,
   mdiDownloadOutline,
   mdiMagnify,
   mdiPencilOutline,
+  mdiPercentOutline,
   mdiPower,
   mdiRefresh,
   mdiShieldCheckOutline,
@@ -15,6 +18,7 @@ import {
 import {
   type CreateVendorPayload,
   type UpdateVendorPayload,
+  VendorCommissionMode,
   type VendorListItemDto,
   VendorRoleType,
 } from '@potenza/shared';
@@ -279,6 +283,7 @@ async function handleImported(): Promise<void> {
             <tr>
               <th scope="col" class="text-left">Vendedor</th>
               <th scope="col" class="text-left">Categoria</th>
+              <th scope="col" class="text-left">Comissao</th>
               <th scope="col" class="text-left">Chave Pix</th>
               <th scope="col" class="text-left">Lojas</th>
               <th scope="col" class="text-left">Status</th>
@@ -288,7 +293,7 @@ async function handleImported(): Promise<void> {
 
           <tbody>
             <tr v-if="!isLoading && (data?.data.length ?? 0) === 0">
-              <td colspan="6" class="text-center py-8 text-body-2 text-medium-emphasis">
+              <td colspan="7" class="text-center py-8 text-body-2 text-medium-emphasis">
                 Nenhum vendedor encontrado para os filtros aplicados.
               </td>
             </tr>
@@ -298,6 +303,29 @@ async function handleImported(): Promise<void> {
               <td>
                 <v-chip size="small" color="secondary" variant="tonal" class="font-weight-semibold">
                   {{ item.roleType }}
+                </v-chip>
+              </td>
+              <td>
+                <v-chip
+                  size="small"
+                  :color="
+                    item.commissionMode === VendorCommissionMode.DEFAULT
+                      ? 'secondary'
+                      : item.commissionMode === VendorCommissionMode.PERCENT
+                        ? 'primary'
+                        : 'info'
+                  "
+                  :prepend-icon="
+                    item.commissionMode === VendorCommissionMode.DEFAULT
+                      ? mdiCogOutline
+                      : item.commissionMode === VendorCommissionMode.PERCENT
+                        ? mdiPercentOutline
+                        : mdiCashLock
+                  "
+                  variant="tonal"
+                  class="font-weight-semibold tabular-nums"
+                >
+                  {{ item.commissionRuleLabel }}
                 </v-chip>
               </td>
               <td>

@@ -16,7 +16,8 @@ import {
   OrderStatus,
   OrderType,
   type PixKeyType,
-  calculateCommissionCents,
+  VendorCommissionMode,
+  calculateVendorCommissionCents,
   formatCentsToDecimal,
   getCurrentMonthRangeInSaoPaulo,
   parseDecimalToCents,
@@ -50,6 +51,11 @@ const DEFAULT_VEIC_RATE = '2.00';
 
 function toMoney(val: DecimalLike): string {
   if (val === null || val === undefined) return '0.00';
+  return formatCentsToDecimal(parseDecimalToCents(String(val)));
+}
+
+function toNullableMoney(val: DecimalLike): string | null {
+  if (val === null || val === undefined || String(val).trim() === '') return null;
   return formatCentsToDecimal(parseDecimalToCents(String(val)));
 }
 
@@ -99,6 +105,10 @@ interface InternalAllocation {
   pixKey: string;
   orderGrossCents: number;
   ratePercent: string;
+  commissionMode: VendorCommissionMode;
+  commissionRatePct: string | null;
+  commissionFixedAmount: string | null;
+  ruleLabel: string;
   commissionCents: number;
 }
 
@@ -107,6 +117,10 @@ interface InternalVendorBucket {
   vendorName: string;
   pixKeyType: PixKeyType;
   pixKey: string;
+  commissionMode: VendorCommissionMode;
+  commissionRatePct: string | null;
+  commissionFixedAmount: string | null;
+  ruleLabels: Set<string>;
   roles: Set<CommissionVendorRole>;
   orderIds: Set<string>;
   storeIds: Set<string>;
@@ -180,6 +194,12 @@ function mapEntryToDto(entry: EntryWithRelations): CommissionEntryDto {
       vendorRole: eo.vendorRole as CommissionVendorRole,
       orderGrossAmount: toMoney(eo.orderGrossAmount),
       ratePercent: toMoney(eo.ratePercentSnapshot),
+      commissionMode:
+        (eo.commissionModeSnapshot as VendorCommissionMode | undefined) ??
+        VendorCommissionMode.DEFAULT,
+      commissionRatePct: toNullableMoney(eo.commissionRateSnapshot),
+      commissionFixedAmount: toNullableMoney(eo.commissionFixedAmountSnapshot),
+      ruleLabel: eo.ruleLabelSnapshot || `${toMoney(eo.ratePercentSnapshot)}% (Padrao)`,
       commissionAmount: toMoney(eo.commissionAmount),
     };
   });
@@ -196,6 +216,12 @@ function mapEntryToDto(entry: EntryWithRelations): CommissionEntryDto {
     grossBaseAmount: toMoney(entry.grossBaseAmount),
     acRatePercentSnapshot: toMoney(entry.acRatePercentSnapshot),
     veicRatePercentSnapshot: toMoney(entry.veicRatePercentSnapshot),
+    commissionMode:
+      (entry.commissionModeSnapshot as VendorCommissionMode | undefined) ??
+      VendorCommissionMode.DEFAULT,
+    commissionRatePct: toNullableMoney(entry.commissionRateSnapshot),
+    commissionFixedAmount: toNullableMoney(entry.commissionFixedAmountSnapshot),
+    ruleLabel: entry.ruleLabelSnapshot || 'Padrao',
     commissionAmount: toMoney(entry.commissionAmount),
     payoutStatus: entry.payoutStatus as CommissionPayoutStatus,
     paidAt: entry.paidAt ? entry.paidAt.toISOString() : null,
@@ -379,6 +405,10 @@ export class CommissionsService {
         vendorId: bucket.vendorId,
         vendorName: bucket.vendorName,
         rolesSummary: this.formatRolesSummary(bucket.roles),
+        commissionMode: bucket.commissionMode,
+        commissionRatePct: bucket.commissionRatePct,
+        commissionFixedAmount: bucket.commissionFixedAmount,
+        ruleLabel: Array.from(bucket.ruleLabels).join(' / '),
         pixKeyType: bucket.pixKeyType,
         pixKey: bucket.pixKey,
         ordersCount: bucket.orderIds.size,
@@ -399,6 +429,10 @@ export class CommissionsService {
           vendorRole: a.vendorRole,
           orderGrossAmount: formatCentsToDecimal(a.orderGrossCents),
           ratePercent: a.ratePercent,
+          commissionMode: a.commissionMode,
+          commissionRatePct: a.commissionRatePct,
+          commissionFixedAmount: a.commissionFixedAmount,
+          ruleLabel: a.ruleLabel,
           commissionAmount: formatCentsToDecimal(a.commissionCents),
         })),
       })),
@@ -486,6 +520,8 @@ export class CommissionsService {
           const singleStoreId = bucket.storeIds.size === 1 ? Array.from(bucket.storeIds)[0] : null;
           const firstOrderId = bucket.allocations[0]?.orderId ?? null;
 
+          const entryRuleLabel = Array.from(bucket.ruleLabels).join(' / ').slice(0, 80);
+
           await tx.commissionEntry.create({
             data: {
               id: entryId,
@@ -499,6 +535,10 @@ export class CommissionsService {
               grossBaseAmount: formatCentsToDecimal(bucket.grossBaseCents),
               acRatePercentSnapshot: computed.acPercentage,
               veicRatePercentSnapshot: computed.veicPercentage,
+              commissionModeSnapshot: bucket.commissionMode,
+              commissionRateSnapshot: bucket.commissionRatePct,
+              commissionFixedAmountSnapshot: bucket.commissionFixedAmount,
+              ruleLabelSnapshot: entryRuleLabel || 'Padrao',
               vendorNameSnapshot: bucket.vendorName,
               pixKeyTypeSnapshot: bucket.pixKeyType,
               pixKeySnapshot: bucket.pixKey,
@@ -518,6 +558,10 @@ export class CommissionsService {
               vendorRole: alloc.vendorRole,
               orderGrossAmount: formatCentsToDecimal(alloc.orderGrossCents),
               ratePercentSnapshot: alloc.ratePercent,
+              commissionModeSnapshot: alloc.commissionMode,
+              commissionRateSnapshot: alloc.commissionRatePct,
+              commissionFixedAmountSnapshot: alloc.commissionFixedAmount,
+              ruleLabelSnapshot: alloc.ruleLabel.slice(0, 80),
               commissionAmount: formatCentsToDecimal(alloc.commissionCents),
             })),
           });
@@ -913,8 +957,9 @@ export class CommissionsService {
       'Lojas',
       'Qtd OS',
       'Base Bruta (R$)',
-      '% AC Aplicado',
-      '% Veic Aplicado',
+      'Regra Aplicada',
+      '% AC Padrao',
+      '% Veic Padrao',
       'Valor Comissao (R$)',
       'Tipo Chave Pix',
       'Chave Pix (Snapshot)',
@@ -935,6 +980,7 @@ export class CommissionsService {
         entry.storeCodes.join(', '),
         String(entry.ordersCount),
         entry.grossBaseAmount,
+        entry.ruleLabel,
         entry.acRatePercentSnapshot,
         entry.veicRatePercentSnapshot,
         entry.commissionAmount,
@@ -1133,6 +1179,20 @@ export class CommissionsService {
         vendorVeicNameSnapshot: true,
         vendorVeicPixTypeSnapshot: true,
         vendorVeicPixKeySnapshot: true,
+        vendorAc: {
+          select: {
+            commissionMode: true,
+            commissionRatePct: true,
+            commissionFixedAmount: true,
+          },
+        },
+        vendorVeic: {
+          select: {
+            commissionMode: true,
+            commissionRatePct: true,
+            commissionFixedAmount: true,
+          },
+        },
         store: {
           select: {
             code: true,
@@ -1166,6 +1226,10 @@ export class CommissionsService {
           vendorName: alloc.vendorName,
           pixKeyType: alloc.pixKeyType,
           pixKey: alloc.pixKey,
+          commissionMode: alloc.commissionMode,
+          commissionRatePct: alloc.commissionRatePct,
+          commissionFixedAmount: alloc.commissionFixedAmount,
+          ruleLabels: new Set<string>(),
           roles: new Set<CommissionVendorRole>(),
           orderIds: new Set<string>(),
           storeIds: new Set<string>(),
@@ -1177,6 +1241,7 @@ export class CommissionsService {
         bucketMap.set(bucketKey, bucket);
       }
 
+      bucket.ruleLabels.add(alloc.ruleLabel);
       bucket.roles.add(alloc.vendorRole);
       if (!bucket.orderIds.has(alloc.orderId)) {
         bucket.orderIds.add(alloc.orderId);
@@ -1212,7 +1277,17 @@ export class CommissionsService {
         order.vendorAcPixKeySnapshot &&
         !existingKeys.has(`${order.vendorAcId}::${CommissionVendorRole.AC}`)
       ) {
-        const commCents = calculateCommissionCents(grossCents, acPercentage);
+        const acCalc = calculateVendorCommissionCents({
+          grossCents,
+          orderType: order.orderType as OrderType,
+          courtesyAppliesCommission,
+          defaultRatePercent: acPercentage,
+          commissionMode:
+            (order.vendorAc?.commissionMode as VendorCommissionMode | undefined) ??
+            VendorCommissionMode.DEFAULT,
+          commissionRatePct: toNullableMoney(order.vendorAc?.commissionRatePct),
+          commissionFixedAmount: toNullableMoney(order.vendorAc?.commissionFixedAmount),
+        });
         addAllocation({
           orderId: order.id,
           orderNumber: order.orderNumber,
@@ -1230,8 +1305,12 @@ export class CommissionsService {
           pixKeyType: order.vendorAcPixTypeSnapshot as PixKeyType,
           pixKey: order.vendorAcPixKeySnapshot,
           orderGrossCents: grossCents,
-          ratePercent: acPercentage,
-          commissionCents: commCents,
+          ratePercent: acCalc.appliedRatePercent ?? '0.00',
+          commissionMode: acCalc.appliedMode,
+          commissionRatePct: acCalc.appliedRatePercent,
+          commissionFixedAmount: acCalc.appliedFixedAmount,
+          ruleLabel: acCalc.ruleLabel,
+          commissionCents: acCalc.commissionCents,
         });
         orderIncluded = true;
       }
@@ -1243,7 +1322,17 @@ export class CommissionsService {
         order.vendorVeicPixKeySnapshot &&
         !existingKeys.has(`${order.vendorVeicId}::${CommissionVendorRole.VEIC}`)
       ) {
-        const commCents = calculateCommissionCents(grossCents, veicPercentage);
+        const veicCalc = calculateVendorCommissionCents({
+          grossCents,
+          orderType: order.orderType as OrderType,
+          courtesyAppliesCommission,
+          defaultRatePercent: veicPercentage,
+          commissionMode:
+            (order.vendorVeic?.commissionMode as VendorCommissionMode | undefined) ??
+            VendorCommissionMode.DEFAULT,
+          commissionRatePct: toNullableMoney(order.vendorVeic?.commissionRatePct),
+          commissionFixedAmount: toNullableMoney(order.vendorVeic?.commissionFixedAmount),
+        });
         addAllocation({
           orderId: order.id,
           orderNumber: order.orderNumber,
@@ -1261,8 +1350,12 @@ export class CommissionsService {
           pixKeyType: order.vendorVeicPixTypeSnapshot as PixKeyType,
           pixKey: order.vendorVeicPixKeySnapshot,
           orderGrossCents: grossCents,
-          ratePercent: veicPercentage,
-          commissionCents: commCents,
+          ratePercent: veicCalc.appliedRatePercent ?? '0.00',
+          commissionMode: veicCalc.appliedMode,
+          commissionRatePct: veicCalc.appliedRatePercent,
+          commissionFixedAmount: veicCalc.appliedFixedAmount,
+          ruleLabel: veicCalc.ruleLabel,
+          commissionCents: veicCalc.commissionCents,
         });
         orderIncluded = true;
       }

@@ -33,6 +33,7 @@ import type {
 import { CreateVendorDto } from './dto/create-vendor.dto';
 import { ListVendorsQueryDto } from './dto/list-vendors.query.dto';
 import { LookupVendorsQueryDto } from './dto/lookup-vendors.query.dto';
+import { QuickCreateVendorDto } from './dto/quick-create-vendor.dto';
 import { UpdateVendorStatusDto } from './dto/update-vendor-status.dto';
 import { UpdateVendorDto } from './dto/update-vendor.dto';
 import { VendorsService } from './vendors.service';
@@ -50,6 +51,17 @@ export class VendorsController {
     @Query() query: LookupVendorsQueryDto,
   ): Promise<VendorLookupItemDto[]> {
     return this.vendorsService.lookup(actor, query);
+  }
+
+  @Post('quick-create')
+  @Roles(UserRole.GESTOR, UserRole.VENDEDOR)
+  @HttpCode(HttpStatus.CREATED)
+  quickCreate(
+    @CurrentUser() actor: AuthenticatedUser,
+    @Body() dto: QuickCreateVendorDto,
+    @RequestMeta() meta: RequestMetadata,
+  ): Promise<VendorLookupItemDto> {
+    return this.vendorsService.quickCreate(actor, dto, meta);
   }
 
   @Get('template-csv')

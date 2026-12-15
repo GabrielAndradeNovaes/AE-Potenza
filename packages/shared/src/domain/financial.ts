@@ -1,5 +1,5 @@
 import { COURTESY_RC_RATE_PERCENT, SALE_RC_RATE_PERCENT } from '../constants/domain';
-import { OrderType } from '../enums';
+import { OrderType, VendorCommissionMode } from '../enums';
 
 export interface OrderFinancialBreakdown {
   grossCents: number;
@@ -116,6 +116,144 @@ export function calculateCommissionCents(grossCents: number, ratePercent: string
   }
   const bps = parsePercentToBasisPoints(ratePercent);
   return Math.floor((grossCents * bps + 5000) / 10000);
+}
+
+function formatPercentBrLabel(ratePercent: string): string {
+  const bps = parsePercentToBasisPoints(ratePercent);
+  const canonical = formatCentsToDecimal(bps);
+  const compact =
+    canonical.endsWith('0') && !canonical.endsWith('.00')
+      ? canonical.slice(0, -1)
+      : canonical.endsWith('.00')
+        ? canonical.slice(0, -1)
+        : canonical;
+  return `${compact.replace('.', ',')}%`;
+}
+
+export interface VendorCommissionRuleLabelInput {
+  commissionMode: VendorCommissionMode;
+  commissionRatePct?: string | null;
+  commissionFixedAmount?: string | null;
+  defaultRatePercent?: string | null;
+}
+
+/**
+ * Produz rotulo legivel para a regra de comissao aplicada (UI, PDF, CSV e snapshots).
+ */
+export function formatVendorCommissionRuleLabel(input: VendorCommissionRuleLabelInput): string {
+  if (input.commissionMode === VendorCommissionMode.PERCENT && input.commissionRatePct) {
+    return `${formatPercentBrLabel(input.commissionRatePct)} (Personalizada)`;
+  }
+  if (
+    input.commissionMode === VendorCommissionMode.FIXED_PER_ORDER &&
+    input.commissionFixedAmount
+  ) {
+    const fixedCents = parseDecimalToCents(input.commissionFixedAmount);
+    return `${formatCentsToBrl(fixedCents)} / O.S.`;
+  }
+  if (input.defaultRatePercent) {
+    return `${formatPercentBrLabel(input.defaultRatePercent)} (Padrao)`;
+  }
+  return 'Padrao da Empresa';
+}
+
+export interface CalculateVendorCommissionInput {
+  grossCents: number;
+  orderType: OrderType;
+  courtesyAppliesCommission?: boolean;
+  defaultRatePercent: string;
+  commissionMode: VendorCommissionMode;
+  commissionRatePct?: string | null;
+  commissionFixedAmount?: string | null;
+}
+
+export interface CalculateVendorCommissionResult {
+  commissionCents: number;
+  appliedMode: VendorCommissionMode;
+  appliedRatePercent: string | null;
+  appliedFixedAmount: string | null;
+  ruleLabel: string;
+}
+
+/**
+ * Calcula comissao individual de uma O.S. em centavos inteiros (HALF_UP), suportando:
+ * - DEFAULT: usa percentual global da empresa (AC / Veic)
+ * - PERCENT: usa percentual personalizado do vendedor sobre grossCents
+ * - FIXED_PER_ORDER: aplica valor fixo em centavos por O.S. elegivel
+ * Sempre retorna 0 em CORTESIA quando courtesyAppliesCommission = false.
+ */
+export function calculateVendorCommissionCents(
+  input: CalculateVendorCommissionInput,
+): CalculateVendorCommissionResult {
+  if (!Number.isSafeInteger(input.grossCents) || input.grossCents < 0) {
+    throw new Error(`Valor bruto em centavos invalido: ${input.grossCents}`);
+  }
+
+  const normalizedDefaultRate = formatCentsToDecimal(
+    parsePercentToBasisPoints(input.defaultRatePercent),
+  );
+
+  if (input.orderType === OrderType.CORTESIA && !input.courtesyAppliesCommission) {
+    return {
+      commissionCents: 0,
+      appliedMode: input.commissionMode,
+      appliedRatePercent:
+        input.commissionMode === VendorCommissionMode.PERCENT && input.commissionRatePct
+          ? formatCentsToDecimal(parsePercentToBasisPoints(input.commissionRatePct))
+          : input.commissionMode === VendorCommissionMode.DEFAULT
+            ? normalizedDefaultRate
+            : null,
+      appliedFixedAmount:
+        input.commissionMode === VendorCommissionMode.FIXED_PER_ORDER && input.commissionFixedAmount
+          ? formatCentsToDecimal(parseDecimalToCents(input.commissionFixedAmount))
+          : null,
+      ruleLabel: '0,0% (Cortesia)',
+    };
+  }
+
+  if (input.commissionMode === VendorCommissionMode.PERCENT && input.commissionRatePct) {
+    const rate = formatCentsToDecimal(parsePercentToBasisPoints(input.commissionRatePct));
+    return {
+      commissionCents: calculateCommissionCents(input.grossCents, rate),
+      appliedMode: VendorCommissionMode.PERCENT,
+      appliedRatePercent: rate,
+      appliedFixedAmount: null,
+      ruleLabel: formatVendorCommissionRuleLabel({
+        commissionMode: VendorCommissionMode.PERCENT,
+        commissionRatePct: rate,
+      }),
+    };
+  }
+
+  if (
+    input.commissionMode === VendorCommissionMode.FIXED_PER_ORDER &&
+    input.commissionFixedAmount !== null &&
+    input.commissionFixedAmount !== undefined
+  ) {
+    const fixedCents = parseDecimalToCents(input.commissionFixedAmount);
+    const fixedDecimal = formatCentsToDecimal(fixedCents);
+    return {
+      commissionCents: fixedCents,
+      appliedMode: VendorCommissionMode.FIXED_PER_ORDER,
+      appliedRatePercent: null,
+      appliedFixedAmount: fixedDecimal,
+      ruleLabel: formatVendorCommissionRuleLabel({
+        commissionMode: VendorCommissionMode.FIXED_PER_ORDER,
+        commissionFixedAmount: fixedDecimal,
+      }),
+    };
+  }
+
+  return {
+    commissionCents: calculateCommissionCents(input.grossCents, normalizedDefaultRate),
+    appliedMode: VendorCommissionMode.DEFAULT,
+    appliedRatePercent: normalizedDefaultRate,
+    appliedFixedAmount: null,
+    ruleLabel: formatVendorCommissionRuleLabel({
+      commissionMode: VendorCommissionMode.DEFAULT,
+      defaultRatePercent: normalizedDefaultRate,
+    }),
+  };
 }
 
 /**

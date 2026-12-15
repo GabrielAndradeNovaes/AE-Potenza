@@ -3,8 +3,16 @@ import { describe, expect, it } from 'vitest';
 import { NAV_ITEMS } from './navigation';
 
 describe('Sidebar navigation RBAC filtering', () => {
-  it('restricts Dashboard, Users, Commissions, Vendors, Catalog and Audit exclusively to GESTOR', () => {
-    const gestorOnlyIds = ['dashboard', 'users', 'commissions', 'vendors', 'catalog', 'audit'];
+  it('restricts Dashboard, Stores, Users, Commissions, Vendors, Catalog and Audit exclusively to GESTOR', () => {
+    const gestorOnlyIds = [
+      'dashboard',
+      'stores',
+      'users',
+      'commissions',
+      'vendors',
+      'catalog',
+      'audit',
+    ];
     for (const id of gestorOnlyIds) {
       const item = NAV_ITEMS.find((entry) => entry.id === id);
       expect(item).toBeDefined();

@@ -32,6 +32,10 @@ export const AuditAction = {
   COMMISSION_BATCH_CREATED: 'COMMISSION_BATCH_CREATED',
   COMMISSION_ENTRY_PAID: 'COMMISSION_ENTRY_PAID',
   COMMISSION_ENTRY_REVERSED: 'COMMISSION_ENTRY_REVERSED',
+  STORE_CREATED: 'STORE_CREATED',
+  STORE_UPDATED: 'STORE_UPDATED',
+  STORE_STATUS_CHANGED: 'STORE_STATUS_CHANGED',
+  VENDOR_QUICK_CREATED: 'VENDOR_QUICK_CREATED',
 } as const;
 export type AuditAction = (typeof AuditAction)[keyof typeof AuditAction];
 
@@ -49,6 +53,42 @@ export interface StoreSummaryDto {
   brandId: string;
   brandCode: string;
   brandName: string;
+  legalName?: string | null;
+  cnpj?: string | null;
+  cnpjFormatted?: string | null;
+  stateRegistration?: string | null;
+  address?: string | null;
+  phone?: string | null;
+  managerName?: string | null;
+  isActive?: boolean;
+}
+
+export interface CreateStorePayload {
+  brandId?: string;
+  newBrandCode?: string;
+  newBrandName?: string;
+  code: string;
+  name: string;
+  legalName?: string | null;
+  cnpj?: string | null;
+  stateRegistration?: string | null;
+  address?: string | null;
+  phone?: string | null;
+  managerName?: string | null;
+}
+
+export interface UpdateStorePayload {
+  name?: string;
+  legalName?: string | null;
+  cnpj?: string | null;
+  stateRegistration?: string | null;
+  address?: string | null;
+  phone?: string | null;
+  managerName?: string | null;
+}
+
+export interface UpdateStoreStatusPayload {
+  isActive: boolean;
 }
 
 export interface BrandWithStoresDto extends BrandSummaryDto {

@@ -57,6 +57,12 @@ enum VendorRoleType {
   AMBOS
 }
 
+enum VendorCommissionMode {
+  DEFAULT
+  PERCENT
+  FIXED_PER_ORDER
+}
+
 enum CommissionVendorRole {
   AC
   VEIC
@@ -116,14 +122,21 @@ model Brand {
 }
 
 model Store {
-  id        String   @id @default(uuid()) @db.Uuid
-  brandId   String   @map("brand_id") @db.Uuid
-  code      String   @unique @db.VarChar(32)
-  name      String   @db.VarChar(80)
-  timezone  String   @default("America/Sao_Paulo") @db.VarChar(64)
-  isActive  Boolean  @default(true) @map("is_active")
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id                String   @id @default(uuid()) @db.Uuid
+  brandId           String   @map("brand_id") @db.Uuid
+  code              String   @unique @db.VarChar(32)
+  name              String   @db.VarChar(80)
+  legalName         String?  @map("legal_name") @db.VarChar(180)
+  /// CNPJ normalizado (14 digitos) validado via Modulo 11
+  cnpj              String?  @unique @db.VarChar(14)
+  stateRegistration String?  @map("state_registration") @db.VarChar(40)
+  address           String?  @db.VarChar(255)
+  phone             String?  @db.VarChar(32)
+  managerName       String?  @map("manager_name") @db.VarChar(120)
+  timezone          String   @default("America/Sao_Paulo") @db.VarChar(64)
+  isActive          Boolean  @default(true) @map("is_active")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   brand                 Brand                  @relation(fields: [brandId], references: [id], onDelete: Restrict)
   userStores            UserStore[]
@@ -248,18 +261,21 @@ model ServiceCatalog {
 // -----------------------------------------------------------------------------
 
 model Vendor {
-  id         String         @id @default(uuid()) @db.Uuid
-  name       String         @db.VarChar(120)
+  id                    String               @id @default(uuid()) @db.Uuid
+  name                  String               @db.VarChar(120)
   /// PII (LGPD): 11 digitos normalizados; opcional apenas se cadastro legado temporario
-  cpf        String?        @unique @db.VarChar(11)
-  roleType   VendorRoleType @map("role_type")
-  pixKeyType PixKeyType     @map("pix_key_type")
+  cpf                   String?              @unique @db.VarChar(11)
+  roleType              VendorRoleType       @map("role_type")
+  pixKeyType            PixKeyType           @map("pix_key_type")
   /// PII + Financeiro (LGPD): redact nos logs e stripping fora de GESTOR
-  pixKey     String         @map("pix_key") @db.VarChar(160)
-  allStores  Boolean        @default(false) @map("all_stores")
-  isActive   Boolean        @default(true) @map("is_active")
-  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt  DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
+  pixKey                String               @map("pix_key") @db.VarChar(160)
+  commissionMode        VendorCommissionMode @default(DEFAULT) @map("commission_mode")
+  commissionRatePct     Decimal?             @map("commission_rate_pct") @db.Decimal(5, 2)
+  commissionFixedAmount Decimal?             @map("commission_fixed_amount") @db.Decimal(12, 2)
+  allStores             Boolean              @default(false) @map("all_stores")
+  isActive              Boolean              @default(true) @map("is_active")
+  createdAt             DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   vendorStores      VendorStore[]
   ordersAsAc        ServiceOrder[]    @relation("OrderVendorAc")
@@ -481,9 +497,13 @@ model CommissionEntry {
   rolesSummary            String                 @default("AC") @map("roles_summary") @db.VarChar(32)
   ordersCount             Int                    @default(1) @map("orders_count")
   grossBaseAmount         Decimal                @default(0.00) @map("gross_base_amount") @db.Decimal(12, 2)
-  acRatePercentSnapshot   Decimal                @default(5.00) @map("ac_rate_percent_snapshot") @db.Decimal(5, 2)
-  veicRatePercentSnapshot Decimal                @default(2.00) @map("veic_rate_percent_snapshot") @db.Decimal(5, 2)
-  vendorNameSnapshot      String                 @map("vendor_name_snapshot") @db.VarChar(120)
+  acRatePercentSnapshot         Decimal                @default(5.00) @map("ac_rate_percent_snapshot") @db.Decimal(5, 2)
+  veicRatePercentSnapshot       Decimal                @default(2.00) @map("veic_rate_percent_snapshot") @db.Decimal(5, 2)
+  commissionModeSnapshot        VendorCommissionMode   @default(DEFAULT) @map("commission_mode_snapshot")
+  commissionRateSnapshot        Decimal?               @map("commission_rate_snapshot") @db.Decimal(5, 2)
+  commissionFixedAmountSnapshot Decimal?               @map("commission_fixed_amount_snapshot") @db.Decimal(12, 2)
+  ruleLabelSnapshot             String                 @default("Padrao") @map("rule_label_snapshot") @db.VarChar(80)
+  vendorNameSnapshot            String                 @map("vendor_name_snapshot") @db.VarChar(120)
   pixKeyTypeSnapshot      PixKeyType             @map("pix_key_type_snapshot")
   pixKeySnapshot          String                 @map("pix_key_snapshot") @db.VarChar(160)
   commissionAmount        Decimal                @map("commission_amount") @db.Decimal(12, 2)
@@ -520,9 +540,13 @@ model CommissionEntryOrder {
   storeId             String               @map("store_id") @db.Uuid
   vendorId            String               @map("vendor_id") @db.Uuid
   vendorRole          CommissionVendorRole @map("vendor_role")
-  orderGrossAmount    Decimal              @map("order_gross_amount") @db.Decimal(12, 2)
-  ratePercentSnapshot Decimal              @map("rate_percent_snapshot") @db.Decimal(5, 2)
-  commissionAmount    Decimal              @map("commission_amount") @db.Decimal(12, 2)
+  orderGrossAmount              Decimal              @map("order_gross_amount") @db.Decimal(12, 2)
+  ratePercentSnapshot           Decimal              @map("rate_percent_snapshot") @db.Decimal(5, 2)
+  commissionModeSnapshot        VendorCommissionMode @default(DEFAULT) @map("commission_mode_snapshot")
+  commissionRateSnapshot        Decimal?             @map("commission_rate_snapshot") @db.Decimal(5, 2)
+  commissionFixedAmountSnapshot Decimal?             @map("commission_fixed_amount_snapshot") @db.Decimal(12, 2)
+  ruleLabelSnapshot             String               @default("Padrao") @map("rule_label_snapshot") @db.VarChar(80)
+  commissionAmount              Decimal              @map("commission_amount") @db.Decimal(12, 2)
   createdAt           DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
 
   entry   CommissionEntry   @relation(fields: [entryId], references: [id], onDelete: Restrict)

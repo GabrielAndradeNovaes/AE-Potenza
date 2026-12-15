@@ -7,6 +7,7 @@ import type {
   OrderType,
   PixKeyType,
   ServiceCategory,
+  VendorCommissionMode,
 } from '../enums';
 import type { PaginatedResponse } from '../schemas/common';
 
@@ -154,6 +155,10 @@ export interface CommissionOrderAllocationDto {
   vendorRole: CommissionVendorRole;
   orderGrossAmount: string;
   ratePercent: string;
+  commissionMode: VendorCommissionMode;
+  commissionRatePct: string | null;
+  commissionFixedAmount: string | null;
+  ruleLabel: string;
   commissionAmount: string;
 }
 
@@ -161,6 +166,10 @@ export interface CommissionPreviewVendorDto {
   vendorId: string;
   vendorName: string;
   rolesSummary: string;
+  commissionMode: VendorCommissionMode;
+  commissionRatePct: string | null;
+  commissionFixedAmount: string | null;
+  ruleLabel: string;
   pixKeyType: PixKeyType;
   pixKey: string;
   ordersCount: number;
@@ -208,6 +217,10 @@ export interface CommissionEntryDto {
   grossBaseAmount: string;
   acRatePercentSnapshot: string;
   veicRatePercentSnapshot: string;
+  commissionMode: VendorCommissionMode;
+  commissionRatePct: string | null;
+  commissionFixedAmount: string | null;
+  ruleLabel: string;
   commissionAmount: string;
   payoutStatus: CommissionPayoutStatus;
   paidAt: string | null;

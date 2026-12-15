@@ -5,19 +5,24 @@ import {
   PixKeyType,
   ServiceCategory,
   UserRole,
+  VendorCommissionMode,
   BoardSlaLevel,
   buildWhatsAppOrderMessage,
   calculateCommissionCents,
   calculateOrderFinancials,
   calculatePeriodDeltaPercent,
   calculateRatioPercent,
+  calculateVendorCommissionCents,
   detectPixKeyType,
   evaluateBoardSla,
   evaluatePasswordStrength,
   formatCentsToDecimal,
+  formatCnpj,
   formatCpf,
+  formatVendorCommissionRuleLabel,
   getCurrentMonthRangeInSaoPaulo,
   getPreviousEqualDateRange,
+  isValidCnpj,
   isValidCpf,
   maskCpf,
   maskEmail,
@@ -275,5 +280,64 @@ describe('Sprint 4 commission math & reporting period helpers', () => {
 
     const prevFortnight = getPreviousEqualDateRange('2026-12-16', '2026-12-30');
     expect(prevFortnight).toEqual({ startDate: '2026-12-01', endDate: '2026-12-15' });
+  });
+});
+
+describe('Sprint 5 CNPJ Modulo 11 & personalized vendor commissions', () => {
+  it('validates and formats Brazilian CNPJs with Modulo 11 check digits', () => {
+    expect(isValidCnpj('11.222.333/0001-81')).toBe(true);
+    expect(isValidCnpj('11222333000181')).toBe(true);
+    expect(formatCnpj('11222333000181')).toBe('11.222.333/0001-81');
+    expect(isValidCnpj('11.222.333/0001-82')).toBe(false);
+    expect(isValidCnpj('00.000.000/0000-00')).toBe(false);
+    expect(isValidCnpj('12345678901')).toBe(false);
+  });
+
+  it('calculates DEFAULT, PERCENT and FIXED_PER_ORDER commissions in exact cents and zeroes CORTESIA', () => {
+    const defRes = calculateVendorCommissionCents({
+      grossCents: 100000,
+      orderType: OrderType.VENDA,
+      defaultRatePercent: '5.00',
+      commissionMode: VendorCommissionMode.DEFAULT,
+    });
+    expect(defRes.commissionCents).toBe(5000);
+    expect(defRes.appliedMode).toBe(VendorCommissionMode.DEFAULT);
+    expect(defRes.ruleLabel).toContain('5,0%');
+
+    const pctRes = calculateVendorCommissionCents({
+      grossCents: 100000,
+      orderType: OrderType.VENDA,
+      defaultRatePercent: '5.00',
+      commissionMode: VendorCommissionMode.PERCENT,
+      commissionRatePct: '6.50',
+    });
+    expect(pctRes.commissionCents).toBe(6500);
+    expect(pctRes.appliedRatePercent).toBe('6.50');
+    expect(pctRes.ruleLabel).toContain('6,5%');
+
+    const fixedRes = calculateVendorCommissionCents({
+      grossCents: 100000,
+      orderType: OrderType.VENDA,
+      defaultRatePercent: '5.00',
+      commissionMode: VendorCommissionMode.FIXED_PER_ORDER,
+      commissionFixedAmount: '120.00',
+    });
+    expect(fixedRes.commissionCents).toBe(12000);
+    expect(fixedRes.appliedFixedAmount).toBe('120.00');
+    expect(fixedRes.ruleLabel).toContain('120,00');
+
+    const courtesyRes = calculateVendorCommissionCents({
+      grossCents: 100000,
+      orderType: OrderType.CORTESIA,
+      defaultRatePercent: '5.00',
+      commissionMode: VendorCommissionMode.FIXED_PER_ORDER,
+      commissionFixedAmount: '120.00',
+    });
+    expect(courtesyRes.commissionCents).toBe(0);
+    expect(
+      formatVendorCommissionRuleLabel({
+        commissionMode: VendorCommissionMode.DEFAULT,
+      }),
+    ).toBe('Padrao da Empresa');
   });
 });

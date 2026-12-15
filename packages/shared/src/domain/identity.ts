@@ -50,6 +50,57 @@ export function formatCpf(value: string): string {
 }
 
 /**
+ * Normaliza CNPJ para 14 digitos numericos.
+ */
+export function normalizeCnpj(value: string): string {
+  return normalizeDigits(value);
+}
+
+/**
+ * Valida CNPJ brasileiro usando algoritmo oficial dos digitos verificadores (Modulo 11).
+ */
+export function isValidCnpj(value: string): boolean {
+  const digits = normalizeCnpj(value);
+  if (digits.length !== 14) {
+    return false;
+  }
+  if (/^(\d)\1{13}$/.test(digits)) {
+    return false;
+  }
+
+  const weights1 = [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+  let sum = 0;
+  for (let i = 0; i < 12; i += 1) {
+    sum += Number(digits[i]) * weights1[i]!;
+  }
+  const rem1 = sum % 11;
+  const check1 = rem1 < 2 ? 0 : 11 - rem1;
+  if (check1 !== Number(digits[12])) {
+    return false;
+  }
+
+  const weights2 = [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+  sum = 0;
+  for (let i = 0; i < 13; i += 1) {
+    sum += Number(digits[i]) * weights2[i]!;
+  }
+  const rem2 = sum % 11;
+  const check2 = rem2 < 2 ? 0 : 11 - rem2;
+  return check2 === Number(digits[13]);
+}
+
+/**
+ * Formata CNPJ (14 digitos) como "00.000.000/0001-00".
+ */
+export function formatCnpj(value: string): string {
+  const digits = normalizeCnpj(value);
+  if (digits.length !== 14) {
+    return value;
+  }
+  return `${digits.slice(0, 2)}.${digits.slice(2, 5)}.${digits.slice(5, 8)}/${digits.slice(8, 12)}-${digits.slice(12)}`;
+}
+
+/**
  * Normaliza e-mail para formato canonico lowercase sem espacos.
  */
 export function normalizeEmail(value: string): string {

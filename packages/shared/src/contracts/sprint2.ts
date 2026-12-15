@@ -4,6 +4,7 @@ import type {
   PixKeyType,
   ServiceCategory,
   UserRole,
+  VendorCommissionMode,
   VendorRoleType,
 } from '../enums';
 import type { PaginatedResponse } from '../schemas/common';
@@ -59,6 +60,10 @@ export interface VendorListItemDto {
   pixKeyType: PixKeyType;
   pixKey: string;
   pixMasked: string;
+  commissionMode: VendorCommissionMode;
+  commissionRatePct: string | null;
+  commissionFixedAmount: string | null;
+  commissionRuleLabel: string;
   allStores: boolean;
   isActive: boolean;
   stores: StoreSummaryDto[];
@@ -72,6 +77,7 @@ export interface VendorLookupItemDto {
   type: VendorRoleType;
   hasPix: boolean;
   pixMasked: string | null;
+  commissionLabel?: string;
 }
 
 export interface CreateVendorPayload {
@@ -80,8 +86,23 @@ export interface CreateVendorPayload {
   roleType: VendorRoleType;
   pixKeyType?: PixKeyType;
   pixKey: string;
+  commissionMode?: VendorCommissionMode;
+  commissionRatePct?: string | null;
+  commissionFixedAmount?: string | null;
   allStores: boolean;
   storeIds: string[];
+}
+
+export interface QuickCreateVendorPayload {
+  name: string;
+  roleType: VendorRoleType;
+  pixKeyType?: PixKeyType;
+  pixKey: string;
+  storeId: string;
+  allStores?: boolean;
+  commissionMode?: VendorCommissionMode;
+  commissionRatePct?: string | null;
+  commissionFixedAmount?: string | null;
 }
 
 export interface UpdateVendorPayload {
@@ -90,6 +111,9 @@ export interface UpdateVendorPayload {
   roleType?: VendorRoleType;
   pixKeyType?: PixKeyType;
   pixKey?: string;
+  commissionMode?: VendorCommissionMode;
+  commissionRatePct?: string | null;
+  commissionFixedAmount?: string | null;
   allStores?: boolean;
   storeIds?: string[];
 }
@@ -204,6 +228,13 @@ export interface OrderDetailDto extends OrderDto {
   auditTrail: OrderAuditEntryDto[];
 }
 
+export interface OrderTypeSubtotalDto {
+  count: number;
+  grossAmount?: string;
+  rcAmount?: string;
+  netProfit?: string;
+}
+
 export interface OrderListSummaryDto {
   totalOrders: number;
   courtesyCount?: number;
@@ -211,6 +242,8 @@ export interface OrderListSummaryDto {
   rcAmount?: string;
   netProfit?: string;
   courtesyCost?: string;
+  sales: OrderTypeSubtotalDto;
+  courtesy: OrderTypeSubtotalDto;
 }
 
 export interface OrdersListResponseDto extends PaginatedResponse<OrderDto> {

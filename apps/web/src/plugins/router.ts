@@ -11,6 +11,7 @@ import HomeView from '@/features/home/HomeView.vue';
 import UpcomingModuleView from '@/features/home/UpcomingModuleView.vue';
 import OrderCreateView from '@/features/orders/OrderCreateView.vue';
 import OrdersListView from '@/features/orders/OrdersListView.vue';
+import StoresView from '@/features/stores/StoresView.vue';
 import UsersView from '@/features/users/UsersView.vue';
 import VendorsView from '@/features/vendors/VendorsView.vue';
 import { useAuthStore } from '@/stores/auth.store';
@@ -159,6 +160,17 @@ export const router = createRouter({
       component: CommissionsView,
       meta: {
         title: 'Comissoes & Pix',
+        requiresAuth: true,
+        layout: 'app',
+        roles: [UserRole.GESTOR],
+      },
+    },
+    {
+      path: '/stores',
+      name: 'stores',
+      component: StoresView,
+      meta: {
+        title: 'Empresas & Concessionarias',
         requiresAuth: true,
         layout: 'app',
         roles: [UserRole.GESTOR],

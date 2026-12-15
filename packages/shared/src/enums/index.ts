@@ -41,6 +41,13 @@ export const VendorRoleType = {
 } as const;
 export type VendorRoleType = (typeof VendorRoleType)[keyof typeof VendorRoleType];
 
+export const VendorCommissionMode = {
+  DEFAULT: 'DEFAULT',
+  PERCENT: 'PERCENT',
+  FIXED_PER_ORDER: 'FIXED_PER_ORDER',
+} as const;
+export type VendorCommissionMode = (typeof VendorCommissionMode)[keyof typeof VendorCommissionMode];
+
 export const CommissionVendorRole = {
   AC: 'AC',
   VEIC: 'VEIC',

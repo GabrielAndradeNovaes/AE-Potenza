@@ -1,3 +1,4 @@
+import './load-env';
 import {
   AuditAction,
   evaluatePasswordStrength,

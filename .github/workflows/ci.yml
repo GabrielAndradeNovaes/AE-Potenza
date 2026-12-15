@@ -132,6 +132,7 @@ jobs:
       - name: Full Production Build (Shared, API & Web PWA)
         run: |
           pnpm build
+          test -f apps/api/dist/main.js
           test -f apps/web/dist/sw.js
 
   docker-build-check:
@@ -236,6 +237,8 @@ jobs:
           pnpm --filter @potenza/api prisma:seed
           pnpm --filter @potenza/api prisma:bootstrap-admin
           pnpm build
+          test -f apps/api/dist/main.js
+          test -f apps/web/dist/sw.js
 
       - name: Install Playwright Chromium
         run: pnpm exec playwright install --with-deps chromium

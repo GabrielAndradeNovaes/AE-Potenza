@@ -104,6 +104,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Build Shared Package (@potenza/shared)
+        run: pnpm --filter @potenza/shared build
+
       - name: Prisma Validate & Generate
         run: |
           pnpm --filter @potenza/api prisma:validate
@@ -222,6 +225,9 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Build Shared Package (@potenza/shared)
+        run: pnpm --filter @potenza/shared build
 
       - name: Prepare Database & Build Application
         run: |

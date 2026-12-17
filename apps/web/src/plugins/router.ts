@@ -16,6 +16,7 @@ import UsersView from '@/features/users/UsersView.vue';
 import VendorsView from '@/features/vendors/VendorsView.vue';
 import { useAuthStore } from '@/stores/auth.store';
 import { useUiStore } from '@/stores/ui.store';
+import { sanitizeRedirectPath } from '@/utils/redirect';
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -237,9 +238,10 @@ router.beforeEach(async (to) => {
   }
 
   if (!authStore.isAuthenticated) {
+    const safeRedirect = sanitizeRedirectPath(to.fullPath, '');
     return {
       path: '/login',
-      query: to.fullPath && to.fullPath !== '/' ? { redirect: to.fullPath } : undefined,
+      query: safeRedirect && safeRedirect !== '/' ? { redirect: safeRedirect } : undefined,
     };
   }
 

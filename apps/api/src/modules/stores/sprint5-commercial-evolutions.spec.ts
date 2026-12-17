@@ -46,7 +46,7 @@ import { VendorsModule } from '../vendors/vendors.module';
 function extractPdfReadableText(pdfBuffer: Buffer): string {
   const latin1 = pdfBuffer.toString('latin1');
   const lines: string[] = [];
-  const streamRegex = /stream\r?\n([\s\S]*?)\r?\nendstream/g;
+  const streamRegex = /stream\n([\s\S]*?)\nendstream/g;
   let match: RegExpExecArray | null = streamRegex.exec(latin1);
   while (match) {
     try {

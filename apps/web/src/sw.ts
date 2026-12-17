@@ -5,6 +5,15 @@ interface SwExtendableEvent extends Event {
   waitUntil(promise: Promise<unknown>): void;
 }
 
+interface SwFetchEvent extends SwExtendableEvent {
+  request: Request;
+  respondWith(response: Promise<Response> | Response): void;
+}
+
+interface SwMessageEvent extends SwExtendableEvent {
+  data?: { type?: string };
+}
+
 interface SwClientWindow {
   url: string;
   focused: boolean;
@@ -55,6 +64,8 @@ interface SwGlobalScope {
     type: 'install' | 'activate',
     listener: (event: SwExtendableEvent) => void,
   ): void;
+  addEventListener(type: 'fetch', listener: (event: SwFetchEvent) => void): void;
+  addEventListener(type: 'message', listener: (event: SwMessageEvent) => void): void;
   addEventListener(type: 'push', listener: (event: SwPushEvent) => void): void;
   addEventListener(
     type: 'notificationclick',
@@ -64,12 +75,25 @@ interface SwGlobalScope {
 
 const sw = self as unknown as SwGlobalScope;
 
-sw.addEventListener('install', (event: SwExtendableEvent) => {
-  event.waitUntil(sw.skipWaiting());
+// Atualizacao segura sob demanda: permite o app aplicar nova versao via botao "Atualizar"
+// sem interromper um agendamento em preenchimento.
+sw.addEventListener('message', (event: SwMessageEvent) => {
+  if (event.data?.type === 'SKIP_WAITING') {
+    event.waitUntil(sw.skipWaiting());
+  }
 });
 
 sw.addEventListener('activate', (event: SwExtendableEvent) => {
   event.waitUntil(sw.clients.claim());
+});
+
+// SEGURANCA LGPD (Aparelhos Compartilhados): PROIBIDO cachear qualquer resposta de
+// /api/** ou /socket.io/** no Cache Storage. Sempre NetworkOnly + no-store.
+sw.addEventListener('fetch', (event: SwFetchEvent) => {
+  const url = new URL(event.request.url);
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/socket.io/')) {
+    event.respondWith(fetch(event.request, { cache: 'no-store' }));
+  }
 });
 
 clientsClaim();

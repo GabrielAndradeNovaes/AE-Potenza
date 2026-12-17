@@ -25,10 +25,11 @@ export class AuthController {
 
   @Post('login')
   @Public()
-  @Throttle({ default: { limit: 10, ttl: 60000 } })
+  @Throttle({ default: { limit: () => (process.env.NODE_ENV === 'test' ? 100 : 10), ttl: 60000 } })
   @HttpCode(HttpStatus.OK)
   async login(
     @Body() dto: LoginDto,
+    @Req() req: Request,
     @RequestMeta() meta: RequestMetadata,
     @Res({ passthrough: true }) res: Response,
   ): Promise<AuthLoginResponseDto> {
@@ -36,14 +37,14 @@ export class AuthController {
     res.cookie(
       REFRESH_COOKIE_NAME,
       result.refreshToken,
-      this.buildCookieOptions(result.refreshMaxAgeMs),
+      this.buildCookieOptions(result.refreshMaxAgeMs, req),
     );
     return result.response;
   }
 
   @Post('refresh')
   @Public()
-  @Throttle({ default: { limit: 30, ttl: 60000 } })
+  @Throttle({ default: { limit: () => (process.env.NODE_ENV === 'test' ? 200 : 30), ttl: 60000 } })
   @HttpCode(HttpStatus.OK)
   async refresh(
     @Req() req: Request,
@@ -56,11 +57,11 @@ export class AuthController {
       res.cookie(
         REFRESH_COOKIE_NAME,
         result.refreshToken,
-        this.buildCookieOptions(result.refreshMaxAgeMs),
+        this.buildCookieOptions(result.refreshMaxAgeMs, req),
       );
       return result.response;
     } catch (error) {
-      res.clearCookie(REFRESH_COOKIE_NAME, this.buildCookieOptions(0));
+      res.clearCookie(REFRESH_COOKIE_NAME, this.buildCookieOptions(0, req));
       throw error;
     }
   }
@@ -76,7 +77,7 @@ export class AuthController {
   ): Promise<void> {
     const rawToken = this.extractRefreshCookie(req);
     await this.authService.logout(user, rawToken, meta);
-    res.clearCookie(REFRESH_COOKIE_NAME, this.buildCookieOptions(0));
+    res.clearCookie(REFRESH_COOKIE_NAME, this.buildCookieOptions(0, req));
   }
 
   @Post('change-password')
@@ -85,6 +86,7 @@ export class AuthController {
   async changePassword(
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: ChangePasswordDto,
+    @Req() req: Request,
     @RequestMeta() meta: RequestMetadata,
     @Res({ passthrough: true }) res: Response,
   ): Promise<AuthLoginResponseDto> {
@@ -92,7 +94,7 @@ export class AuthController {
     res.cookie(
       REFRESH_COOKIE_NAME,
       result.refreshToken,
-      this.buildCookieOptions(result.refreshMaxAgeMs),
+      this.buildCookieOptions(result.refreshMaxAgeMs, req),
     );
     return result.response;
   }
@@ -109,10 +111,17 @@ export class AuthController {
     return typeof raw === 'string' && raw.length > 0 ? raw : undefined;
   }
 
-  private buildCookieOptions(maxAgeMs: number): CookieOptions {
+  private buildCookieOptions(maxAgeMs: number, req?: Request): CookieOptions {
+    const forwardedProto = req?.headers?.['x-forwarded-proto'];
+    const isHttpsBehindProxy =
+      Boolean(req?.secure) ||
+      (typeof forwardedProto === 'string' &&
+        forwardedProto.split(',')[0]?.trim().toLowerCase() === 'https');
+
     const secure =
       this.configService.get('COOKIE_SECURE', { infer: true }) ||
-      this.configService.get('NODE_ENV', { infer: true }) === 'production';
+      this.configService.get('NODE_ENV', { infer: true }) === 'production' ||
+      isHttpsBehindProxy;
     const sameSite = this.configService.get('COOKIE_SAME_SITE', { infer: true });
     const domain = this.configService.get('COOKIE_DOMAIN', { infer: true });
 

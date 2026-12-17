@@ -91,32 +91,53 @@ async function handleLogout(): Promise<void> {
       {{ errorMessage }}
     </v-alert>
 
-    <v-form @submit.prevent="handleSubmit">
+    <v-form method="post" @submit.prevent="handleSubmit">
+      <!-- Contexto invisivel de username para associacao correta no Face ID / Gerenciador de Senhas -->
+      <input
+        type="text"
+        name="username"
+        autocomplete="username"
+        :value="authStore.user?.email ?? ''"
+        readonly
+        tabindex="-1"
+        aria-hidden="true"
+        class="sr-only"
+      />
+
       <v-text-field
+        id="potenza-first-current-password"
         v-model="currentPassword"
+        name="current-password"
         label="Senha temporaria atual"
         type="password"
         autocomplete="current-password"
+        enterkeyhint="next"
         :disabled="loading"
         required
         class="mb-2"
       />
 
       <v-text-field
+        id="potenza-first-new-password"
         v-model="newPassword"
+        name="new-password"
         label="Nova senha definitiva"
         type="password"
         autocomplete="new-password"
+        enterkeyhint="next"
         :disabled="loading"
         required
         class="mb-2"
       />
 
       <v-text-field
+        id="potenza-first-confirm-password"
         v-model="confirmPassword"
+        name="confirm-password"
         label="Confirmar nova senha"
         type="password"
         autocomplete="new-password"
+        enterkeyhint="done"
         :disabled="loading"
         required
         class="mb-4"

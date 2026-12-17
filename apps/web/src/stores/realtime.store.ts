@@ -99,6 +99,21 @@ export const useRealtimeStore = defineStore('realtime', () => {
     realtimeService.updateToken(token);
   }
 
+  function ensureConnected(
+    token: string,
+    role: UserRole | undefined,
+    onAuthExpired?: () => Promise<boolean>,
+  ): void {
+    if (status.value === 'connected') {
+      return;
+    }
+    if (status.value === 'disconnected') {
+      connect(token, role, onAuthExpired);
+      return;
+    }
+    realtimeService.updateToken(token);
+  }
+
   function disconnect(): void {
     realtimeService.disconnect();
     status.value = 'disconnected';
@@ -115,6 +130,7 @@ export const useRealtimeStore = defineStore('realtime', () => {
     lastEventAt,
     connect,
     updateToken,
+    ensureConnected,
     disconnect,
     refreshPendingApprovalsCount,
     setPendingCount,

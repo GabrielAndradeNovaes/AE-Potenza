@@ -2,10 +2,10 @@ import { ValidationPipe, VersioningType } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import cookieParser from 'cookie-parser';
-import helmet from 'helmet';
 import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module';
 import { ProblemDetailsFilter } from './common/filters/problem-details.filter';
+import { applyApiHttpSecurity } from './common/security/http-security';
 import type { EnvConfig } from './config/env.schema';
 import { RedisIoAdapter } from './modules/notifications/redis-io.adapter';
 
@@ -27,7 +27,7 @@ async function bootstrap(): Promise<void> {
     .map((origin) => origin.trim())
     .filter((origin) => origin.length > 0);
 
-  app.use(helmet());
+  applyApiHttpSecurity(app);
   app.use(cookieParser());
 
   app.enableCors({

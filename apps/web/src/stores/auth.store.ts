@@ -1,4 +1,5 @@
 import type { AuthLoginResponseDto, AuthUserDto, UserRole } from '@potenza/shared';
+import type { QueryClient } from '@tanstack/vue-query';
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import { registerAuthClientHooks } from '@/services/api-client';
@@ -6,8 +7,15 @@ import { changePasswordApi, loginApi, logoutApi, refreshApi } from '@/services/a
 import { removePushSubscriptionApi } from '@/services/notifications.api';
 import { useRealtimeStore } from './realtime.store';
 import { useScopeStore } from './scope.store';
+import { useUiStore } from './ui.store';
 
-async function tryUnsubscribeCurrentPushDevice(): Promise<void> {
+let registeredQueryClient: QueryClient | null = null;
+
+export function registerAuthQueryClient(client: QueryClient | null): void {
+  registeredQueryClient = client;
+}
+
+export async function unsubscribeCurrentPushDevice(notifyBackend: boolean): Promise<void> {
   if (typeof window === 'undefined' || !('serviceWorker' in navigator)) {
     return;
   }
@@ -15,16 +23,18 @@ async function tryUnsubscribeCurrentPushDevice(): Promise<void> {
     const registration = await navigator.serviceWorker.getRegistration();
     const existing = await registration?.pushManager.getSubscription();
     if (existing) {
-      await removePushSubscriptionApi({ endpoint: existing.endpoint }).catch(() => undefined);
+      if (notifyBackend) {
+        await removePushSubscriptionApi({ endpoint: existing.endpoint }).catch(() => undefined);
+      }
       await existing.unsubscribe().catch(() => undefined);
     }
   } catch {
-    // Nao bloqueia logout
+    // Nao bloqueia limpeza de sessao
   }
 }
 
 export const useAuthStore = defineStore('auth', () => {
-  // Access Token mantido estritamente em memoria (nunca em localStorage/sessionStorage)
+  // Access Token mantido estritamente em memoria (nunca em localStorage/sessionStorage/IndexedDB)
   const accessToken = ref<string | null>(null);
   const user = ref<AuthUserDto | null>(null);
   const initialized = ref(false);
@@ -49,13 +59,23 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  function clearSession(): void {
+  function clearSession(options: { revokeBrowserPush?: boolean } = {}): void {
     accessToken.value = null;
     user.value = null;
+    registeredQueryClient?.clear();
+
     const scopeStore = useScopeStore();
     scopeStore.reset();
+
     const realtimeStore = useRealtimeStore();
     realtimeStore.disconnect();
+
+    const uiStore = useUiStore();
+    uiStore.setMobileDrawer(false);
+
+    if (options.revokeBrowserPush) {
+      void unsubscribeCurrentPushDevice(false);
+    }
   }
 
   /**
@@ -73,7 +93,7 @@ export const useAuthStore = defineStore('auth', () => {
         applySession(result, true);
         return true;
       } catch {
-        clearSession();
+        clearSession({ revokeBrowserPush: Boolean(accessToken.value) });
         return false;
       } finally {
         inFlightRefresh = null;
@@ -96,7 +116,7 @@ export const useAuthStore = defineStore('auth', () => {
         getAccessToken: () => accessToken.value,
         refreshSession,
         onUnauthorized: () => {
-          clearSession();
+          clearSession({ revokeBrowserPush: true });
         },
       });
 
@@ -136,13 +156,15 @@ export const useAuthStore = defineStore('auth', () => {
   async function logout(): Promise<void> {
     try {
       if (accessToken.value) {
-        await tryUnsubscribeCurrentPushDevice();
+        await unsubscribeCurrentPushDevice(true);
         await logoutApi();
+      } else {
+        await unsubscribeCurrentPushDevice(false);
       }
     } catch {
-      // Mesmo se a API retornar erro de rede, limpa o estado local imediatamente
+      // Mesmo se a API retornar erro de rede, limpa integralmente o estado local
     } finally {
-      clearSession();
+      clearSession({ revokeBrowserPush: false });
     }
   }
 

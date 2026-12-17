@@ -11,6 +11,7 @@ import { ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ApiError } from '@/services/api-client';
 import { useAuthStore } from '@/stores/auth.store';
+import { sanitizeRedirectPath } from '@/utils/redirect';
 
 const route = useRoute();
 const router = useRouter();
@@ -37,10 +38,7 @@ async function handleSubmit(): Promise<void> {
       return;
     }
 
-    const redirectTarget =
-      typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/')
-        ? route.query.redirect
-        : '/';
+    const redirectTarget = sanitizeRedirectPath(route.query.redirect, '/');
     await router.replace(redirectTarget);
   } catch (err: unknown) {
     errorMessage.value =
@@ -73,24 +71,33 @@ async function handleSubmit(): Promise<void> {
       {{ errorMessage }}
     </v-alert>
 
-    <v-form @submit.prevent="handleSubmit">
+    <v-form method="post" @submit.prevent="handleSubmit">
       <v-text-field
+        id="potenza-login-identifier"
         v-model="identifier"
+        name="username"
         label="CPF ou E-mail"
         placeholder="000.000.000-00 ou nome@aepotenza.com.br"
         :prepend-inner-icon="mdiAccountOutline"
         autocomplete="username"
+        spellcheck="false"
+        autocapitalize="none"
+        autocorrect="off"
+        enterkeyhint="next"
         :disabled="loading"
         required
         class="mb-3"
       />
 
       <v-text-field
+        id="potenza-login-password"
         v-model="password"
+        name="password"
         label="Senha"
         :type="showPassword ? 'text' : 'password'"
         :prepend-inner-icon="mdiLockOutline"
         autocomplete="current-password"
+        enterkeyhint="done"
         :disabled="loading"
         required
         class="mb-5"

@@ -49,6 +49,34 @@ function detectIosNonStandalone(): boolean {
   return isIos && !isStandalone;
 }
 
+async function waitForServiceWorkerReady(timeoutMs = 8000): Promise<ServiceWorkerRegistration> {
+  const existing = await navigator.serviceWorker.getRegistration();
+  if (existing?.active) {
+    return existing;
+  }
+
+  return new Promise<ServiceWorkerRegistration>((resolve, reject) => {
+    const timer = window.setTimeout(() => {
+      reject(
+        new Error(
+          'Service Worker PWA ainda nao esta ativo. Recarregue a pagina (F5) e tente novamente.',
+        ),
+      );
+    }, timeoutMs);
+
+    void navigator.serviceWorker.ready.then(
+      (reg) => {
+        window.clearTimeout(timer);
+        resolve(reg);
+      },
+      (err: unknown) => {
+        window.clearTimeout(timer);
+        reject(err instanceof Error ? err : new Error('Service Worker indisponivel.'));
+      },
+    );
+  });
+}
+
 async function inspectState(): Promise<void> {
   loadingState.value = true;
   try {
@@ -69,6 +97,20 @@ async function inspectState(): Promise<void> {
     const reg = await navigator.serviceWorker.getRegistration();
     const existing = await reg?.pushManager.getSubscription();
     subscribed.value = Boolean(existing);
+
+    // Sincroniza silenciosamente a subscription ativa do navegador com o backend
+    // (evita dessincronizacao apos re-login ou reinicializacao do banco local)
+    if (existing && vapid.enabled && Notification.permission === 'granted') {
+      const json = existing.toJSON();
+      if (json.endpoint && json.keys?.p256dh && json.keys?.auth) {
+        await registerPushSubscriptionApi({
+          endpoint: json.endpoint,
+          p256dh: json.keys.p256dh,
+          auth: json.keys.auth,
+          userAgent: navigator.userAgent,
+        }).catch(() => undefined);
+      }
+    }
   } catch {
     vapidEnabled.value = false;
   } finally {
@@ -87,7 +129,12 @@ async function enablePush(): Promise<void> {
       return;
     }
 
-    const registration = await navigator.serviceWorker.ready;
+    const registration = await waitForServiceWorkerReady();
+    const existingSub = await registration.pushManager.getSubscription();
+    if (existingSub) {
+      await existingSub.unsubscribe().catch(() => undefined);
+    }
+
     const subscription = await registration.pushManager.subscribe({
       userVisibleOnly: true,
       applicationServerKey: urlBase64ToUint8Array(vapidPublicKey.value),
@@ -111,7 +158,11 @@ async function enablePush(): Promise<void> {
     uiStore.notify('Alertas Push (< 36h) ativados com sucesso neste dispositivo.', 'success');
   } catch (err: unknown) {
     uiStore.notify(
-      err instanceof ApiError ? err.detail : 'Nao foi possivel ativar alertas Push.',
+      err instanceof ApiError
+        ? err.detail
+        : err instanceof Error
+          ? err.message
+          : 'Nao foi possivel ativar alertas Push.',
       'error',
     );
   } finally {

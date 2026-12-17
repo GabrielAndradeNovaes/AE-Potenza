@@ -34,12 +34,21 @@ export const useRealtimeStore = defineStore('realtime', () => {
     }
   }
 
-  function connect(token: string, role: UserRole | undefined): void {
+  function connect(
+    token: string,
+    role: UserRole | undefined,
+    onAuthExpired?: () => Promise<boolean>,
+  ): void {
     void refreshPendingApprovalsCount(role);
 
     realtimeService.connect(token, {
       onStatusChange: (next) => {
         status.value = next;
+      },
+      onServerDisconnect: () => {
+        if (onAuthExpired) {
+          void onAuthExpired();
+        }
       },
       onReconnected: () => {
         void refreshPendingApprovalsCount(role);
@@ -50,12 +59,18 @@ export const useRealtimeStore = defineStore('realtime', () => {
           void registeredQueryClient.invalidateQueries({ queryKey: ['reports'] });
         }
       },
-      onOrderEvent: () => {
+      onOrderEvent: (eventName) => {
         lastEventAt.value = new Date().toISOString();
+        if (eventName === 'order:cancelled' && role === UserRole.GESTOR) {
+          void refreshPendingApprovalsCount(role);
+        }
         if (registeredQueryClient) {
           void registeredQueryClient.invalidateQueries({ queryKey: ['board'] });
           void registeredQueryClient.invalidateQueries({ queryKey: ['orders'] });
           void registeredQueryClient.invalidateQueries({ queryKey: ['reports'] });
+          if (eventName === 'order:cancelled') {
+            void registeredQueryClient.invalidateQueries({ queryKey: ['approvals'] });
+          }
         }
       },
       onApprovalEvent: (eventName, payload) => {

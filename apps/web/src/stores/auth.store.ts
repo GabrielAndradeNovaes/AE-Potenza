@@ -44,7 +44,7 @@ export const useAuthStore = defineStore('auth', () => {
       if (isSilentRefresh && realtimeStore.status !== 'disconnected') {
         realtimeStore.updateToken(payload.accessToken);
       } else {
-        realtimeStore.connect(payload.accessToken, payload.user.role);
+        realtimeStore.connect(payload.accessToken, payload.user.role, refreshSession);
       }
     }
   }

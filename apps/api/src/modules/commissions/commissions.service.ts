@@ -320,6 +320,16 @@ export class CommissionsService {
     dto: UpdateCommissionSettingsDto,
     meta: RequestMetadata,
   ): Promise<CommissionSettingsDto> {
+    if (!actor.allStores) {
+      throw new DomainException({
+        status: HttpStatus.FORBIDDEN,
+        code: 'STORE_SCOPE_FORBIDDEN',
+        title: 'Configuracao global restrita',
+        detail:
+          'Somente um Gestor Global (todas as concessionarias) pode alterar os parametros padrao de comissao da rede.',
+      });
+    }
+
     const acRate = normalizeRatePercent(dto.acPercentage, 'acPercentage');
     const veicRate = normalizeRatePercent(dto.veicPercentage, 'veicPercentage');
     const courtesyApplies = dto.courtesyAppliesCommission ?? false;

@@ -563,10 +563,11 @@ export class OrdersService {
     const existing = await this.loadOrderOrThrow(id);
     this.assertOrderInActorScope(actor, existing.storeId);
 
-    // Regra de governanca (Decisao 5): VENDEDOR nao pode editar em AGUARDANDO_APROVACAO, CONCLUIDO ou CANCELADO
+    // Regra de governanca (Decisao 5): VENDEDOR nao pode editar em AGUARDANDO_APROVACAO, EM_EXECUCAO, CONCLUIDO ou CANCELADO
     if (actor.role === UserRole.VENDEDOR) {
       if (
         existing.status === OrderStatus.AGUARDANDO_APROVACAO ||
+        existing.status === OrderStatus.EM_EXECUCAO ||
         existing.status === OrderStatus.CONCLUIDO ||
         existing.status === OrderStatus.CANCELADO
       ) {
@@ -577,7 +578,9 @@ export class OrdersService {
           detail:
             existing.status === OrderStatus.AGUARDANDO_APROVACAO
               ? 'Enquanto aguarda aprovacao do gestor, a O.S. fica somente leitura. Se precisar corrigir, cancele logicamente com motivo e abra uma nova.'
-              : 'Nao e possivel editar uma O.S. concluida ou cancelada.',
+              : existing.status === OrderStatus.EM_EXECUCAO
+                ? 'Nao e permitido editar uma O.S. que ja esta em execucao na oficina.'
+                : 'Nao e possivel editar uma O.S. concluida ou cancelada.',
         });
       }
     } else if (
@@ -614,6 +617,7 @@ export class OrdersService {
       dto.deliveryTime !== undefined;
 
     let nextIsUrgent = existing.isUrgent;
+    let scheduleHoursToDelivery: number | null = null;
     if (scheduleChanged) {
       const schedule = this.validateScheduleOrThrow({
         serviceDate: nextServiceDate,
@@ -622,6 +626,36 @@ export class OrdersService {
         deliveryTime: nextDeliveryTime,
       });
       nextIsUrgent = Boolean(schedule.isUrgent);
+      scheduleHoursToDelivery = schedule.hoursToDelivery ?? 0;
+    }
+
+    const effectiveUrgencyReason =
+      dto.urgencyReason !== undefined
+        ? dto.urgencyReason?.trim() || null
+        : existing.urgencyJustification?.trim() || null;
+
+    // Anti-bypass < 36h: VENDEDOR que encurta prazo via PATCH para < 36h entra obrigatoriamente em aprovacao
+    const requiresUrgentReapproval =
+      scheduleChanged && nextIsUrgent && actor.role === UserRole.VENDEDOR;
+    const isGestorAutoApprovedOnUpdate =
+      scheduleChanged && nextIsUrgent && !existing.isUrgent && actor.role === UserRole.GESTOR;
+
+    if (
+      requiresUrgentReapproval &&
+      (!effectiveUrgencyReason || effectiveUrgencyReason.length < MIN_JUSTIFICATION_LENGTH)
+    ) {
+      throw new DomainException({
+        status: HttpStatus.UNPROCESSABLE_ENTITY,
+        code: 'ORDER_URGENCY_JUSTIFICATION_REQUIRED',
+        title: 'Justificativa de urgencia obrigatoria',
+        detail: `Alterar a entrega para menos de 36 horas exige justificativa de urgencia com no minimo ${MIN_JUSTIFICATION_LENGTH} caracteres e nova aprovacao do Gestor.`,
+        errors: [
+          {
+            field: 'urgencyReason',
+            message: `Informe a justificativa de urgencia (minimo ${MIN_JUSTIFICATION_LENGTH} caracteres).`,
+          },
+        ],
+      });
     }
 
     const nextOrderType = dto.orderType ?? existing.orderType;
@@ -683,11 +717,12 @@ export class OrdersService {
       }
     }
 
-    const updatedRecord = await this.prisma.$transaction(async (tx) => {
+    const txResult = await this.prisma.$transaction(async (tx) => {
       const updateResult = await tx.serviceOrder.updateMany({
         where: { id, version: dto.version },
         data: {
           orderType: nextOrderType,
+          ...(requiresUrgentReapproval ? { status: OrderStatus.AGUARDANDO_APROVACAO } : {}),
           ...(dto.externalOrderRef !== undefined
             ? { externalOrderRef: dto.externalOrderRef?.trim() || null }
             : {}),
@@ -763,6 +798,30 @@ export class OrdersService {
         include: ORDER_WITH_RELATIONS_INCLUDE,
       });
 
+      let pushJob: UrgentApprovalPushInput | null = null;
+      if (requiresUrgentReapproval) {
+        const hoursStr = (scheduleHoursToDelivery ?? 0).toFixed(2);
+        const approval = await tx.orderApproval.create({
+          data: {
+            orderId: fresh.id,
+            storeId: existing.storeId,
+            status: ApprovalStatus.PENDENTE,
+            requestedById: actor.id,
+            urgencyJustification: effectiveUrgencyReason!,
+            hoursToDelivery: hoursStr,
+          },
+        });
+        pushJob = {
+          approvalId: approval.id,
+          orderId: fresh.id,
+          orderNumber: fresh.orderNumber,
+          storeId: existing.storeId,
+          storeName: fresh.store.name,
+          vehicleModel: fresh.vehicleModel,
+          hoursToDelivery: hoursStr,
+        };
+      }
+
       await this.auditService.record(tx, {
         entity: 'service_orders',
         entityId: id,
@@ -771,36 +830,65 @@ export class OrdersService {
         actorRole: actor.role,
         storeId: existing.storeId,
         before: {
+          status: existing.status,
           orderType: existing.orderType,
           vehicleModel: existing.vehicleModel,
           grossAmount: decimalLikeToString(existing.grossAmount),
           deliveryDate: formatDbDateToIso(existing.deliveryDate),
           deliveryTime: existing.deliveryTime,
+          isUrgent: existing.isUrgent,
           version: existing.version,
         },
         after: {
+          status: fresh.status,
           orderType: fresh.orderType,
           vehicleModel: fresh.vehicleModel,
           grossAmount: decimalLikeToString(fresh.grossAmount),
           deliveryDate: formatDbDateToIso(fresh.deliveryDate),
           deliveryTime: fresh.deliveryTime,
+          isUrgent: fresh.isUrgent,
           version: fresh.version,
         },
         requestMeta: meta,
       });
 
-      return fresh;
+      if (isGestorAutoApprovedOnUpdate) {
+        await this.auditService.record(tx, {
+          entity: 'service_orders',
+          entityId: id,
+          action: AuditAction.ORDER_AUTO_APPROVED_BY_GESTOR,
+          actorId: actor.id,
+          actorRole: actor.role,
+          storeId: existing.storeId,
+          metadata: {
+            hoursToDelivery: scheduleHoursToDelivery,
+            urgencyJustification: effectiveUrgencyReason,
+            autoApproved: true,
+            viaUpdate: true,
+          },
+          requestMeta: meta,
+        });
+      }
+
+      return { fresh, pushJob };
     });
+
+    const updatedRecord = txResult.fresh;
 
     this.realtimeGateway.emitOrderEvent('order:updated', {
       orderId: updatedRecord.id,
       orderNumber: updatedRecord.orderNumber,
       storeId: updatedRecord.storeId,
       serviceCategory: updatedRecord.serviceCategory,
+      ...(updatedRecord.status !== existing.status ? { previousStatus: existing.status } : {}),
       status: updatedRecord.status,
       version: updatedRecord.version,
       updatedAt: updatedRecord.updatedAt.toISOString(),
     });
+
+    if (txResult.pushJob) {
+      void this.notificationsService.notifyUrgentApprovalRequested(txResult.pushJob);
+    }
 
     return toOrderDto(updatedRecord, actor.role);
   }
@@ -1114,7 +1202,7 @@ export class OrdersService {
     const now = new Date();
     const cleanReason = dto.reason.trim();
 
-    const updatedRecord = await this.prisma.$transaction(async (tx) => {
+    const cancelTxResult = await this.prisma.$transaction(async (tx) => {
       const result = await tx.serviceOrder.updateMany({
         where: { id, version: dto.version },
         data: {
@@ -1134,6 +1222,16 @@ export class OrdersService {
           detail: 'Esta O.S. foi modificada simultaneamente por outro usuario.',
         });
       }
+
+      const pendingApproval =
+        existing.status === OrderStatus.AGUARDANDO_APROVACAO &&
+        typeof tx.orderApproval?.findFirst === 'function'
+          ? await tx.orderApproval.findFirst({
+              where: { orderId: id, status: ApprovalStatus.PENDENTE },
+              select: { id: true, hoursToDelivery: true },
+              orderBy: { createdAt: 'desc' },
+            })
+          : null;
 
       await tx.orderApproval.updateMany({
         where: { orderId: id, status: ApprovalStatus.PENDENTE },
@@ -1168,8 +1266,10 @@ export class OrdersService {
         requestMeta: meta,
       });
 
-      return fresh;
+      return { fresh, pendingApproval };
     });
+
+    const updatedRecord = cancelTxResult.fresh;
 
     this.realtimeGateway.emitOrderEvent('order:cancelled', {
       orderId: updatedRecord.id,
@@ -1181,6 +1281,21 @@ export class OrdersService {
       version: updatedRecord.version,
       updatedAt: updatedRecord.updatedAt.toISOString(),
     });
+
+    if (existing.status === OrderStatus.AGUARDANDO_APROVACAO) {
+      this.realtimeGateway.emitApprovalEvent('approval:decided', {
+        approvalId: cancelTxResult.pendingApproval?.id ?? updatedRecord.id,
+        orderId: updatedRecord.id,
+        orderNumber: updatedRecord.orderNumber,
+        storeId: updatedRecord.storeId,
+        storeName: updatedRecord.store.name,
+        status: ApprovalStatus.RECUSADO,
+        hoursToDelivery: cancelTxResult.pendingApproval
+          ? String(cancelTxResult.pendingApproval.hoursToDelivery)
+          : '0.00',
+        updatedAt: updatedRecord.updatedAt.toISOString(),
+      });
+    }
 
     return toOrderDto(updatedRecord, actor.role);
   }
@@ -1283,11 +1398,24 @@ export class OrdersService {
       targetStoreIds = fromOrders;
     }
 
+    let allowedIds: string[] | null = null;
+    if (query.storeId) {
+      allowedIds =
+        !actor.allStores && !actor.storeIds.includes(query.storeId) ? [] : [query.storeId];
+    } else if (targetStoreIds.length > 0 && !actor.allStores) {
+      const actorSet = new Set(actor.storeIds);
+      allowedIds = targetStoreIds.filter((id) => actorSet.has(id));
+    } else if (targetStoreIds.length > 0) {
+      allowedIds = targetStoreIds;
+    } else if (!actor.allStores) {
+      allowedIds = actor.storeIds;
+    }
+
     const where: Prisma.StoreWhereInput = {
-      ...(targetStoreIds.length > 0 ? { id: { in: targetStoreIds } } : {}),
-      ...(!actor.allStores ? { id: { in: actor.storeIds } } : {}),
+      ...(allowedIds !== null
+        ? { id: allowedIds.length === 1 ? allowedIds[0] : { in: allowedIds } }
+        : {}),
       ...(query.brandId ? { brandId: query.brandId } : {}),
-      ...(query.storeId ? { id: query.storeId } : {}),
     };
 
     const rows = await this.prisma.store.findMany({

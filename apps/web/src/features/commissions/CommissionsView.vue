@@ -41,6 +41,7 @@ import {
   reverseCommissionEntryApi,
   updateCommissionSettingsApi,
 } from '@/services/commissions.api';
+import { useAuthStore } from '@/stores/auth.store';
 import { useScopeStore } from '@/stores/scope.store';
 import { useUiStore } from '@/stores/ui.store';
 
@@ -48,8 +49,10 @@ type ViewMode = 'preview' | 'batches';
 type PeriodPreset = 'month' | 'first-half' | 'second-half' | 'custom';
 
 const queryClient = useQueryClient();
+const authStore = useAuthStore();
 const scopeStore = useScopeStore();
 const uiStore = useUiStore();
+const isGlobalGestor = computed(() => Boolean(authStore.user?.allStores));
 
 const mode = ref<ViewMode>('preview');
 const initialMonth = getCurrentMonthRangeInSaoPaulo();
@@ -388,6 +391,7 @@ const previewErrorMessage = computed(() => {
 
       <div class="d-flex flex-wrap align-center ga-2">
         <v-btn
+          v-if="isGlobalGestor"
           variant="outlined"
           color="secondary"
           :prepend-icon="mdiCogOutline"
@@ -397,6 +401,17 @@ const previewErrorMessage = computed(() => {
           Parametros ({{ settings?.acPercentage ?? '5.00' }}% AC /
           {{ settings?.veicPercentage ?? '2.00' }}% Veic)
         </v-btn>
+        <v-chip
+          v-else
+          size="small"
+          color="secondary"
+          variant="tonal"
+          :prepend-icon="mdiPercentOutline"
+          class="font-weight-semibold tabular-nums"
+        >
+          Padrao da rede: {{ settings?.acPercentage ?? '5.00' }}% AC /
+          {{ settings?.veicPercentage ?? '2.00' }}% Veic
+        </v-chip>
         <v-btn
           variant="outlined"
           color="secondary"

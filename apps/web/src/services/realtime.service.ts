@@ -8,6 +8,7 @@ export type RealtimeConnectionStatus = 'connected' | 'reconnecting' | 'disconnec
 export interface RealtimeListeners {
   onStatusChange: (status: RealtimeConnectionStatus) => void;
   onReconnected: () => void;
+  onServerDisconnect?: () => void;
   onOrderEvent: (eventName: string, payload: RealtimeOrderEventPayload) => void;
   onApprovalEvent: (eventName: string, payload: RealtimeApprovalEventPayload) => void;
 }
@@ -16,6 +17,7 @@ class RealtimeService {
   private socket: Socket | null = null;
   private hasConnectedOnce = false;
   private listeners: RealtimeListeners | null = null;
+  private manualTokenRefreshInFlight = false;
 
   connect(token: string, listeners: RealtimeListeners): void {
     this.listeners = listeners;
@@ -44,14 +46,21 @@ class RealtimeService {
     socket.on('connect', () => {
       const wasReconnect = this.hasConnectedOnce;
       this.hasConnectedOnce = true;
+      this.manualTokenRefreshInFlight = false;
       this.listeners?.onStatusChange('connected');
       if (wasReconnect) {
         this.listeners?.onReconnected();
       }
     });
 
-    socket.on('disconnect', () => {
+    socket.on('disconnect', (reason: string) => {
       this.listeners?.onStatusChange('reconnecting');
+      // Quando o servidor encerra o socket (ex.: JWT de 15 min expirado), o Socket.IO nao
+      // reconecta automaticamente — aciona silent refresh uma unica vez para renovar o token.
+      if (reason === 'io server disconnect' && !this.manualTokenRefreshInFlight) {
+        this.manualTokenRefreshInFlight = true;
+        this.listeners?.onServerDisconnect?.();
+      }
     });
 
     socket.on('connect_error', () => {
@@ -99,6 +108,7 @@ class RealtimeService {
       this.socket = null;
     }
     this.hasConnectedOnce = false;
+    this.manualTokenRefreshInFlight = false;
     this.listeners?.onStatusChange('disconnected');
   }
 }

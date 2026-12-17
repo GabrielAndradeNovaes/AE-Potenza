@@ -1363,7 +1363,15 @@ describe('Sprint 4 Integration — Executive Dashboard & Commissions/Pix', () =>
     expect(dupBatchRes.status).toBe(422);
     expect(dupBatchRes.body.code).toBe('COMMISSION_NO_ELIGIBLE_ORDERS');
 
-    // 3. Alterar percentuais em settings nao altera o snapshot do lote antigo
+    // 3. Gestor Regional (allStores=false) NAO pode alterar parametros globais da rede (403)
+    const regionalSettingsDenied = await request(app.getHttpServer())
+      .patch('/api/v1/commissions/settings')
+      .set('Authorization', `Bearer ${regionalFiatToken}`)
+      .send({ acPercentage: '9.00', veicPercentage: '4.00', courtesyAppliesCommission: false });
+    expect(regionalSettingsDenied.status).toBe(403);
+    expect(regionalSettingsDenied.body.code).toBe('STORE_SCOPE_FORBIDDEN');
+
+    // Alterar percentuais em settings (Gestor Global) nao altera o snapshot do lote antigo
     const patchSettingsRes = await request(app.getHttpServer())
       .patch('/api/v1/commissions/settings')
       .set('Authorization', `Bearer ${gestorToken}`)

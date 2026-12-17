@@ -24,10 +24,6 @@ export type ApprovalRealtimeEventName = 'approval:requested' | 'approval:decided
 
 @WebSocketGateway({
   namespace: '/realtime',
-  cors: {
-    origin: true,
-    credentials: true,
-  },
 })
 export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect {
   @WebSocketServer()

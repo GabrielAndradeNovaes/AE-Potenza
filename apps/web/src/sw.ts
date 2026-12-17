@@ -57,7 +57,10 @@ const sw = self as unknown as SwGlobalScope;
 sw.skipWaiting();
 clientsClaim();
 cleanupOutdatedCaches();
-precacheAndRoute((self as unknown as SwGlobalScope).__WB_MANIFEST);
+const precacheManifest = (self as unknown as SwGlobalScope).__WB_MANIFEST;
+if (Array.isArray(precacheManifest) && precacheManifest.length > 0) {
+  precacheAndRoute(precacheManifest);
+}
 
 interface IncomingPushPayload {
   title?: string;

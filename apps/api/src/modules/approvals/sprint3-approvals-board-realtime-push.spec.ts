@@ -494,6 +494,23 @@ class Sprint3PrismaDouble {
       this.approvals[idx] = { ...this.approvals[idx]!, ...args.data };
       return this.hydrateApproval(this.approvals[idx]!);
     },
+    updateMany: async (args: {
+      where: { orderId?: string; status?: ApprovalStatus };
+      data: Partial<MemApproval>;
+    }) => {
+      let count = 0;
+      for (let i = 0; i < this.approvals.length; i += 1) {
+        const a = this.approvals[i]!;
+        if (
+          (!args.where.orderId || a.orderId === args.where.orderId) &&
+          (!args.where.status || a.status === args.where.status)
+        ) {
+          this.approvals[i] = { ...a, ...args.data };
+          count += 1;
+        }
+      }
+      return { count };
+    },
   };
 
   pushSubscription = {
@@ -617,6 +634,7 @@ describe('Sprint 3 Integration — Approvals <36h, Web Push (410 cleanup), Board
   const STORE_FIAT_NP = '20000000-0000-4000-8000-000000000001';
   const STORE_JEEP_VR = '20000000-0000-4000-8000-000000000002';
   const SVC_GERAL_ID = '30000000-0000-4000-8000-000000000001';
+  const SVC_INSULFILM_ID = '30000000-0000-4000-8000-000000000002';
 
   const GESTOR_FIAT_ID = '60000000-0000-4000-8000-000000000001';
   const GESTOR_JEEP_ID = '60000000-0000-4000-8000-000000000002';
@@ -626,6 +644,7 @@ describe('Sprint 3 Integration — Approvals <36h, Web Push (410 cleanup), Board
 
   const todaySp = getTodayInSaoPaulo();
   const futureDate1 = addDaysIso(todaySp, 1);
+  const futureDate3 = addDaysIso(todaySp, 3);
 
   let gestorFiatToken = '';
   let gestorJeepToken = '';
@@ -817,6 +836,14 @@ describe('Sprint 3 Integration — Approvals <36h, Web Push (410 cleanup), Board
         name: 'POLIMENTO + LAVAGEM GERAL',
         category: ServiceCategory.GERAL,
         defaultPrice: '1000.00',
+        isActive: true,
+      },
+      {
+        id: SVC_INSULFILM_ID,
+        code: 'INS-04',
+        name: 'INSULFILM NANO CERAMICA TRAS E LATERAIS',
+        category: ServiceCategory.INSULFILM,
+        defaultPrice: '800.00',
         isActive: true,
       },
     ];
@@ -1110,5 +1137,139 @@ describe('Sprint 3 Integration — Approvals <36h, Web Push (410 cleanup), Board
 
     expect(testPushRes.body.removedExpired).toBe(1);
     expect(db.pushSubscriptions.some((s) => s.id === 'sub-fiat-1')).toBe(false);
+  });
+
+  it('prevents <36h bypass via PATCH by VENDEDOR, blocks PATCH in EM_EXECUCAO, notifies split <36h and emits approval:decided on cancel', async () => {
+    // 1. VENDEDOR cria O.S. com prazo >= 36h (AGENDADO)
+    const normalOrder = await request(app.getHttpServer())
+      .post('/api/v1/orders')
+      .set('Authorization', `Bearer ${vendedorFiatToken}`)
+      .send({
+        storeId: STORE_FIAT_NP,
+        orderType: OrderType.VENDA,
+        vehicleModel: 'Fiat Pulse Audace',
+        serviceDate: futureDate1,
+        serviceTime: '08:00',
+        deliveryDate: futureDate3,
+        deliveryTime: '14:00',
+        items: [{ serviceId: SVC_GERAL_ID }],
+      })
+      .expect(201);
+
+    const orderId = normalOrder.body.orders[0].id as string;
+    expect(normalOrder.body.orders[0].status).toBe(OrderStatus.AGENDADO);
+
+    // Tentativa de bypass via PATCH encurtando para < 36h SEM justificativa -> 422
+    const bypassDenied = await request(app.getHttpServer())
+      .patch(`/api/v1/orders/${orderId}`)
+      .set('Authorization', `Bearer ${vendedorFiatToken}`)
+      .send({
+        version: 1,
+        deliveryDate: futureDate1,
+        deliveryTime: '14:00',
+      })
+      .expect(422);
+    expect(bypassDenied.body.code).toBe('ORDER_URGENCY_JUSTIFICATION_REQUIRED');
+
+    // PATCH encurtando para < 36h COM justificativa -> move para AGUARDANDO_APROVACAO + approval + WS + Push!
+    sentPushes.length = 0;
+    emittedWsEvents.length = 0;
+    const patchedUrgent = await request(app.getHttpServer())
+      .patch(`/api/v1/orders/${orderId}`)
+      .set('Authorization', `Bearer ${vendedorFiatToken}`)
+      .send({
+        version: 1,
+        deliveryDate: futureDate1,
+        deliveryTime: '14:00',
+        urgencyReason: 'Cliente antecipou a retirada do veiculo para a mesma tarde.',
+      })
+      .expect(200);
+
+    expect(patchedUrgent.body.status).toBe(OrderStatus.AGUARDANDO_APROVACAO);
+    expect(patchedUrgent.body.isUrgent).toBe(true);
+    await new Promise((resolve) => setTimeout(resolve, 30));
+
+    expect(sentPushes).toHaveLength(1);
+    expect(
+      emittedWsEvents.some(
+        (e) => e.room === `room:approvals:${STORE_FIAT_NP}` && e.event === 'approval:requested',
+      ),
+    ).toBe(true);
+
+    // 2. VENDEDOR cancela O.S. em AGUARDANDO_APROVACAO -> deve emitir approval:decided para atualizar o sino do Gestor!
+    emittedWsEvents.length = 0;
+    await request(app.getHttpServer())
+      .post(`/api/v1/orders/${orderId}/cancel`)
+      .set('Authorization', `Bearer ${vendedorFiatToken}`)
+      .send({
+        version: patchedUrgent.body.version,
+        reason: 'Cliente remarcou a entrega para a proxima semana.',
+      })
+      .expect(200);
+
+    expect(
+      emittedWsEvents.some(
+        (e) => e.room === `room:approvals:${STORE_FIAT_NP}` && e.event === 'approval:decided',
+      ),
+    ).toBe(true);
+
+    // 3. Split Automatico < 36h (GERAL + INSULFILM) dispara 2 Web Push e 2 approval:requested
+    sentPushes.length = 0;
+    emittedWsEvents.length = 0;
+    const splitUrgent = await request(app.getHttpServer())
+      .post('/api/v1/orders')
+      .set('Authorization', `Bearer ${vendedorFiatToken}`)
+      .send({
+        storeId: STORE_FIAT_NP,
+        orderType: OrderType.VENDA,
+        vehicleModel: 'Fiat Fastback Split',
+        serviceDate: futureDate1,
+        serviceTime: '08:00',
+        deliveryDate: futureDate1,
+        deliveryTime: '16:00',
+        urgencyReason: 'Entrega urgente no mesmo dia com servico geral e insulfilm.',
+        items: [{ serviceId: SVC_GERAL_ID }, { serviceId: SVC_INSULFILM_ID }],
+      })
+      .expect(201);
+
+    expect(splitUrgent.body.split).toBe(true);
+    expect(splitUrgent.body.orders).toHaveLength(2);
+    await new Promise((resolve) => setTimeout(resolve, 30));
+
+    expect(sentPushes).toHaveLength(2);
+    expect(
+      emittedWsEvents.filter(
+        (e) => e.room === `room:approvals:${STORE_FIAT_NP}` && e.event === 'approval:requested',
+      ),
+    ).toHaveLength(2);
+
+    // 4. VENDEDOR NAO pode editar O.S. ja em EM_EXECUCAO (403)
+    const execOrder = await request(app.getHttpServer())
+      .post('/api/v1/orders')
+      .set('Authorization', `Bearer ${gestorFiatToken}`)
+      .send({
+        storeId: STORE_FIAT_NP,
+        orderType: OrderType.VENDA,
+        vehicleModel: 'Fiat Argo Exec',
+        serviceDate: futureDate1,
+        deliveryDate: futureDate3,
+        deliveryTime: '14:00',
+        items: [{ serviceId: SVC_GERAL_ID }],
+      })
+      .expect(201);
+    const execOrderId = execOrder.body.orders[0].id as string;
+
+    await request(app.getHttpServer())
+      .post(`/api/v1/orders/${execOrderId}/transition`)
+      .set('Authorization', `Bearer ${instaladorFiatToken}`)
+      .send({ targetStatus: 'EM_EXECUCAO', version: 1 })
+      .expect(200);
+
+    const editInExec = await request(app.getHttpServer())
+      .patch(`/api/v1/orders/${execOrderId}`)
+      .set('Authorization', `Bearer ${vendedorFiatToken}`)
+      .send({ version: 2, vehicleColor: 'Preto' })
+      .expect(403);
+    expect(editInExec.body.code).toBe('ORDER_EDIT_FORBIDDEN_IN_STATUS');
   });
 });

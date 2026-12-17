@@ -1,4 +1,9 @@
-import type { RealtimeApprovalEventPayload, RealtimeOrderEventPayload } from '@potenza/shared';
+import type {
+  RealtimeApprovalEventPayload,
+  RealtimeOrderApprovalDecidedPayload,
+  RealtimeOrderEventPayload,
+  RealtimeOrderReadyForDeliveryPayload,
+} from '@potenza/shared';
 import { type Socket, io } from 'socket.io-client';
 import { resolveWsBaseUrl } from './runtime-urls';
 
@@ -12,6 +17,8 @@ export interface RealtimeListeners {
   onServerDisconnect?: () => void;
   onOrderEvent: (eventName: string, payload: RealtimeOrderEventPayload) => void;
   onApprovalEvent: (eventName: string, payload: RealtimeApprovalEventPayload) => void;
+  onOrderApprovalDecided?: (payload: RealtimeOrderApprovalDecidedPayload) => void;
+  onOrderReadyForDelivery?: (payload: RealtimeOrderReadyForDeliveryPayload) => void;
 }
 
 class RealtimeService {
@@ -87,6 +94,14 @@ class RealtimeService {
         this.listeners?.onApprovalEvent(eventName, payload);
       });
     }
+
+    socket.on('order:approval_decided', (payload: RealtimeOrderApprovalDecidedPayload) => {
+      this.listeners?.onOrderApprovalDecided?.(payload);
+    });
+
+    socket.on('order:ready_for_delivery', (payload: RealtimeOrderReadyForDeliveryPayload) => {
+      this.listeners?.onOrderReadyForDelivery?.(payload);
+    });
 
     this.socket = socket;
   }

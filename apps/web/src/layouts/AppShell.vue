@@ -26,6 +26,7 @@ import { useAuthStore } from '@/stores/auth.store';
 import { useRealtimeStore } from '@/stores/realtime.store';
 import { ALL_SCOPE_VALUE, useScopeStore } from '@/stores/scope.store';
 import { useUiStore } from '@/stores/ui.store';
+import { sanitizeRedirectPath } from '@/utils/redirect';
 import MobileBottomNav from './MobileBottomNav.vue';
 import MobileScopeSheet from './MobileScopeSheet.vue';
 
@@ -191,6 +192,14 @@ async function handleLogout(): Promise<void> {
   queryClient.clear();
   uiStore.setMobileDrawer(false);
   await router.replace('/login');
+}
+
+function handleSnackbarAction(): void {
+  const target = uiStore.snackbar.action?.to;
+  uiStore.closeSnackbar();
+  if (target) {
+    void router.push(sanitizeRedirectPath(target, '/orders'));
+  }
 }
 
 function openPasswordDialog(): void {
@@ -649,7 +658,7 @@ async function handleVoluntaryPasswordChange(): Promise<void> {
     <v-snackbar
       v-model="uiStore.snackbar.visible"
       :color="uiStore.snackbar.tone"
-      timeout="4500"
+      :timeout="uiStore.snackbar.action ? 6500 : 4500"
       :location="mdAndUp ? 'bottom right' : 'top center'"
     >
       <div class="d-flex align-center ga-2" role="status" aria-live="polite">
@@ -657,6 +666,15 @@ async function handleVoluntaryPasswordChange(): Promise<void> {
         <span>{{ uiStore.snackbar.message }}</span>
       </div>
       <template #actions>
+        <v-btn
+          v-if="uiStore.snackbar.action"
+          variant="tonal"
+          size="small"
+          class="text-none font-weight-semibold mr-1"
+          @click="handleSnackbarAction"
+        >
+          {{ uiStore.snackbar.action.label }}
+        </v-btn>
         <v-btn variant="text" size="small" @click="uiStore.closeSnackbar">Fechar</v-btn>
       </template>
     </v-snackbar>

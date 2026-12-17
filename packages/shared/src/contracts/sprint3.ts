@@ -155,6 +155,26 @@ export interface RealtimeApprovalEventPayload {
   updatedAt: string;
 }
 
+export interface RealtimeOrderApprovalDecidedPayload {
+  orderId: string;
+  orderNumber: number;
+  storeId: string;
+  storeCode: string;
+  vehicleModel: string;
+  decision: 'APROVADO' | 'RECUSADO';
+  decisionNotes?: string;
+}
+
+export interface RealtimeOrderReadyForDeliveryPayload {
+  orderId: string;
+  orderNumber: number;
+  storeId: string;
+  storeCode: string;
+  vehicleModel: string;
+  category: ServiceCategory;
+  completedAt: string;
+}
+
 // -----------------------------------------------------------------------------
 // WEB PUSH PWA (VAPID)
 // -----------------------------------------------------------------------------

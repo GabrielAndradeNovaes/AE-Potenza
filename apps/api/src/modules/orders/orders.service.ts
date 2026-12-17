@@ -1151,6 +1151,23 @@ export class OrdersService {
       updatedAt: updatedRecord.updatedAt.toISOString(),
     });
 
+    if (
+      target === OrderStatus.CONCLUIDO &&
+      updatedRecord.createdById &&
+      actor.id !== updatedRecord.createdById
+    ) {
+      void this.notificationsService.notifyOrderReadyToRequester({
+        orderId: updatedRecord.id,
+        orderNumber: updatedRecord.orderNumber,
+        storeId: updatedRecord.storeId,
+        storeCode: updatedRecord.store.code,
+        vehicleModel: updatedRecord.vehicleModel,
+        category: updatedRecord.serviceCategory,
+        completedAt: (updatedRecord.completedAt ?? now).toISOString(),
+        requesterId: updatedRecord.createdById,
+      });
+    }
+
     return toOrderDto(updatedRecord, actor.role);
   }
 

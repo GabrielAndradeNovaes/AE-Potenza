@@ -1095,7 +1095,7 @@ describe('Sprint 3 Integration — Approvals <36h, Web Push (410 cleanup), Board
   });
 
   it('enforces server-side WebSocket room isolation (Anti-IDOR) and removes expired 410 Gone Web Push subscriptions', async () => {
-    // 1. Verifica que INSTALADOR entra apenas em room:store:<FIAT_NP> (nunca room:approvals nem JEEP_VR)
+    // 1. Verifica que INSTALADOR entra apenas na sala pessoal e em room:store:<FIAT_NP> (nunca room:approvals nem JEEP_VR)
     const joinedRooms: string[] = [];
     const fakeInstallerSocket = {
       handshake: { auth: { token: instaladorFiatToken }, headers: {} },
@@ -1108,9 +1108,10 @@ describe('Sprint 3 Integration — Approvals <36h, Web Push (410 cleanup), Board
     } as unknown as Socket;
 
     await realtimeGateway.handleConnection(fakeInstallerSocket);
-    expect(joinedRooms).toEqual([`room:store:${STORE_FIAT_NP}`]);
+    expect(joinedRooms).toEqual([`room:user:${INSTALADOR_FIAT_ID}`, `room:store:${STORE_FIAT_NP}`]);
     expect(joinedRooms).not.toContain(`room:approvals:${STORE_FIAT_NP}`);
     expect(joinedRooms).not.toContain(`room:store:${STORE_JEEP_VR}`);
+    expect(joinedRooms).not.toContain(`room:user:${VENDEDOR_FIAT_ID}`);
 
     // Token invalido desconecta imediatamente
     const fakeInvalidSocket = {

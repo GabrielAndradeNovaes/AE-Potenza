@@ -20,6 +20,7 @@ import type {
 } from '../../common/interfaces/authenticated-user.interface';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { RealtimeGateway } from '../notifications/realtime.gateway';
 import { formatDbDateToIso } from '../orders/orders.mapper';
 import type { ApproveOrderDto, RejectOrderDto } from './dto/decision.dto';
@@ -49,6 +50,7 @@ interface ApprovalWithRelations {
   order: {
     id: string;
     orderNumber: number;
+    createdById?: string;
     version: number;
     status: OrderStatus;
     orderType: OrderType;
@@ -82,6 +84,7 @@ const APPROVAL_INCLUDE = {
     select: {
       id: true,
       orderNumber: true,
+      createdById: true,
       version: true,
       status: true,
       orderType: true,
@@ -152,6 +155,7 @@ export class ApprovalsService {
     private readonly prisma: PrismaService,
     private readonly auditService: AuditService,
     private readonly realtimeGateway: RealtimeGateway,
+    private readonly notificationsService: NotificationsService,
   ) {}
 
   async list(
@@ -451,6 +455,21 @@ export class ApprovalsService {
       hoursToDelivery: String(approval.hoursToDelivery),
       updatedAt,
     });
+
+    const requesterId =
+      txResult.updatedApproval.order.createdById ?? approval.requestedById ?? null;
+    if (requesterId && requesterId !== actor.id) {
+      void this.notificationsService.notifyOrderApprovalDecisionToRequester({
+        orderId,
+        orderNumber: txResult.updatedApproval.order.orderNumber,
+        storeId: approval.storeId,
+        storeCode: approval.store.code,
+        vehicleModel: txResult.updatedApproval.order.vehicleModel,
+        requesterId,
+        decision: isApprove ? 'APROVADO' : 'RECUSADO',
+        decisionNotes,
+      });
+    }
 
     return txResult.responsePayload;
   }

@@ -4,12 +4,15 @@ import {
   mdiBellOffOutline,
   mdiBellRingOutline,
   mdiCellphoneArrowDown,
+  mdiChevronDown,
+  mdiChevronUp,
   mdiDownloadOutline,
   mdiExportVariant,
   mdiLockAlertOutline,
   mdiPlusBoxOutline,
   mdiSendOutline,
 } from '@mdi/js';
+import { UserRole } from '@potenza/shared';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { ApiError } from '@/services/api-client';
 import {
@@ -19,6 +22,7 @@ import {
   sendTestPushApi,
   urlBase64ToUint8Array,
 } from '@/services/notifications.api';
+import { useAuthStore } from '@/stores/auth.store';
 import { useUiStore } from '@/stores/ui.store';
 
 interface BeforeInstallPromptEvent extends Event {
@@ -26,7 +30,18 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
 }
 
+const props = withDefaults(
+  defineProps<{
+    compact?: boolean;
+  }>(),
+  { compact: false },
+);
+
+const authStore = useAuthStore();
 const uiStore = useUiStore();
+
+const isVendedor = computed(() => authStore.user?.role === UserRole.VENDEDOR);
+const collapsed = ref(false);
 
 const loadingState = ref(true);
 const actionLoading = ref(false);
@@ -46,14 +61,30 @@ const canShowInstallButton = computed(
   () => Boolean(deferredInstallPrompt.value) && !isStandalone.value && !iosNeedsHomeScreen.value,
 );
 
+const activateButtonLabel = computed(() =>
+  isVendedor.value
+    ? 'Ativar Alertas Push (Aprovacoes & Carro Pronto)'
+    : 'Ativar Alertas Push (< 36h)',
+);
+
+const bannerTitle = computed(() =>
+  isVendedor.value ? 'Alertas Push (Aprovacoes & Carro Pronto)' : 'Notificacoes Web Push (PWA)',
+);
+
 const statusLabel = computed(() => {
   if (isInsecureContext.value) return 'Acesso via HTTPS obrigatorio para Web Push no celular';
   if (iosNeedsHomeScreen.value) return 'Safari iOS requer instalacao na Tela de Inicio';
   if (!supported.value) return 'Navegador sem suporte a Web Push';
   if (!vapidEnabled.value) return 'Chaves VAPID nao configuradas no servidor';
   if (permissionDenied.value) return 'Permissao bloqueada nas configuracoes do navegador';
-  if (subscribed.value) return 'Alertas Push (< 36h) ativos neste dispositivo';
-  return 'Ative alertas Push para aprovar prazos < 36h mesmo com a tela bloqueada';
+  if (subscribed.value) {
+    return isVendedor.value
+      ? 'Alertas Push (Aprovacoes & Carro Pronto) ativos neste dispositivo'
+      : 'Alertas Push (< 36h) ativos neste dispositivo';
+  }
+  return isVendedor.value
+    ? 'Receba aviso no celular ou PC quando o gestor decidir prazos < 36h ou a oficina concluir o veiculo'
+    : 'Ative alertas Push para aprovar prazos < 36h mesmo com a tela bloqueada';
 });
 
 function detectStandalone(): boolean {
@@ -154,6 +185,9 @@ async function inspectState(): Promise<void> {
     const reg = await navigator.serviceWorker.getRegistration();
     const existing = await reg?.pushManager.getSubscription();
     subscribed.value = Boolean(existing);
+    if (props.compact && subscribed.value) {
+      collapsed.value = true;
+    }
 
     // Sincroniza silenciosamente a subscription ativa do navegador com o backend
     // mantendo suporte multi-dispositivo (Notebook + Android + iPhone)
@@ -216,7 +250,12 @@ async function enablePush(): Promise<void> {
     });
 
     subscribed.value = true;
-    uiStore.notify('Alertas Push (< 36h) ativados com sucesso neste dispositivo.', 'success');
+    uiStore.notify(
+      isVendedor.value
+        ? 'Alertas Push (Aprovacoes & Carro Pronto) ativados com sucesso neste dispositivo.'
+        : 'Alertas Push (< 36h) ativados com sucesso neste dispositivo.',
+      'success',
+    );
   } catch (err: unknown) {
     uiStore.notify(
       err instanceof ApiError
@@ -305,7 +344,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <v-card v-if="!loadingState" class="pa-4 mb-5">
+  <v-card v-if="!loadingState" :class="compact ? 'pa-3 px-4 mb-4' : 'pa-4 mb-5'">
     <div class="d-flex flex-wrap align-center justify-space-between ga-3">
       <div class="d-flex align-center ga-3">
         <v-avatar
@@ -319,7 +358,7 @@ onUnmounted(() => {
                   : 'primary'
           "
           variant="tonal"
-          size="38"
+          :size="compact ? 34 : 38"
           rounded="md"
         >
           <v-icon
@@ -337,68 +376,83 @@ onUnmounted(() => {
           />
         </v-avatar>
         <div>
-          <div class="text-subtitle-2 font-weight-bold">Notificacoes Web Push (PWA)</div>
+          <div class="text-subtitle-2 font-weight-bold">{{ bannerTitle }}</div>
           <div class="text-caption text-medium-emphasis">{{ statusLabel }}</div>
         </div>
       </div>
 
-      <div class="d-flex flex-wrap ga-2">
+      <div class="d-flex flex-wrap align-center ga-2">
         <v-btn
-          v-if="canShowInstallButton"
-          variant="outlined"
-          color="primary"
+          v-if="compact"
+          variant="text"
+          color="secondary"
           size="small"
-          :prepend-icon="mdiDownloadOutline"
-          :loading="installLoading"
-          class="potenza-touch-target text-none"
-          @click="installApp"
-        >
-          Instalar App
-        </v-btn>
-
-        <template
-          v-if="
-            !isInsecureContext &&
-            supported &&
-            vapidEnabled &&
-            !iosNeedsHomeScreen &&
-            !permissionDenied
+          :icon="collapsed ? mdiChevronDown : mdiChevronUp"
+          :aria-label="
+            collapsed ? 'Expandir controles de alerta Push' : 'Recolher controles de alerta Push'
           "
-        >
+          class="potenza-touch-target"
+          @click="collapsed = !collapsed"
+        />
+
+        <template v-if="!compact || !collapsed">
           <v-btn
-            v-if="!subscribed"
+            v-if="canShowInstallButton"
+            variant="outlined"
             color="primary"
             size="small"
-            :prepend-icon="mdiBellRingOutline"
-            :loading="actionLoading"
+            :prepend-icon="mdiDownloadOutline"
+            :loading="installLoading"
             class="potenza-touch-target text-none"
-            @click="enablePush"
+            @click="installApp"
           >
-            Ativar Alertas Push (&lt; 36h)
+            Instalar App
           </v-btn>
-          <template v-else>
+
+          <template
+            v-if="
+              !isInsecureContext &&
+              supported &&
+              vapidEnabled &&
+              !iosNeedsHomeScreen &&
+              !permissionDenied
+            "
+          >
             <v-btn
-              variant="outlined"
-              color="secondary"
+              v-if="!subscribed"
+              color="primary"
               size="small"
-              :prepend-icon="mdiSendOutline"
-              :loading="testLoading"
-              class="potenza-touch-target text-none"
-              @click="sendTest"
-            >
-              Enviar Push de Teste
-            </v-btn>
-            <v-btn
-              variant="text"
-              color="error"
-              size="small"
-              :prepend-icon="mdiBellOffOutline"
+              :prepend-icon="mdiBellRingOutline"
               :loading="actionLoading"
               class="potenza-touch-target text-none"
-              @click="disablePush"
+              @click="enablePush"
             >
-              Desativar
+              {{ activateButtonLabel }}
             </v-btn>
+            <template v-else>
+              <v-btn
+                variant="outlined"
+                color="secondary"
+                size="small"
+                :prepend-icon="mdiSendOutline"
+                :loading="testLoading"
+                class="potenza-touch-target text-none"
+                @click="sendTest"
+              >
+                Enviar Push de Teste
+              </v-btn>
+              <v-btn
+                variant="text"
+                color="error"
+                size="small"
+                :prepend-icon="mdiBellOffOutline"
+                :loading="actionLoading"
+                class="potenza-touch-target text-none"
+                @click="disablePush"
+              >
+                Desativar
+              </v-btn>
+            </template>
           </template>
         </template>
       </div>
@@ -406,7 +460,7 @@ onUnmounted(() => {
 
     <!-- Aviso de contexto inseguro (ex.: celular via HTTP 192.168.x.x) -->
     <v-alert
-      v-if="isInsecureContext"
+      v-if="(!compact || !collapsed) && isInsecureContext"
       type="warning"
       variant="tonal"
       :icon="mdiLockAlertOutline"
@@ -421,7 +475,7 @@ onUnmounted(() => {
 
     <!-- Guia objetivo de 3 passos para Safari iOS 16.4+ fora da Tela de Inicio -->
     <div
-      v-else-if="iosNeedsHomeScreen"
+      v-else-if="(!compact || !collapsed) && iosNeedsHomeScreen"
       class="ios-install-card mt-3 pa-3 rounded"
       role="region"
       aria-label="Instrucoes de instalacao PWA no iPhone e iPad"
@@ -441,7 +495,7 @@ onUnmounted(() => {
         <li>
           <v-icon :icon="mdiCellphoneArrowDown" size="15" class="mr-1" aria-hidden="true" />
           Abra o app pelo icone <strong>AE Potenza</strong> criado na tela inicial e toque em
-          <strong>Ativar Alertas Push (&lt; 36h)</strong>.
+          <strong>{{ activateButtonLabel }}</strong>.
         </li>
       </ol>
     </div>

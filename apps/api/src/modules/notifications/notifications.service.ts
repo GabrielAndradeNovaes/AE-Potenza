@@ -3,6 +3,7 @@ import {
   ApprovalStatus,
   NotificationChannel,
   NotificationStatus,
+  type ServiceCategory,
   type TestPushResponseDto,
   UserRole,
   type VapidPublicKeyResponseDto,
@@ -25,6 +26,28 @@ export interface UrgentApprovalPushInput {
   storeName: string;
   vehicleModel: string;
   hoursToDelivery: string;
+}
+
+export interface OrderApprovalDecisionPushInput {
+  orderId: string;
+  orderNumber: number;
+  storeId: string;
+  storeCode: string;
+  vehicleModel: string;
+  requesterId: string;
+  decision: 'APROVADO' | 'RECUSADO';
+  decisionNotes?: string | null;
+}
+
+export interface OrderReadyPushInput {
+  orderId: string;
+  orderNumber: number;
+  storeId: string;
+  storeCode: string;
+  vehicleModel: string;
+  category: ServiceCategory;
+  completedAt: string;
+  requesterId: string;
 }
 
 @Injectable()
@@ -111,12 +134,15 @@ export class NotificationsService {
       select: { id: true, endpoint: true, p256dhKey: true, authSecret: true },
     });
 
+    const isVendedor = actor.role === UserRole.VENDEDOR;
     const payload: WebPushMessagePayload = {
       title: 'AE Potenza — Teste de Alerta Push',
-      body: 'Notificacoes de aprovacao urgente (< 36h) estao ativas neste dispositivo.',
+      body: isVendedor
+        ? 'Alertas de decisao < 36h e veiculo pronto para entrega estao ativos neste dispositivo.'
+        : 'Notificacoes de aprovacao urgente (< 36h) estao ativas neste dispositivo.',
       tag: `potenza-test-${actor.id}`,
       data: {
-        url: '/approvals',
+        url: isVendedor ? '/orders' : '/approvals',
       },
     };
 
@@ -204,6 +230,170 @@ export class NotificationsService {
       const msg = err instanceof Error ? err.message : String(err);
       this.logger.warn(`Erro nao bloqueante ao notificar aprovacao < 36h: ${msg}`);
     }
+  }
+
+  /**
+   * Notifica o solicitante (ex.: VENDEDOR) via WebSocket (`room:user:<requesterId>`) e Web Push
+   * quando o Gestor aprova ou recusa um prazo < 36h.
+   * Valida usuario ativo + escopo na loja (Anti-IDOR). Zero CPF/Pix/RC/Lucro no payload.
+   */
+  async notifyOrderApprovalDecisionToRequester(
+    input: OrderApprovalDecisionPushInput,
+  ): Promise<void> {
+    try {
+      const requester = await this.loadAuthorizedRequesterForStore(
+        input.requesterId,
+        input.storeId,
+      );
+      if (!requester) {
+        return;
+      }
+
+      const trimmedNotes = input.decisionNotes?.trim() || undefined;
+      this.realtimeGateway.emitOrderApprovalDecidedToUser(input.requesterId, {
+        orderId: input.orderId,
+        orderNumber: input.orderNumber,
+        storeId: input.storeId,
+        storeCode: input.storeCode,
+        vehicleModel: input.vehicleModel,
+        decision: input.decision,
+        ...(trimmedNotes ? { decisionNotes: trimmedNotes } : {}),
+      });
+
+      if (!this.webPushChannel.isEnabled() || requester.targets.length === 0) {
+        return;
+      }
+
+      const isApproved = input.decision === 'APROVADO';
+      const payload: WebPushMessagePayload = {
+        title: isApproved
+          ? `Prazo < 36h Aprovado — ${input.storeCode}`
+          : `Prazo < 36h Recusado — ${input.storeCode}`,
+        body: isApproved
+          ? `O.S. #${input.orderNumber} (${input.vehicleModel}) liberada para a fila da oficina.`
+          : `O.S. #${input.orderNumber} (${input.vehicleModel}) recusada pelo gestor. Toque para ver o motivo.`,
+        tag: `order-approval-decided-${input.orderId}`,
+        data: {
+          url: `/orders?orderId=${input.orderId}`,
+          orderId: input.orderId,
+          storeId: input.storeId,
+        },
+      };
+
+      await this.dispatchPushToTargets(
+        requester.targets,
+        payload,
+        input.storeId,
+        isApproved ? 'ORDER_APPROVAL_APPROVED' : 'ORDER_APPROVAL_REJECTED',
+      );
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      this.logger.warn(`Erro nao bloqueante ao notificar decisao < 36h ao solicitante: ${msg}`);
+    }
+  }
+
+  /**
+   * Notifica o solicitante (ex.: VENDEDOR) via WebSocket (`room:user:<requesterId>`) e Web Push
+   * quando a oficina conclui a O.S. (`CONCLUIDO`).
+   * Valida usuario ativo + escopo na loja (Anti-IDOR). Zero CPF/Pix/RC/Lucro no payload.
+   */
+  async notifyOrderReadyToRequester(input: OrderReadyPushInput): Promise<void> {
+    try {
+      const requester = await this.loadAuthorizedRequesterForStore(
+        input.requesterId,
+        input.storeId,
+      );
+      if (!requester) {
+        return;
+      }
+
+      this.realtimeGateway.emitOrderReadyForDeliveryToUser(input.requesterId, {
+        orderId: input.orderId,
+        orderNumber: input.orderNumber,
+        storeId: input.storeId,
+        storeCode: input.storeCode,
+        vehicleModel: input.vehicleModel,
+        category: input.category,
+        completedAt: input.completedAt,
+      });
+
+      if (!this.webPushChannel.isEnabled() || requester.targets.length === 0) {
+        return;
+      }
+
+      const payload: WebPushMessagePayload = {
+        title: `Veículo Pronto p/ Entrega — ${input.storeCode}`,
+        body: `O.S. #${input.orderNumber} (${input.vehicleModel}) concluída pela oficina.`,
+        tag: `order-ready-${input.orderId}`,
+        data: {
+          url: `/orders?orderId=${input.orderId}`,
+          orderId: input.orderId,
+          storeId: input.storeId,
+        },
+      };
+
+      await this.dispatchPushToTargets(
+        requester.targets,
+        payload,
+        input.storeId,
+        'ORDER_READY_FOR_DELIVERY',
+      );
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      this.logger.warn(`Erro nao bloqueante ao notificar veiculo pronto ao solicitante: ${msg}`);
+    }
+  }
+
+  private async loadAuthorizedRequesterForStore(
+    requesterId: string,
+    storeId: string,
+  ): Promise<{
+    targets: Array<{
+      id: string;
+      userId: string;
+      endpoint: string;
+      p256dhKey: string;
+      authSecret: string;
+    }>;
+  } | null> {
+    const requester = await this.prisma.user.findUnique({
+      where: { id: requesterId },
+      select: {
+        id: true,
+        isActive: true,
+        deletedAt: true,
+        allStores: true,
+        userStores: { select: { storeId: true } },
+        pushSubscriptions: {
+          where: { isActive: true },
+          select: { id: true, endpoint: true, p256dhKey: true, authSecret: true },
+        },
+      },
+    });
+
+    if (!requester || !requester.isActive || requester.deletedAt !== null) {
+      return null;
+    }
+
+    const hasStoreAccess =
+      requester.allStores || requester.userStores.some((us) => us.storeId === storeId);
+    if (!hasStoreAccess) {
+      return null;
+    }
+
+    const activeSubs = Array.isArray(requester.pushSubscriptions)
+      ? requester.pushSubscriptions
+      : [];
+
+    return {
+      targets: activeSubs.map((sub) => ({
+        id: sub.id,
+        userId: requester.id,
+        endpoint: sub.endpoint,
+        p256dhKey: sub.p256dhKey,
+        authSecret: sub.authSecret,
+      })),
+    };
   }
 
   private async dispatchPushToTargets(

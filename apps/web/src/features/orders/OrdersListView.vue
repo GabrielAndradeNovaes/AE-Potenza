@@ -26,15 +26,22 @@ import {
 } from '@potenza/shared';
 import { useQuery } from '@tanstack/vue-query';
 import { computed, onUnmounted, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import { useDisplay } from 'vuetify';
+import WebPushBanner from '@/features/notifications/WebPushBanner.vue';
 import { ApiError } from '@/services/api-client';
 import { exportOrdersCsvApi, exportOrdersPdfApi, listOrdersApi } from '@/services/orders.api';
 import { useAuthStore } from '@/stores/auth.store';
 import { useScopeStore } from '@/stores/scope.store';
 import { useUiStore } from '@/stores/ui.store';
+import { sanitizeRedirectPath } from '@/utils/redirect';
 import OrderDetailDrawer from './OrderDetailDrawer.vue';
 import { ORDER_STATUS_META, formatIsoDateBr } from './order-status.meta';
 
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const route = useRoute();
+const router = useRouter();
 const { mdAndUp } = useDisplay();
 const authStore = useAuthStore();
 const scopeStore = useScopeStore();
@@ -55,6 +62,7 @@ onUnmounted(() => {
 });
 
 const isGestor = computed(() => authStore.user?.role === UserRole.GESTOR);
+const isVendedor = computed(() => authStore.user?.role === UserRole.VENDEDOR);
 
 const activeSingleStore = computed(() => {
   const id = scopeStore.activeStoreIdFilter;
@@ -79,6 +87,31 @@ const endDate = ref('');
 const selectedOrderId = ref<string | null>(null);
 const exportingCsv = ref(false);
 const exportingPdf = ref(false);
+
+// Deep-link vindo de Web Push ou Toast em tempo real: /orders?orderId=<uuid>
+watch(
+  () => route.query.orderId,
+  (rawOrderId) => {
+    const candidate = Array.isArray(rawOrderId) ? rawOrderId[0] : rawOrderId;
+    if (typeof candidate !== 'string') return;
+    const trimmed = candidate.trim();
+    if (!UUID_REGEX.test(trimmed)) return;
+    const safePath = sanitizeRedirectPath(`/orders?orderId=${trimmed}`, '/orders');
+    if (safePath.startsWith('/orders?orderId=')) {
+      selectedOrderId.value = trimmed;
+    }
+  },
+  { immediate: true },
+);
+
+function handleCloseDetailDrawer(): void {
+  selectedOrderId.value = null;
+  if (route.query.orderId) {
+    const nextQuery = { ...route.query };
+    delete nextQuery.orderId;
+    void router.replace({ path: '/orders', query: nextQuery });
+  }
+}
 
 const activeFiltersCount = computed(() => {
   let count = 0;
@@ -249,6 +282,9 @@ function formatMoney(val: string | undefined): string {
         </v-btn>
       </div>
     </div>
+
+    <!-- Banner discreto e recolhivel de Web Push para o VENDEDOR (Aprovacoes & Carro Pronto) -->
+    <WebPushBanner v-if="isVendedor" compact />
 
     <!-- Barra discreta com Dados Fiscais da unidade filtrada (cabecalho do Relatorio Oficial) -->
     <v-card v-if="activeSingleStore" class="pa-3 px-4 mb-4">
@@ -774,7 +810,7 @@ function formatMoney(val: string | undefined): string {
 
     <OrderDetailDrawer
       :order-id="selectedOrderId"
-      @close="selectedOrderId = null"
+      @close="handleCloseDetailDrawer"
       @select-order="(id) => (selectedOrderId = id)"
     />
   </section>

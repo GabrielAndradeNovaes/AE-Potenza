@@ -9,7 +9,9 @@ import {
 } from '@nestjs/websockets';
 import {
   type RealtimeApprovalEventPayload,
+  type RealtimeOrderApprovalDecidedPayload,
   type RealtimeOrderEventPayload,
+  type RealtimeOrderReadyForDeliveryPayload,
   UserRole,
 } from '@potenza/shared';
 import type { Server, Socket } from 'socket.io';
@@ -84,6 +86,9 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
       authorizedStoreIds = dbUser.userStores.map((us) => us.storeId);
     }
 
+    // Sala pessoal controlada 100% no servidor a partir do JWT (nunca aceita userId do cliente)
+    await client.join(`room:user:${dbUser.id}`);
+
     for (const storeId of authorizedStoreIds) {
       await client.join(`room:store:${storeId}`);
       if (dbUser.role === UserRole.GESTOR) {
@@ -147,6 +152,48 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
       updatedAt: raw.updatedAt,
     };
     this.server.to(`room:approvals:${raw.storeId}`).emit(eventName, sanitizedPayload);
+  }
+
+  /**
+   * Emite decisao de aprovacao < 36h diretamente para a sala pessoal `room:user:<requesterId>`.
+   * Payload estritamente sem dados financeiros (RC/margem/valor) nem PII (CPF/Pix/cliente).
+   */
+  emitOrderApprovalDecidedToUser(
+    requesterId: string,
+    raw: RealtimeOrderApprovalDecidedPayload,
+  ): void {
+    if (!this.server) return;
+    const sanitizedPayload: RealtimeOrderApprovalDecidedPayload = {
+      orderId: raw.orderId,
+      orderNumber: raw.orderNumber,
+      storeId: raw.storeId,
+      storeCode: raw.storeCode,
+      vehicleModel: raw.vehicleModel,
+      decision: raw.decision,
+      ...(raw.decisionNotes ? { decisionNotes: raw.decisionNotes } : {}),
+    };
+    this.server.to(`room:user:${requesterId}`).emit('order:approval_decided', sanitizedPayload);
+  }
+
+  /**
+   * Emite alerta de veiculo concluido pela oficina para `room:user:<requesterId>`.
+   * Payload estritamente sem dados financeiros nem PII.
+   */
+  emitOrderReadyForDeliveryToUser(
+    requesterId: string,
+    raw: RealtimeOrderReadyForDeliveryPayload,
+  ): void {
+    if (!this.server) return;
+    const sanitizedPayload: RealtimeOrderReadyForDeliveryPayload = {
+      orderId: raw.orderId,
+      orderNumber: raw.orderNumber,
+      storeId: raw.storeId,
+      storeCode: raw.storeCode,
+      vehicleModel: raw.vehicleModel,
+      category: raw.category,
+      completedAt: raw.completedAt,
+    };
+    this.server.to(`room:user:${requesterId}`).emit('order:ready_for_delivery', sanitizedPayload);
   }
 
   private extractToken(client: Socket): string | null {

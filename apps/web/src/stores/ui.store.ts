@@ -9,6 +9,11 @@ import { ref } from 'vue';
 
 export type ToastTone = 'success' | 'error' | 'warning' | 'info';
 
+export interface ToastAction {
+  label: string;
+  to: string;
+}
+
 export const useUiStore = defineStore('ui', () => {
   const mobileDrawerOpen = ref(false);
   const scrollLockOwners = new Set<string>();
@@ -17,11 +22,13 @@ export const useUiStore = defineStore('ui', () => {
     message: string;
     tone: ToastTone;
     icon: string;
+    action: ToastAction | null;
   }>({
     visible: false,
     message: '',
     tone: 'info',
     icon: mdiInformationOutline,
+    action: null,
   });
 
   function syncDocumentScrollLock(): void {
@@ -49,7 +56,11 @@ export const useUiStore = defineStore('ui', () => {
     setMobileDrawer(!mobileDrawerOpen.value);
   }
 
-  function notify(message: string, tone: ToastTone = 'info'): void {
+  function notify(
+    message: string,
+    tone: ToastTone = 'info',
+    action: ToastAction | null = null,
+  ): void {
     const iconMap: Record<ToastTone, string> = {
       success: mdiCheckCircleOutline,
       error: mdiAlertCircleOutline,
@@ -61,11 +72,13 @@ export const useUiStore = defineStore('ui', () => {
       message,
       tone,
       icon: iconMap[tone],
+      action,
     };
   }
 
   function closeSnackbar(): void {
     snackbar.value.visible = false;
+    snackbar.value.action = null;
   }
 
   return {

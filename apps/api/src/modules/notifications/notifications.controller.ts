@@ -43,7 +43,7 @@ export class NotificationsController {
   }
 
   @Post('test')
-  @Roles(UserRole.GESTOR)
+  @Roles(UserRole.GESTOR, UserRole.VENDEDOR)
   @HttpCode(HttpStatus.OK)
   sendTestPush(@CurrentUser() actor: AuthenticatedUser): Promise<TestPushResponseDto> {
     return this.notificationsService.sendTestPush(actor);

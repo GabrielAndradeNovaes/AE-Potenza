@@ -89,8 +89,51 @@ export const useRealtimeStore = defineStore('realtime', () => {
           uiStore.notify(
             `Nova aprovacao < 36h: O.S. #${payload.orderNumber} (${payload.storeName})`,
             'warning',
+            { label: 'Abrir Inbox', to: `/approvals?orderId=${payload.orderId}` },
           );
         }
+      },
+      onOrderApprovalDecided: (payload) => {
+        lastEventAt.value = new Date().toISOString();
+        if (registeredQueryClient) {
+          void registeredQueryClient.invalidateQueries({ queryKey: ['orders'] });
+          void registeredQueryClient.invalidateQueries({ queryKey: ['board'] });
+          void registeredQueryClient.invalidateQueries({ queryKey: ['orders-board'] });
+          void registeredQueryClient.invalidateQueries({
+            queryKey: ['orders', 'detail', payload.orderId],
+          });
+          void registeredQueryClient.invalidateQueries({ queryKey: ['order', payload.orderId] });
+          void registeredQueryClient.invalidateQueries({ queryKey: ['approvals'] });
+        }
+
+        const uiStore = useUiStore();
+        const approved = payload.decision === 'APROVADO';
+        uiStore.notify(
+          approved
+            ? `Prazo < 36h aprovado — O.S. #${payload.orderNumber} (${payload.vehicleModel}) liberada para a oficina.`
+            : `Prazo < 36h recusado — O.S. #${payload.orderNumber} (${payload.vehicleModel}). Toque para ver o motivo.`,
+          approved ? 'success' : 'warning',
+          { label: 'Abrir O.S.', to: `/orders?orderId=${payload.orderId}` },
+        );
+      },
+      onOrderReadyForDelivery: (payload) => {
+        lastEventAt.value = new Date().toISOString();
+        if (registeredQueryClient) {
+          void registeredQueryClient.invalidateQueries({ queryKey: ['orders'] });
+          void registeredQueryClient.invalidateQueries({ queryKey: ['board'] });
+          void registeredQueryClient.invalidateQueries({ queryKey: ['orders-board'] });
+          void registeredQueryClient.invalidateQueries({
+            queryKey: ['orders', 'detail', payload.orderId],
+          });
+          void registeredQueryClient.invalidateQueries({ queryKey: ['order', payload.orderId] });
+        }
+
+        const uiStore = useUiStore();
+        uiStore.notify(
+          `Veiculo pronto para entrega — O.S. #${payload.orderNumber} (${payload.vehicleModel}) concluida pela oficina.`,
+          'success',
+          { label: 'Abrir O.S.', to: `/orders?orderId=${payload.orderId}` },
+        );
       },
     });
   }

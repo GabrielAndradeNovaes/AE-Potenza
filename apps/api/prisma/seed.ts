@@ -281,7 +281,7 @@ async function main(): Promise<void> {
   for (const brandSeed of BRANDS_AND_STORES) {
     const brand = await prisma.brand.upsert({
       where: { code: brandSeed.code },
-      update: { name: brandSeed.name, isActive: true },
+      update: { name: brandSeed.name },
       create: { code: brandSeed.code, name: brandSeed.name, isActive: true },
     });
     brandCount += 1;
@@ -293,7 +293,6 @@ async function main(): Promise<void> {
           brandId: brand.id,
           name: storeSeed.name,
           timezone: 'America/Sao_Paulo',
-          isActive: true,
         },
         create: {
           brandId: brand.id,

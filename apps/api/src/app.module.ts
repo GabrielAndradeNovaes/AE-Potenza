@@ -14,6 +14,7 @@ import { AuthModule } from './modules/auth/auth.module';
 import { CatalogModule } from './modules/catalog/catalog.module';
 import { CommissionsModule } from './modules/commissions/commissions.module';
 import { HealthModule } from './modules/health/health.module';
+import { MaintenanceModule } from './modules/maintenance/maintenance.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { OrdersModule } from './modules/orders/orders.module';
 import { ReportsModule } from './modules/reports/reports.module';
@@ -47,6 +48,7 @@ import { RedisModule } from './redis/redis.module';
     RedisModule,
     AuditModule,
     HealthModule,
+    MaintenanceModule,
     AuthModule,
     StoresModule,
     UsersModule,

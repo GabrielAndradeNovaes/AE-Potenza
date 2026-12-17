@@ -385,6 +385,8 @@ model ServiceOrder {
   @@index([deliveryDate, status])
   @@index([storeId, orderType, serviceDate])
   @@index([storeId, createdAt(sort: Desc)])
+  @@index([createdById])
+  @@index([status, orderType, completedAt])
   @@index([orderGroupId])
   @@index([externalOrderRef])
   @@index([rcReference])
@@ -606,6 +608,7 @@ model NotificationDelivery {
 
   @@index([userId, status, createdAt(sort: Desc)])
   @@index([storeId, createdAt(sort: Desc)])
+  @@index([createdAt])
   @@map("notification_deliveries")
 }
 

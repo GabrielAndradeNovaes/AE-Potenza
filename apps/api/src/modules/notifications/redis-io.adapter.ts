@@ -66,6 +66,11 @@ export class RedisIoAdapter extends IoAdapter {
     return server;
   }
 
+  override async close(server: Parameters<IoAdapter['close']>[0]): Promise<void> {
+    await super.close(server);
+    await this.closeRedis();
+  }
+
   async closeRedis(): Promise<void> {
     if (this.pubClient) {
       this.pubClient.disconnect();

@@ -1,10 +1,11 @@
-import { Injectable, OnModuleDestroy } from '@nestjs/common';
+import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import Redis from 'ioredis';
 import type { EnvConfig } from '../config/env.schema';
 
 @Injectable()
 export class RedisService implements OnModuleDestroy {
+  private readonly logger = new Logger(RedisService.name);
   private readonly client: Redis;
 
   constructor(configService: ConfigService<EnvConfig, true>) {
@@ -12,7 +13,12 @@ export class RedisService implements OnModuleDestroy {
     this.client = new Redis(redisUrl, {
       lazyConnect: true,
       maxRetriesPerRequest: 1,
+      connectTimeout: 3000,
       enableReadyCheck: true,
+    });
+    // Evita crash por Unhandled 'error' event caso o Redis reinicie em producao
+    this.client.on('error', (err) => {
+      this.logger.warn(`Erro de conexao Redis: ${err.message}`);
     });
   }
 
@@ -28,9 +34,13 @@ export class RedisService implements OnModuleDestroy {
   }
 
   async onModuleDestroy(): Promise<void> {
-    if (this.client.status !== 'end' && this.client.status !== 'wait') {
-      await this.client.quit();
-    } else {
+    try {
+      if (this.client.status !== 'end' && this.client.status !== 'wait') {
+        await this.client.quit();
+      } else {
+        this.client.disconnect();
+      }
+    } catch {
       this.client.disconnect();
     }
   }

@@ -8,9 +8,11 @@ import {
   mdiUploadOutline,
 } from '@mdi/js';
 import type { VendorCsvImportReportDto } from '@potenza/shared';
-import { ref, watch } from 'vue';
+import { onBeforeUnmount, ref, watch } from 'vue';
+import { useDisplay } from 'vuetify';
 import { ApiError } from '@/services/api-client';
 import { downloadVendorTemplateCsvApi, importVendorsCsvApi } from '@/services/vendors.api';
+import { useUiStore } from '@/stores/ui.store';
 
 const props = defineProps<{
   modelValue: boolean;
@@ -20,6 +22,21 @@ const emit = defineEmits<{
   'update:modelValue': [value: boolean];
   imported: [];
 }>();
+
+const uiStore = useUiStore();
+const { xs } = useDisplay();
+
+watch(
+  () => props.modelValue && xs.value,
+  (locked) => {
+    uiStore.setScrollLock('vendor-import-dialog', locked);
+  },
+  { immediate: true },
+);
+
+onBeforeUnmount(() => {
+  uiStore.setScrollLock('vendor-import-dialog', false);
+});
 
 const selectedFiles = ref<File[] | File | null>(null);
 const importing = ref(false);
@@ -76,6 +93,7 @@ async function handleImport(): Promise<void> {
 <template>
   <v-dialog
     :model-value="modelValue"
+    :fullscreen="xs"
     max-width="640"
     scrollable
     aria-labelledby="vendor-import-title"

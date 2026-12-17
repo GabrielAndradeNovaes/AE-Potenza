@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { mdiAlertCircleOutline, mdiKeyVariant } from '@mdi/js';
 import { type UserListItemDto, evaluatePasswordStrength } from '@potenza/shared';
-import { computed, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { useDisplay } from 'vuetify';
+import { useUiStore } from '@/stores/ui.store';
 
 const props = defineProps<{
   modelValue: boolean;
@@ -14,6 +16,21 @@ const emit = defineEmits<{
   'update:modelValue': [value: boolean];
   confirm: [userId: string, newPassword: string];
 }>();
+
+const uiStore = useUiStore();
+const { xs } = useDisplay();
+
+watch(
+  () => props.modelValue && xs.value,
+  (locked) => {
+    uiStore.setScrollLock('reset-password-dialog', locked);
+  },
+  { immediate: true },
+);
+
+onBeforeUnmount(() => {
+  uiStore.setScrollLock('reset-password-dialog', false);
+});
 
 const newPassword = ref('');
 const localError = ref<string | null>(null);
@@ -46,6 +63,7 @@ function handleSubmit(): void {
 <template>
   <v-dialog
     :model-value="modelValue"
+    :fullscreen="xs"
     max-width="460"
     aria-labelledby="reset-password-dialog-title"
     @update:model-value="emit('update:modelValue', $event)"

@@ -7,6 +7,7 @@
   --potenza-text-secondary: #475569;
   --potenza-accent: #ea580c;
   --potenza-cta: #c2410c;
+  --potenza-bottom-nav-height: 64px;
 }
 
 html,
@@ -23,6 +24,28 @@ body {
     Roboto,
     sans-serif;
   -webkit-font-smoothing: antialiased;
+  overscroll-behavior-y: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  overflow-x: clip;
+}
+
+/* Ergonomia App Nativo: sem selecao acidental em controles/menus, preservando selecao em dados copiaveis */
+.v-app-bar,
+.v-navigation-drawer,
+.potenza-bottom-nav,
+.v-btn,
+.potenza-no-select {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.potenza-selectable,
+.tabular-nums,
+code,
+pre {
+  user-select: text;
+  -webkit-user-select: text;
 }
 
 .tabular-nums {
@@ -53,13 +76,25 @@ body {
   top: 12px;
 }
 
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 /* Prevencao de scroll chaining em drawers e paineis rolaveis */
 .potenza-drawer-scroll,
 .potenza-drawer-scroll .v-navigation-drawer__content {
   overscroll-behavior: contain;
 }
 
-/* Trava de rolagem de fundo em drawer mobile (html + body) */
+/* Trava de rolagem de fundo em drawer/modal mobile (html + body) */
 html.potenza-scroll-locked,
 body.potenza-scroll-locked {
   overflow: hidden;
@@ -108,12 +143,44 @@ body.potenza-scroll-locked {
   border-radius: 8px;
 }
 
-/* Alvos de toque >= 44x44px em dispositivos moveis */
+/* Safe area mobile + prevencao de auto-zoom no Safari iOS (>= 16px em inputs) */
+@media (max-width: 959px) {
+  input,
+  textarea,
+  select,
+  .v-field__input,
+  .v-field input,
+  .v-field textarea {
+    font-size: 16px !important;
+  }
+
+  .potenza-touch-target {
+    min-height: 48px;
+    min-width: 48px;
+  }
+
+  .potenza-mobile-main-pad {
+    padding-bottom: calc(
+      var(--potenza-bottom-nav-height) + env(safe-area-inset-bottom, 0px) + 20px
+    ) !important;
+  }
+}
+
+/* Alvos de toque >= 44x44px em dispositivos com ponteiro grosseiro */
 @media (pointer: coarse) {
   .potenza-touch-target {
     min-height: 44px;
     min-width: 44px;
   }
+}
+
+/* Bottom sheet estilizado para dialogs mobile (< 600px) */
+.potenza-bottom-sheet-card {
+  border-top-left-radius: 16px !important;
+  border-top-right-radius: 16px !important;
+  border-bottom-left-radius: 0 !important;
+  border-bottom-right-radius: 0 !important;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 @media (prefers-reduced-motion: reduce) {

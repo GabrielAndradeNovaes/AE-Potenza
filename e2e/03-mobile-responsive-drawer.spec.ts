@@ -74,12 +74,17 @@ test.describe('03 — Responsividade Mobile (390x844), Topbar sem Sobreposicao e
       .toBe(false);
     await expectZeroSeriousA11yViolations(page, 'Ordens de Servico (Mobile 390x844)');
 
-    // 4. Se houver O.S. real listada, abrir Slide-Over Drawer e verificar trava de rolagem
+    // 4. Se houver O.S. real listada (card mobile ou linha desktop), abrir Slide-Over Drawer e verificar trava de rolagem
+    const firstOrderCard = page.locator('.mobile-order-card').first();
     const firstOrderRow = page
       .locator('tbody tr:not(.v-data-table-rows-no-data):not(.v-data-table-rows-loading)')
       .first();
-    if (await firstOrderRow.isVisible({ timeout: 5_000 }).catch(() => false)) {
-      await firstOrderRow.click();
+    const firstOrderTarget = (await firstOrderCard.isVisible({ timeout: 5_000 }).catch(() => false))
+      ? firstOrderCard
+      : firstOrderRow;
+
+    if (await firstOrderTarget.isVisible({ timeout: 3_000 }).catch(() => false)) {
+      await firstOrderTarget.click();
       await expect
         .poll(() =>
           page.evaluate(

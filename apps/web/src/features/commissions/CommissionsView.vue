@@ -27,7 +27,8 @@ import {
   parseDecimalToCents,
 } from '@potenza/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
-import { computed, ref, watch } from 'vue';
+import { computed, onUnmounted, ref, watch } from 'vue';
+import { useDisplay } from 'vuetify';
 import { formatIsoDateBr } from '@/features/orders/order-status.meta';
 import { ApiError } from '@/services/api-client';
 import {
@@ -48,6 +49,7 @@ import { useUiStore } from '@/stores/ui.store';
 type ViewMode = 'preview' | 'batches';
 type PeriodPreset = 'month' | 'first-half' | 'second-half' | 'custom';
 
+const { mdAndUp, xs } = useDisplay();
 const queryClient = useQueryClient();
 const authStore = useAuthStore();
 const scopeStore = useScopeStore();
@@ -80,6 +82,18 @@ const payError = ref<string | null>(null);
 const reverseTarget = ref<CommissionEntryDto | null>(null);
 const reverseReason = ref('');
 const reverseError = ref<string | null>(null);
+
+watch(
+  [settingsDialogOpen, payTarget, reverseTarget],
+  ([s, p, r]) => {
+    uiStore.setScrollLock('commissions-dialog', Boolean(s || p || r) && !mdAndUp.value);
+  },
+  { immediate: true },
+);
+
+onUnmounted(() => {
+  uiStore.setScrollLock('commissions-dialog', false);
+});
 
 function applyPeriodPreset(preset: PeriodPreset): void {
   periodPreset.value = preset;
@@ -481,20 +495,21 @@ const previewErrorMessage = computed(() => {
         mandatory
         color="primary"
         variant="outlined"
+        class="flex-wrap commissions-mode-toggle"
         aria-label="Alternar entre previa de fechamento e lotes gerados"
       >
         <v-btn value="preview" :prepend-icon="mdiPlusCircleOutline" class="text-none">
-          Gerar Novo Fechamento (Previa)
+          {{ mdAndUp ? 'Gerar Novo Fechamento (Previa)' : 'Previa' }}
         </v-btn>
         <v-btn value="batches" :prepend-icon="mdiHistory" class="text-none">
-          Lotes Gerados ({{ batchesList?.meta.total ?? 0 }})
+          Lotes ({{ batchesList?.meta.total ?? 0 }})
         </v-btn>
       </v-btn-toggle>
     </div>
 
     <!-- MODO 1: PREVIA DE FECHAMENTO -->
     <template v-if="mode === 'preview'">
-      <v-card class="pa-4 mb-5">
+      <v-card class="pa-3 pa-sm-4 mb-5">
         <div class="d-flex flex-wrap align-center justify-space-between ga-3">
           <v-btn-toggle
             :model-value="periodPreset"
@@ -502,23 +517,24 @@ const previewErrorMessage = computed(() => {
             color="primary"
             variant="outlined"
             density="comfortable"
+            class="flex-wrap commissions-mode-toggle"
             aria-label="Selecionar periodo da previa"
             @update:model-value="applyPeriodPreset($event as PeriodPreset)"
           >
-            <v-btn value="month" class="text-none">Mes Atual</v-btn>
-            <v-btn value="first-half" class="text-none">1a Quinzena</v-btn>
-            <v-btn value="second-half" class="text-none">2a Quinzena</v-btn>
-            <v-btn value="custom" class="text-none">Personalizado</v-btn>
+            <v-btn value="month" size="small" class="text-none">Mes Atual</v-btn>
+            <v-btn value="first-half" size="small" class="text-none">1a Quinz.</v-btn>
+            <v-btn value="second-half" size="small" class="text-none">2a Quinz.</v-btn>
+            <v-btn value="custom" size="small" class="text-none">Custom</v-btn>
           </v-btn-toggle>
 
-          <div class="d-flex flex-wrap align-center ga-2">
+          <div class="d-flex flex-wrap align-center ga-2 flex-grow-1 justify-md-end">
             <v-text-field
               v-model="startDate"
               type="date"
               label="Inicio"
               density="compact"
               hide-details
-              style="min-width: 155px"
+              style="min-width: 135px; flex: 1 1 135px; max-width: 180px"
               @update:model-value="periodPreset = 'custom'"
             />
             <v-text-field
@@ -527,11 +543,12 @@ const previewErrorMessage = computed(() => {
               label="Fim"
               density="compact"
               hide-details
-              style="min-width: 155px"
+              style="min-width: 135px; flex: 1 1 135px; max-width: 180px"
               @update:model-value="periodPreset = 'custom'"
             />
             <v-btn
               color="primary"
+              :block="!mdAndUp"
               :prepend-icon="mdiCheckCircleOutline"
               :loading="createBatchMutation.isPending.value"
               :disabled="!previewData || previewData.vendors.length === 0"
@@ -557,6 +574,77 @@ const previewErrorMessage = computed(() => {
           class="pa-8 text-center text-body-2 text-medium-emphasis"
         >
           Nenhuma O.S. concluida do tipo VENDA pendente de fechamento neste periodo e escopo.
+        </div>
+        <!-- Mobile (< 960px): Cards com destaque para Copiar Chave Pix -->
+        <div v-else-if="!mdAndUp" class="pa-3 d-flex flex-column ga-3">
+          <article
+            v-for="vendor in previewData.vendors"
+            :key="`${vendor.vendorId}-${vendor.pixKey}`"
+            class="potenza-card pa-4"
+          >
+            <div class="d-flex align-start justify-space-between ga-2 mb-2">
+              <div class="min-w-0">
+                <div class="text-subtitle-2 font-weight-bold">{{ vendor.vendorName }}</div>
+                <div class="text-caption text-medium-emphasis">
+                  {{ vendor.rolesSummary }} · {{ vendor.storeCodes.join(', ') }}
+                </div>
+              </div>
+              <div class="text-right">
+                <div class="text-subtitle-1 font-weight-bold text-primary tabular-nums">
+                  {{ formatMoney(vendor.commissionAmount) }}
+                </div>
+                <div class="text-caption text-medium-emphasis tabular-nums">
+                  {{ vendor.ordersCount }} O.S. · {{ formatMoney(vendor.grossBaseAmount) }}
+                </div>
+              </div>
+            </div>
+
+            <div class="d-flex flex-wrap align-center ga-2 mb-3">
+              <v-chip size="x-small" color="secondary" variant="tonal" class="tabular-nums">
+                {{ vendor.ruleLabel }}
+              </v-chip>
+              <v-chip size="x-small" variant="outlined">{{ vendor.pixKeyType }}</v-chip>
+              <code class="text-caption potenza-selectable">{{ vendor.pixKey }}</code>
+            </div>
+
+            <div class="d-flex flex-wrap ga-2">
+              <v-btn
+                color="primary"
+                variant="tonal"
+                :prepend-icon="copiedPixKey === vendor.pixKey ? mdiCheck : mdiContentCopy"
+                class="flex-grow-1 potenza-touch-target text-none font-weight-semibold"
+                @click="copyPixKey(vendor.pixKey, vendor.vendorName)"
+              >
+                {{ copiedPixKey === vendor.pixKey ? 'Chave Pix Copiada' : 'Copiar Chave Pix' }}
+              </v-btn>
+              <v-btn
+                variant="outlined"
+                color="secondary"
+                :icon="
+                  expandedRowIds.has(`${vendor.vendorId}-${vendor.pixKey}`)
+                    ? mdiChevronUp
+                    : mdiChevronDown
+                "
+                :aria-label="`Ver ordens de ${vendor.vendorName}`"
+                class="potenza-touch-target"
+                @click="toggleExpandRow(`${vendor.vendorId}-${vendor.pixKey}`)"
+              />
+            </div>
+
+            <div
+              v-if="expandedRowIds.has(`${vendor.vendorId}-${vendor.pixKey}`)"
+              class="mt-3 pt-3 border-t d-flex flex-column ga-2"
+            >
+              <div
+                v-for="alloc in vendor.allocations"
+                :key="`${alloc.orderId}-${alloc.vendorRole}`"
+                class="text-caption tabular-nums"
+              >
+                <strong>O.S. #{{ alloc.orderNumber }}</strong> · {{ alloc.storeName }} ·
+                {{ alloc.vehicleModel }} ({{ formatMoney(alloc.commissionAmount) }})
+              </div>
+            </div>
+          </article>
         </div>
         <div v-else class="overflow-x-auto">
           <v-table>
@@ -688,7 +776,7 @@ const previewErrorMessage = computed(() => {
             label="Selecionar Lote Historico"
             density="compact"
             hide-details
-            style="min-width: 320px; max-width: 560px"
+            style="width: 100%; max-width: 560px"
             no-data-text="Nenhum lote de fechamento gerado"
           />
 
@@ -717,6 +805,78 @@ const previewErrorMessage = computed(() => {
         </div>
         <div v-else-if="!batchDetail" class="pa-8 text-center text-body-2 text-medium-emphasis">
           Nenhum lote de fechamento encontrado. Gere um fechamento na aba Previa.
+        </div>
+        <!-- Mobile (< 960px): Cards de repasse com 1 toque para Copiar Chave Pix e Marcar Pago -->
+        <div v-else-if="!mdAndUp" class="pa-3 d-flex flex-column ga-3">
+          <article v-for="entry in batchDetail.entries" :key="entry.id" class="potenza-card pa-4">
+            <div class="d-flex align-start justify-space-between ga-2 mb-2">
+              <div class="min-w-0">
+                <div class="text-subtitle-2 font-weight-bold">{{ entry.vendorName }}</div>
+                <div class="text-caption text-medium-emphasis">
+                  {{ entry.rolesSummary }} · {{ entry.storeCodes.join(', ') }}
+                </div>
+              </div>
+              <v-chip
+                size="x-small"
+                :color="entry.payoutStatus === CommissionPayoutStatus.PAGO ? 'success' : 'warning'"
+                :prepend-icon="
+                  entry.payoutStatus === CommissionPayoutStatus.PAGO ? mdiCashCheck : mdiCashClock
+                "
+                variant="tonal"
+                class="font-weight-semibold"
+              >
+                {{ entry.payoutStatus === CommissionPayoutStatus.PAGO ? 'Pago' : 'Pendente' }}
+              </v-chip>
+            </div>
+
+            <div class="d-flex align-baseline justify-space-between mb-2 tabular-nums">
+              <span class="text-caption text-medium-emphasis">
+                {{ entry.ordersCount }} O.S. · {{ entry.ruleLabel }}
+              </span>
+              <span class="text-subtitle-1 font-weight-bold">
+                {{ formatMoney(entry.commissionAmount) }}
+              </span>
+            </div>
+
+            <div class="d-flex flex-wrap align-center ga-2 mb-3">
+              <v-chip size="x-small" variant="outlined">{{ entry.pixKeyType }}</v-chip>
+              <code class="text-caption potenza-selectable">{{ entry.pixKey }}</code>
+            </div>
+
+            <div class="d-flex flex-column ga-2">
+              <v-btn
+                color="secondary"
+                variant="tonal"
+                block
+                :prepend-icon="copiedPixKey === entry.pixKey ? mdiCheck : mdiContentCopy"
+                class="potenza-touch-target text-none font-weight-semibold"
+                @click="copyPixKey(entry.pixKey, entry.vendorName)"
+              >
+                {{ copiedPixKey === entry.pixKey ? 'Chave Pix Copiada' : 'Copiar Chave Pix' }}
+              </v-btn>
+              <v-btn
+                v-if="entry.payoutStatus === CommissionPayoutStatus.PENDENTE"
+                color="primary"
+                block
+                :prepend-icon="mdiCashCheck"
+                class="potenza-touch-target text-none font-weight-semibold"
+                @click="openPayDialog(entry)"
+              >
+                Marcar como Pago
+              </v-btn>
+              <v-btn
+                v-else-if="entry.payoutStatus === CommissionPayoutStatus.PAGO"
+                variant="outlined"
+                color="warning"
+                block
+                :prepend-icon="mdiUndoVariant"
+                class="potenza-touch-target text-none"
+                @click="openReverseDialog(entry)"
+              >
+                Estornar
+              </v-btn>
+            </div>
+          </article>
         </div>
         <div v-else class="overflow-x-auto">
           <v-table>
@@ -883,10 +1043,11 @@ const previewErrorMessage = computed(() => {
     <!-- Dialog 1: Parametros de Comissao -->
     <v-dialog
       v-model="settingsDialogOpen"
+      :fullscreen="xs"
       max-width="480"
       aria-labelledby="commission-settings-title"
     >
-      <v-card class="pa-6">
+      <v-card class="pa-6 potenza-drawer-scroll">
         <h2 id="commission-settings-title" class="text-h6 font-weight-bold mb-1">
           Parametros de Comissao
         </h2>
@@ -903,6 +1064,7 @@ const previewErrorMessage = computed(() => {
           <v-text-field
             v-model="settingsAcPct"
             label="% Vendedor AC (sobre valor bruto)"
+            inputmode="decimal"
             hint="Exemplo: 5.00"
             persistent-hint
             required
@@ -911,6 +1073,7 @@ const previewErrorMessage = computed(() => {
           <v-text-field
             v-model="settingsVeicPct"
             label="% Vendedor Veiculos (sobre valor bruto)"
+            inputmode="decimal"
             hint="Exemplo: 2.00"
             persistent-hint
             required
@@ -935,6 +1098,7 @@ const previewErrorMessage = computed(() => {
     <!-- Dialog 2: Marcar como Pago -->
     <v-dialog
       :model-value="Boolean(payTarget)"
+      :fullscreen="xs"
       max-width="460"
       aria-labelledby="pay-entry-title"
       @update:model-value="if (!$event) payTarget = null;"
@@ -971,6 +1135,7 @@ const previewErrorMessage = computed(() => {
     <!-- Dialog 3: Estornar Repasse -->
     <v-dialog
       :model-value="Boolean(reverseTarget)"
+      :fullscreen="xs"
       max-width="480"
       aria-labelledby="reverse-entry-title"
       @update:model-value="if (!$event) reverseTarget = null;"
@@ -1016,3 +1181,9 @@ const previewErrorMessage = computed(() => {
     </v-dialog>
   </section>
 </template>
+
+<style scoped>
+.commissions-mode-toggle {
+  height: auto !important;
+}
+</style>

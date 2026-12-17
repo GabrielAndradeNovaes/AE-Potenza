@@ -18,6 +18,7 @@ import {
 } from '@potenza/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
 import { computed, onUnmounted, ref, watch } from 'vue';
+import { useDisplay } from 'vuetify';
 import { ApiError } from '@/services/api-client';
 import { cancelOrderApi, getOrderDetailApi } from '@/services/orders.api';
 import { useAuthStore } from '@/stores/auth.store';
@@ -33,6 +34,7 @@ const emit = defineEmits<{
   'select-order': [orderId: string];
 }>();
 
+const { xs } = useDisplay();
 const queryClient = useQueryClient();
 const authStore = useAuthStore();
 const uiStore = useUiStore();
@@ -156,8 +158,8 @@ function formatDateTime(iso: string): string {
     v-model="isOpen"
     location="right"
     temporary
-    width="540"
-    class="potenza-drawer-scroll"
+    :width="xs ? 540 : 540"
+    :class="['potenza-drawer-scroll', { 'mobile-fullscreen-drawer': xs }]"
     role="dialog"
     aria-modal="true"
     aria-label="Detalhes da Ordem de Servico"
@@ -430,7 +432,12 @@ function formatDateTime(iso: string): string {
   </v-navigation-drawer>
 
   <!-- Modal de Cancelamento Logico Obrigatorio -->
-  <v-dialog v-model="cancelDialogOpen" max-width="480" aria-labelledby="cancel-order-title">
+  <v-dialog
+    v-model="cancelDialogOpen"
+    :fullscreen="xs"
+    max-width="480"
+    aria-labelledby="cancel-order-title"
+  >
     <v-card class="pa-6">
       <h2 id="cancel-order-title" class="text-h6 font-weight-bold mb-1">
         Cancelamento Logico — O.S. #{{ order?.orderNumber }}
@@ -485,6 +492,12 @@ function formatDateTime(iso: string): string {
 </template>
 
 <style scoped>
+.mobile-fullscreen-drawer {
+  width: 100vw !important;
+  max-width: 100vw !important;
+  height: 100dvh !important;
+}
+
 .whatsapp-preview {
   white-space: pre-wrap;
   word-break: break-word;

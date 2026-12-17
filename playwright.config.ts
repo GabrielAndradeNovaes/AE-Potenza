@@ -1,8 +1,12 @@
 import { defineConfig, devices } from '@playwright/test';
 
 const pnpmCmd = process.platform === 'win32' ? 'corepack pnpm' : 'pnpm';
-const baseURL = process.env.E2E_BASE_URL ?? 'http://127.0.0.1:4173';
-const apiHealthUrl = process.env.E2E_API_HEALTH_URL ?? 'http://127.0.0.1:3000/api/v1/health/live';
+const apiPort = Number(process.env.E2E_API_PORT ?? process.env.API_PORT ?? 3000);
+const webPort = Number(process.env.E2E_WEB_PORT ?? 4173);
+const webOutDirFlag = process.env.E2E_WEB_OUT_DIR ? ` --outDir ${process.env.E2E_WEB_OUT_DIR}` : '';
+const baseURL = process.env.E2E_BASE_URL ?? `http://127.0.0.1:${webPort}`;
+const apiHealthUrl =
+  process.env.E2E_API_HEALTH_URL ?? `http://127.0.0.1:${apiPort}/api/v1/health/live`;
 
 export default defineConfig({
   testDir: './e2e',
@@ -41,7 +45,7 @@ export default defineConfig({
       stderr: 'pipe',
     },
     {
-      command: `${pnpmCmd} --filter @potenza/web preview --host 127.0.0.1 --port 4173 --strictPort`,
+      command: `${pnpmCmd} --filter @potenza/web preview --host 127.0.0.1 --port ${webPort} --strictPort${webOutDirFlag}`,
       url: `${baseURL}/login`,
       reuseExistingServer: !process.env.CI,
       timeout: 60_000,

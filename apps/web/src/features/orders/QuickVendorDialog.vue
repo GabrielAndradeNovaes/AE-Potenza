@@ -13,9 +13,11 @@ import {
   detectPixKeyType,
 } from '@potenza/shared';
 import { useMutation } from '@tanstack/vue-query';
-import { ref, watch } from 'vue';
+import { onBeforeUnmount, ref, watch } from 'vue';
+import { useDisplay } from 'vuetify';
 import { ApiError } from '@/services/api-client';
 import { quickCreateVendorApi } from '@/services/vendors.api';
+import { useUiStore } from '@/stores/ui.store';
 
 const props = defineProps<{
   modelValue: boolean;
@@ -30,6 +32,21 @@ const emit = defineEmits<{
   'update:modelValue': [value: boolean];
   created: [vendor: VendorLookupItemDto];
 }>();
+
+const uiStore = useUiStore();
+const { xs } = useDisplay();
+
+watch(
+  () => props.modelValue && xs.value,
+  (locked) => {
+    uiStore.setScrollLock('quick-vendor-dialog', locked);
+  },
+  { immediate: true },
+);
+
+onBeforeUnmount(() => {
+  uiStore.setScrollLock('quick-vendor-dialog', false);
+});
 
 const name = ref('');
 const roleType = ref<VendorRoleType>(VendorRoleType.AC);
@@ -147,6 +164,8 @@ function handleSubmit(): void {
 <template>
   <v-dialog
     :model-value="modelValue"
+    :fullscreen="xs"
+    scrollable
     max-width="520"
     aria-labelledby="quick-vendor-dialog-title"
     @update:model-value="emit('update:modelValue', $event)"
@@ -176,7 +195,7 @@ function handleSubmit(): void {
         />
       </div>
 
-      <v-card-text class="pa-6">
+      <v-card-text class="pa-6 potenza-drawer-scroll">
         <v-alert
           v-if="localError"
           type="error"
@@ -221,6 +240,15 @@ function handleSubmit(): void {
                 v-model="pixKey"
                 label="Chave Pix"
                 placeholder="CPF, e-mail, telefone ou EVP"
+                :inputmode="
+                  pixKeyType === PixKeyType.CPF || pixKeyType === PixKeyType.CNPJ
+                    ? 'numeric'
+                    : pixKeyType === PixKeyType.PHONE
+                      ? 'tel'
+                      : pixKeyType === PixKeyType.EMAIL
+                        ? 'email'
+                        : 'text'
+                "
                 required
                 :disabled="mutation.isPending.value"
                 @blur="handlePixBlur"
@@ -241,6 +269,7 @@ function handleSubmit(): void {
                   v-model="commissionRatePct"
                   label="Percentual (%)"
                   placeholder="Ex.: 6.50"
+                  inputmode="decimal"
                   :disabled="mutation.isPending.value"
                 />
               </v-col>
@@ -253,6 +282,7 @@ function handleSubmit(): void {
                   v-model="commissionFixedAmount"
                   label="Valor Fixo / O.S. (R$)"
                   placeholder="Ex.: 120.00"
+                  inputmode="decimal"
                   :disabled="mutation.isPending.value"
                 />
               </v-col>

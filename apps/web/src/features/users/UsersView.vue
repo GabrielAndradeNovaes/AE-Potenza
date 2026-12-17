@@ -6,6 +6,8 @@ import {
   mdiAlertCircleOutline,
   mdiCancel,
   mdiCheckCircleOutline,
+  mdiClose,
+  mdiFilterVariant,
   mdiKeyVariant,
   mdiMagnify,
   mdiPencilOutline,
@@ -19,7 +21,8 @@ import {
   UserRole,
 } from '@potenza/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
-import { computed, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { useDisplay } from 'vuetify';
 import { ROLE_META } from '@/config/navigation';
 import { ApiError } from '@/services/api-client';
 import {
@@ -39,12 +42,25 @@ const queryClient = useQueryClient();
 const authStore = useAuthStore();
 const scopeStore = useScopeStore();
 const uiStore = useUiStore();
+const { mdAndUp, xs } = useDisplay();
 
 const page = ref(1);
 const limit = ref(20);
 const search = ref('');
 const roleFilter = ref<UserRole | ''>('');
 const statusFilter = ref<'all' | 'true' | 'false'>('all');
+const mobileFiltersOpen = ref(false);
+
+const activeFiltersCount = computed(() => {
+  let count = 0;
+  if (roleFilter.value) count += 1;
+  if (statusFilter.value !== 'all') count += 1;
+  return count;
+});
+
+watch(mobileFiltersOpen, (open) => {
+  uiStore.setScrollLock('users-mobile-filters', open);
+});
 
 // Dialog states
 const formDialogOpen = ref(false);
@@ -57,6 +73,18 @@ const resetError = ref<string | null>(null);
 
 const statusDialogOpen = ref(false);
 const statusTargetUser = ref<UserListItemDto | null>(null);
+
+watch(
+  () => statusDialogOpen.value && xs.value,
+  (locked) => {
+    uiStore.setScrollLock('users-status-dialog', locked);
+  },
+);
+
+onBeforeUnmount(() => {
+  uiStore.setScrollLock('users-mobile-filters', false);
+  uiStore.setScrollLock('users-status-dialog', false);
+});
 
 const roleFilterItems = [
   { title: 'Todos os perfis', value: '' },
@@ -229,7 +257,7 @@ function formatDate(iso: string | null): string {
     </div>
 
     <!-- Filtros server-side -->
-    <v-card class="pa-4 mb-5">
+    <v-card v-if="mdAndUp" class="pa-4 mb-5">
       <v-row dense align="center">
         <v-col cols="12" md="5">
           <v-text-field
@@ -276,6 +304,36 @@ function formatDate(iso: string | null): string {
       </v-row>
     </v-card>
 
+    <div v-else class="d-flex align-center ga-2 mb-4">
+      <v-text-field
+        v-model="search"
+        label="Buscar colaborador, e-mail ou CPF"
+        :prepend-inner-icon="mdiMagnify"
+        density="compact"
+        hide-details
+        clearable
+        class="flex-grow-1"
+      />
+      <v-btn
+        variant="outlined"
+        color="secondary"
+        :prepend-icon="mdiFilterVariant"
+        class="potenza-touch-target text-none"
+        @click="mobileFiltersOpen = true"
+      >
+        Filtros
+        <v-chip
+          v-if="activeFiltersCount > 0"
+          size="x-small"
+          color="primary"
+          variant="flat"
+          class="ml-1 tabular-nums font-weight-bold"
+        >
+          {{ activeFiltersCount }}
+        </v-chip>
+      </v-btn>
+    </div>
+
     <!-- Estado de erro -->
     <v-alert
       v-if="isError"
@@ -296,7 +354,108 @@ function formatDate(iso: string | null): string {
     <v-card>
       <v-progress-linear v-if="isLoading" indeterminate color="primary" height="3" />
 
-      <div class="table-responsive">
+      <!-- Mobile (< 960px): Cards estruturados -->
+      <div v-if="!mdAndUp" class="pa-3">
+        <div
+          v-if="!isLoading && (data?.data.length ?? 0) === 0"
+          class="py-8 text-center text-body-2 text-medium-emphasis"
+        >
+          Nenhum colaborador encontrado com os filtros aplicados.
+        </div>
+        <div v-else class="d-flex flex-column ga-3">
+          <article v-for="item in data?.data ?? []" :key="item.id" class="potenza-card pa-4">
+            <div class="d-flex align-start justify-space-between ga-2 mb-2">
+              <div class="min-w-0">
+                <div class="text-subtitle-2 font-weight-bold">{{ item.fullName }}</div>
+                <div class="text-caption text-medium-emphasis text-truncate">
+                  {{ item.email }}
+                </div>
+                <div class="text-caption text-medium-emphasis tabular-nums">
+                  CPF {{ item.cpfMasked }}
+                </div>
+              </div>
+              <v-chip
+                size="x-small"
+                :color="item.isActive ? 'success' : 'error'"
+                :prepend-icon="item.isActive ? mdiCheckCircleOutline : mdiCancel"
+                variant="tonal"
+              >
+                {{ item.isActive ? 'Ativo' : 'Inativo' }}
+              </v-chip>
+            </div>
+
+            <div class="d-flex flex-wrap ga-2 mb-2">
+              <v-chip
+                size="x-small"
+                :color="ROLE_META[item.role].color"
+                :prepend-icon="ROLE_META[item.role].icon"
+                variant="tonal"
+                class="font-weight-semibold"
+              >
+                {{ ROLE_META[item.role].label }}
+              </v-chip>
+              <v-chip
+                v-if="item.allStores"
+                size="x-small"
+                color="primary"
+                variant="outlined"
+                :prepend-icon="mdiShieldCheckOutline"
+              >
+                Todas as 16 Lojas
+              </v-chip>
+              <v-chip v-else size="x-small" variant="outlined" color="secondary">
+                {{ item.stores.length }} loja(s)
+              </v-chip>
+            </div>
+
+            <div class="text-caption text-medium-emphasis tabular-nums mb-3">
+              Ultimo acesso: {{ formatDate(item.lastLoginAt) }}
+              <span
+                v-if="item.mustChangePassword && item.isActive"
+                class="text-warning font-weight-medium ml-1"
+              >
+                · Troca de senha pendente
+              </span>
+            </div>
+
+            <div class="d-flex flex-wrap ga-2 pt-2 border-t">
+              <v-btn
+                variant="outlined"
+                color="secondary"
+                size="small"
+                :prepend-icon="mdiPencilOutline"
+                class="flex-grow-1 potenza-touch-target text-none"
+                @click="openEditDialog(item)"
+              >
+                Editar
+              </v-btn>
+              <v-btn
+                variant="outlined"
+                color="secondary"
+                size="small"
+                :prepend-icon="mdiKeyVariant"
+                class="potenza-touch-target text-none"
+                @click="openResetDialog(item)"
+              >
+                Senha
+              </v-btn>
+              <v-btn
+                variant="outlined"
+                :color="item.isActive ? 'error' : 'success'"
+                size="small"
+                :prepend-icon="item.isActive ? mdiAccountOffOutline : mdiAccountCheckOutline"
+                :disabled="item.id === authStore.user?.id && item.isActive"
+                class="potenza-touch-target text-none"
+                @click="openStatusDialog(item)"
+              >
+                {{ item.isActive ? 'Desativar' : 'Reativar' }}
+              </v-btn>
+            </div>
+          </article>
+        </div>
+      </div>
+
+      <div v-else class="table-responsive">
         <v-table density="comfortable">
           <thead>
             <tr>
@@ -471,7 +630,12 @@ function formatDate(iso: string | null): string {
     />
 
     <!-- Confirmacao de Ativacao / Desativacao Logica -->
-    <v-dialog v-model="statusDialogOpen" max-width="440" aria-labelledby="status-dialog-title">
+    <v-dialog
+      v-model="statusDialogOpen"
+      :fullscreen="xs"
+      max-width="440"
+      aria-labelledby="status-dialog-title"
+    >
       <v-card class="pa-6">
         <h2 id="status-dialog-title" class="text-h6 font-weight-bold mb-2">
           {{
@@ -508,6 +672,67 @@ function formatDate(iso: string | null): string {
             @click="confirmStatusToggle"
           >
             {{ statusTargetUser?.isActive ? 'Confirmar Desativacao' : 'Confirmar Reativacao' }}
+          </v-btn>
+        </div>
+      </v-card>
+    </v-dialog>
+
+    <!-- Bottom Sheet Mobile de Filtros -->
+    <v-dialog
+      v-model="mobileFiltersOpen"
+      transition="dialog-bottom-transition"
+      content-class="align-self-end ma-0 w-100"
+      max-width="600"
+      aria-labelledby="users-mobile-filters-title"
+    >
+      <v-card class="potenza-bottom-sheet-card">
+        <div class="d-flex align-center justify-space-between px-5 py-4 border-b">
+          <h2 id="users-mobile-filters-title" class="text-subtitle-1 font-weight-bold mb-0">
+            Filtrar Colaboradores
+          </h2>
+          <v-btn
+            :icon="mdiClose"
+            variant="text"
+            size="small"
+            aria-label="Fechar filtros"
+            class="potenza-touch-target"
+            @click="mobileFiltersOpen = false"
+          />
+        </div>
+        <div class="pa-5 d-flex flex-column ga-3">
+          <v-select
+            v-model="roleFilter"
+            :items="roleFilterItems"
+            label="Perfil"
+            density="comfortable"
+            hide-details
+          />
+          <v-select
+            v-model="statusFilter"
+            :items="statusFilterItems"
+            label="Status"
+            density="comfortable"
+            hide-details
+          />
+        </div>
+        <div class="d-flex ga-2 px-5 pb-5">
+          <v-btn
+            variant="outlined"
+            color="secondary"
+            class="flex-grow-1 potenza-touch-target text-none"
+            @click="
+              roleFilter = '';
+              statusFilter = 'all';
+            "
+          >
+            Limpar
+          </v-btn>
+          <v-btn
+            color="primary"
+            class="flex-grow-1 potenza-touch-target text-none"
+            @click="mobileFiltersOpen = false"
+          >
+            Aplicar
           </v-btn>
         </div>
       </v-card>

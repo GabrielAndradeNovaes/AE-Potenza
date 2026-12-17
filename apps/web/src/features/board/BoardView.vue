@@ -31,6 +31,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import { useDisplay } from 'vuetify';
 import { formatIsoDateBr } from '@/features/orders/order-status.meta';
 import { ApiError } from '@/services/api-client';
 import { getBoardOrdersApi, transitionOrderApi } from '@/services/orders.api';
@@ -41,6 +42,7 @@ import { useUiStore } from '@/stores/ui.store';
 
 const route = useRoute();
 const router = useRouter();
+const { mdAndUp, xs } = useDisplay();
 const queryClient = useQueryClient();
 const authStore = useAuthStore();
 const scopeStore = useScopeStore();
@@ -63,6 +65,7 @@ watch(isTvRoute, (val) => {
 });
 
 const viewMode = ref<'kanban' | 'list'>('kanban');
+const mobileStatusTab = ref<'pending' | 'inProgress' | 'done'>('pending');
 const dateFilter = ref('');
 const search = ref('');
 
@@ -134,6 +137,18 @@ const transitionTarget = ref<'AGENDADO' | 'EM_EXECUCAO' | 'CONCLUIDO'>('EM_EXECU
 const transitionNotes = ref('');
 const transitionReason = ref('');
 const transitionError = ref<string | null>(null);
+
+watch(
+  transitionDialogOpen,
+  (open) => {
+    uiStore.setScrollLock('board-transition-dialog', open && !mdAndUp.value);
+  },
+  { immediate: true },
+);
+
+onUnmounted(() => {
+  uiStore.setScrollLock('board-transition-dialog', false);
+});
 
 const isReopenTransition = computed(() => {
   if (!transitionCard.value) return false;
@@ -236,27 +251,34 @@ const SLA_META: Record<BoardSlaLevel, { label: string; color: string; icon: stri
 
 const columnsConfig = computed(() => [
   {
-    key: 'pending',
+    key: 'pending' as const,
     title: 'Aguardando Inicio',
+    shortTitle: 'Aguardando',
     status: OrderStatus.AGENDADO,
     color: '#0369A1',
     cards: data.value?.columns.pending ?? [],
   },
   {
-    key: 'inProgress',
+    key: 'inProgress' as const,
     title: 'Em Aplicacao',
+    shortTitle: 'Em Aplicacao',
     status: OrderStatus.EM_EXECUCAO,
     color: '#EA580C',
     cards: data.value?.columns.inProgress ?? [],
   },
   {
-    key: 'done',
+    key: 'done' as const,
     title: 'Pronto p/ Entrega',
+    shortTitle: 'Pronto',
     status: OrderStatus.CONCLUIDO,
     color: '#047857',
     cards: data.value?.columns.done ?? [],
   },
 ]);
+
+const activeMobileColumn = computed(
+  () => columnsConfig.value.find((c) => c.key === mobileStatusTab.value) ?? columnsConfig.value[0]!,
+);
 </script>
 
 <template>
@@ -398,6 +420,7 @@ const columnsConfig = computed(() => [
 
       <div class="d-flex flex-wrap align-center ga-2">
         <v-btn-toggle
+          v-if="mdAndUp"
           v-model="viewMode"
           mandatory
           density="compact"
@@ -416,7 +439,7 @@ const columnsConfig = computed(() => [
           variant="outlined"
           color="secondary"
           :prepend-icon="mdiTelevision"
-          class="potenza-touch-target"
+          class="potenza-touch-target text-none"
           @click="tvMode = true"
         >
           Modo TV Oficina
@@ -488,8 +511,140 @@ const columnsConfig = computed(() => [
 
     <v-progress-linear v-if="isLoading" indeterminate color="primary" height="3" class="mb-4" />
 
-    <!-- VISUALIZACAO KANBAN (3 COLUNAS) -->
-    <v-row v-if="viewMode === 'kanban'" dense>
+    <!-- MOBILE (< 960px): Abas segmentadas por status + lista vertical de cards amplos -->
+    <div v-if="!mdAndUp">
+      <div
+        class="mobile-status-tabs mb-4"
+        role="tablist"
+        aria-label="Filtrar fila do patio por status"
+      >
+        <button
+          v-for="col in columnsConfig"
+          :key="col.key"
+          type="button"
+          role="tab"
+          :aria-selected="mobileStatusTab === col.key"
+          class="mobile-status-tab"
+          :class="{ 'is-active': mobileStatusTab === col.key }"
+          @click="mobileStatusTab = col.key"
+        >
+          <span>{{ col.shortTitle }}</span>
+          <span class="mobile-tab-count tabular-nums">({{ col.cards.length }})</span>
+        </button>
+      </div>
+
+      <div
+        v-if="activeMobileColumn.cards.length === 0"
+        class="potenza-card pa-8 text-center text-body-2 text-medium-emphasis"
+      >
+        Nenhuma O.S. em {{ activeMobileColumn.title }}.
+      </div>
+
+      <div v-else class="d-flex flex-column ga-3">
+        <v-card v-for="card in activeMobileColumn.cards" :key="card.id" class="pa-4">
+          <div class="d-flex align-center justify-space-between ga-2 mb-2">
+            <div class="d-flex align-center ga-2 min-w-0">
+              <span class="text-subtitle-1 font-weight-bold tabular-nums">
+                #{{ card.orderNumber }}
+              </span>
+              <v-chip size="x-small" variant="outlined" color="secondary">
+                {{ card.storeName }}
+              </v-chip>
+            </div>
+            <v-chip
+              size="small"
+              :color="SLA_META[card.slaLevel].color"
+              :prepend-icon="SLA_META[card.slaLevel].icon"
+              variant="tonal"
+              class="font-weight-semibold"
+            >
+              {{ card.isOverdue ? 'Atrasada' : SLA_META[card.slaLevel].label }}
+            </v-chip>
+          </div>
+
+          <div class="text-body-1 font-weight-bold mb-1">
+            {{ card.vehicleModel }}
+            <span
+              v-if="card.vehiclePlate || card.vehicleChassis"
+              class="text-medium-emphasis font-weight-regular tabular-nums"
+            >
+              · {{ card.vehiclePlate || card.vehicleChassis }}
+            </span>
+          </div>
+
+          <div class="text-body-2 text-medium-emphasis mb-2">
+            {{ card.items.map((i) => i.serviceName).join(' + ') }}
+          </div>
+
+          <div
+            class="d-flex flex-wrap align-center justify-space-between text-caption mb-3 tabular-nums"
+          >
+            <span>
+              Entrega:
+              <strong>{{ formatIsoDateBr(card.deliveryDate) }} {{ card.deliveryTime }}</strong>
+            </span>
+            <span v-if="card.isUrgent" class="text-warning font-weight-bold">
+              Urgente &lt;36h
+            </span>
+          </div>
+
+          <div v-if="card.technicalNotes" class="tech-note pa-2 rounded text-caption mb-3">
+            <strong>Obs. Tecnica:</strong> {{ card.technicalNotes }}
+          </div>
+
+          <div v-if="canOperate" class="d-flex flex-column ga-2 pt-2 border-t">
+            <v-btn
+              v-if="card.status === OrderStatus.AGENDADO"
+              color="primary"
+              block
+              :prepend-icon="mdiPlayCircleOutline"
+              class="potenza-touch-target text-none font-weight-semibold"
+              @click="openTransition(card, 'EM_EXECUCAO')"
+            >
+              Iniciar Aplicacao
+            </v-btn>
+
+            <template v-else-if="card.status === OrderStatus.EM_EXECUCAO">
+              <v-btn
+                color="success"
+                block
+                :prepend-icon="mdiCheckCircleOutline"
+                class="potenza-touch-target text-none font-weight-semibold"
+                @click="openTransition(card, 'CONCLUIDO')"
+              >
+                Concluir Servico
+              </v-btn>
+              <v-btn
+                v-if="isGestor"
+                variant="outlined"
+                color="secondary"
+                block
+                :prepend-icon="mdiRestore"
+                class="potenza-touch-target text-none"
+                @click="openTransition(card, 'AGENDADO')"
+              >
+                Retornar para Agendado
+              </v-btn>
+            </template>
+
+            <v-btn
+              v-else-if="card.status === OrderStatus.CONCLUIDO && isGestor"
+              variant="outlined"
+              color="secondary"
+              block
+              :prepend-icon="mdiRestore"
+              class="potenza-touch-target text-none"
+              @click="openTransition(card, 'EM_EXECUCAO')"
+            >
+              Reabrir (Gestor)
+            </v-btn>
+          </div>
+        </v-card>
+      </div>
+    </div>
+
+    <!-- DESKTOP (>= 960px): VISUALIZACAO KANBAN (3 COLUNAS) -->
+    <v-row v-else-if="viewMode === 'kanban'" dense>
       <v-col v-for="col in columnsConfig" :key="col.key" cols="12" lg="4">
         <div class="kanban-column pa-3 h-100">
           <div
@@ -715,6 +870,7 @@ const columnsConfig = computed(() => [
     <!-- Dialogo de Transicao de Status / Observacao Tecnica -->
     <v-dialog
       v-model="transitionDialogOpen"
+      :fullscreen="xs"
       max-width="480"
       aria-labelledby="transition-dialog-title"
     >
@@ -796,6 +952,43 @@ const columnsConfig = computed(() => [
 .tech-note {
   background-color: #f8fafc;
   border: 1px solid #e2e8f0;
+}
+
+.mobile-status-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding: 4px;
+  background-color: #e2e8f0;
+  border-radius: 10px;
+}
+
+.mobile-status-tab {
+  min-height: 44px;
+  padding: 6px 4px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 600;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  cursor: pointer;
+}
+
+.mobile-status-tab.is-active {
+  background-color: #ffffff;
+  color: #c2410c;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
+}
+
+.mobile-tab-count {
+  font-size: 11px;
+  font-weight: 700;
 }
 
 .table-responsive {

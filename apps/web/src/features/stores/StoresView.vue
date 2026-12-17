@@ -3,7 +3,9 @@ import {
   mdiAlertCircleOutline,
   mdiCancel,
   mdiCheckCircleOutline,
+  mdiClose,
   mdiDomainPlus,
+  mdiFilterVariant,
   mdiMagnify,
   mdiPencilOutline,
   mdiPower,
@@ -11,8 +13,9 @@ import {
 } from '@mdi/js';
 import type { CreateStorePayload, StoreSummaryDto, UpdateStorePayload } from '@potenza/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
-import { computed, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import { useDisplay } from 'vuetify';
 import { ApiError } from '@/services/api-client';
 import {
   createStoreApi,
@@ -31,14 +34,26 @@ const queryClient = useQueryClient();
 const authStore = useAuthStore();
 const scopeStore = useScopeStore();
 const uiStore = useUiStore();
+const { mdAndUp } = useDisplay();
 
 const isGlobalGestor = computed(() => Boolean(authStore.user?.allStores));
 
 const search = ref('');
 const brandFilter = ref('');
+const mobileFiltersOpen = ref(false);
 const dialogOpen = ref(false);
 const editingStore = ref<StoreSummaryDto | null>(null);
 const formError = ref<string | null>(null);
+
+const activeFiltersCount = computed(() => (brandFilter.value ? 1 : 0));
+
+watch(mobileFiltersOpen, (open) => {
+  uiStore.setScrollLock('stores-mobile-filters', open);
+});
+
+onBeforeUnmount(() => {
+  uiStore.setScrollLock('stores-mobile-filters', false);
+});
 
 const { data, isLoading, isError, error, refetch } = useQuery({
   queryKey: ['stores', 'management'],
@@ -194,7 +209,7 @@ function openEdit(store: StoreSummaryDto): void {
       </div>
     </div>
 
-    <v-card class="pa-4 mb-5">
+    <v-card v-if="mdAndUp" class="pa-4 mb-5">
       <v-row dense align="center">
         <v-col cols="12" md="7">
           <v-text-field
@@ -218,6 +233,36 @@ function openEdit(store: StoreSummaryDto): void {
       </v-row>
     </v-card>
 
+    <div v-else class="d-flex align-center ga-2 mb-4">
+      <v-text-field
+        v-model="search"
+        label="Buscar unidade, CNPJ ou gerente"
+        :prepend-inner-icon="mdiMagnify"
+        density="compact"
+        hide-details
+        clearable
+        class="flex-grow-1"
+      />
+      <v-btn
+        variant="outlined"
+        color="secondary"
+        :prepend-icon="mdiFilterVariant"
+        class="potenza-touch-target text-none"
+        @click="mobileFiltersOpen = true"
+      >
+        Filtros
+        <v-chip
+          v-if="activeFiltersCount > 0"
+          size="x-small"
+          color="primary"
+          variant="flat"
+          class="ml-1 tabular-nums font-weight-bold"
+        >
+          {{ activeFiltersCount }}
+        </v-chip>
+      </v-btn>
+    </div>
+
     <v-alert
       v-if="isError"
       type="error"
@@ -231,7 +276,84 @@ function openEdit(store: StoreSummaryDto): void {
 
     <v-card>
       <v-progress-linear v-if="isLoading" indeterminate color="primary" height="3" />
-      <div class="overflow-x-auto">
+
+      <!-- Mobile (< 960px): Cards estruturados -->
+      <div v-if="!mdAndUp" class="pa-3">
+        <div
+          v-if="!isLoading && filteredStores.length === 0"
+          class="py-8 text-center text-body-2 text-medium-emphasis"
+        >
+          Nenhuma concessionaria encontrada para os filtros aplicados.
+        </div>
+        <div v-else class="d-flex flex-column ga-3">
+          <article v-for="store in filteredStores" :key="store.id" class="potenza-card pa-4">
+            <div class="d-flex align-start justify-space-between ga-2 mb-2">
+              <div class="min-w-0">
+                <div class="text-subtitle-2 font-weight-bold">{{ store.name }}</div>
+                <div class="text-caption text-medium-emphasis">
+                  {{ store.brandName }} ·
+                  <code class="potenza-selectable">{{ store.code }}</code>
+                </div>
+              </div>
+              <v-chip
+                size="x-small"
+                :color="store.isActive !== false ? 'success' : 'error'"
+                :prepend-icon="store.isActive !== false ? mdiCheckCircleOutline : mdiCancel"
+                variant="tonal"
+                class="font-weight-semibold"
+              >
+                {{ store.isActive !== false ? 'Ativa' : 'Inativa' }}
+              </v-chip>
+            </div>
+
+            <div class="text-body-2 font-weight-medium mb-1">
+              {{ store.legalName || 'Razao social nao informada' }}
+            </div>
+            <div class="text-caption text-medium-emphasis tabular-nums mb-1">
+              CNPJ:
+              <span class="potenza-selectable">{{ store.cnpjFormatted || 'Nao informado' }}</span>
+              · IE: {{ store.stateRegistration || '-' }}
+            </div>
+            <div class="text-caption text-medium-emphasis mb-1">
+              {{ store.address || 'Endereco nao informado' }}
+            </div>
+            <div class="text-caption text-medium-emphasis tabular-nums mb-3">
+              Gerente: {{ store.managerName || '-' }} · Tel.: {{ store.phone || '-' }}
+            </div>
+
+            <div class="d-flex ga-2 pt-2 border-t">
+              <v-btn
+                variant="outlined"
+                color="secondary"
+                size="small"
+                :prepend-icon="mdiPencilOutline"
+                class="flex-grow-1 potenza-touch-target text-none"
+                @click="openEdit(store)"
+              >
+                Editar Dados Fiscais
+              </v-btn>
+              <v-btn
+                v-if="isGlobalGestor"
+                variant="outlined"
+                :color="store.isActive !== false ? 'error' : 'success'"
+                size="small"
+                :prepend-icon="mdiPower"
+                class="potenza-touch-target text-none"
+                @click="
+                  statusMutation.mutate({
+                    id: store.id,
+                    isActive: store.isActive === false,
+                  })
+                "
+              >
+                {{ store.isActive !== false ? 'Desativar' : 'Ativar' }}
+              </v-btn>
+            </div>
+          </article>
+        </div>
+      </div>
+
+      <div v-else class="overflow-x-auto">
         <v-table density="comfortable">
           <thead>
             <tr>
@@ -335,5 +457,56 @@ function openEdit(store: StoreSummaryDto): void {
       @create="(payload) => createMutation.mutate(payload)"
       @update="(id, payload) => updateMutation.mutate({ id, payload })"
     />
+
+    <!-- Bottom Sheet Mobile de Filtros -->
+    <v-dialog
+      v-model="mobileFiltersOpen"
+      transition="dialog-bottom-transition"
+      content-class="align-self-end ma-0 w-100"
+      max-width="600"
+      aria-labelledby="stores-mobile-filters-title"
+    >
+      <v-card class="potenza-bottom-sheet-card">
+        <div class="d-flex align-center justify-space-between px-5 py-4 border-b">
+          <h2 id="stores-mobile-filters-title" class="text-subtitle-1 font-weight-bold mb-0">
+            Filtrar Empresas &amp; Lojas
+          </h2>
+          <v-btn
+            :icon="mdiClose"
+            variant="text"
+            size="small"
+            aria-label="Fechar filtros"
+            class="potenza-touch-target"
+            @click="mobileFiltersOpen = false"
+          />
+        </div>
+        <div class="pa-5 d-flex flex-column ga-3">
+          <v-select
+            v-model="brandFilter"
+            :items="brandFilterItems"
+            label="Filtrar por Bandeira"
+            density="comfortable"
+            hide-details
+          />
+        </div>
+        <div class="d-flex ga-2 px-5 pb-5">
+          <v-btn
+            variant="outlined"
+            color="secondary"
+            class="flex-grow-1 potenza-touch-target text-none"
+            @click="brandFilter = ''"
+          >
+            Limpar
+          </v-btn>
+          <v-btn
+            color="primary"
+            class="flex-grow-1 potenza-touch-target text-none"
+            @click="mobileFiltersOpen = false"
+          >
+            Aplicar
+          </v-btn>
+        </div>
+      </v-card>
+    </v-dialog>
   </section>
 </template>

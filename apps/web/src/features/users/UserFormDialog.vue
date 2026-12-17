@@ -17,8 +17,10 @@ import {
   formatCpf,
   isValidCpf,
 } from '@potenza/shared';
-import { computed, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { useDisplay } from 'vuetify';
 import { ROLE_META } from '@/config/navigation';
+import { useUiStore } from '@/stores/ui.store';
 
 const props = defineProps<{
   modelValue: boolean;
@@ -45,7 +47,21 @@ const selectedStoreIds = ref<string[]>([]);
 const mustChangePassword = ref(true);
 const localValidationError = ref<string | null>(null);
 
+const uiStore = useUiStore();
+const { xs } = useDisplay();
 const isEditMode = computed(() => props.user !== null);
+
+watch(
+  () => props.modelValue && xs.value,
+  (locked) => {
+    uiStore.setScrollLock('user-form-dialog', locked);
+  },
+  { immediate: true },
+);
+
+onBeforeUnmount(() => {
+  uiStore.setScrollLock('user-form-dialog', false);
+});
 
 const roleOptions = [
   UserRole.GESTOR,
@@ -186,6 +202,7 @@ function handleSubmit(): void {
 <template>
   <v-dialog
     :model-value="modelValue"
+    :fullscreen="xs"
     max-width="760"
     scrollable
     aria-labelledby="user-dialog-title"
@@ -243,6 +260,7 @@ function handleSubmit(): void {
                 v-model="cpf"
                 label="CPF"
                 placeholder="000.000.000-00"
+                inputmode="numeric"
                 :disabled="isEditMode || saving"
                 :hint="isEditMode ? 'CPF protegido apos o cadastro (LGPD)' : ''"
                 persistent-hint

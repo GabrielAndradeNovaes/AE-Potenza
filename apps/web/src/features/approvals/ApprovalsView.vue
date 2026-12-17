@@ -16,8 +16,9 @@ import {
   parseDecimalToCents,
 } from '@potenza/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
-import { computed, ref, watch } from 'vue';
+import { computed, onUnmounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
+import { useDisplay } from 'vuetify';
 import WebPushBanner from '@/features/notifications/WebPushBanner.vue';
 import { formatIsoDateBr } from '@/features/orders/order-status.meta';
 import { ApiError } from '@/services/api-client';
@@ -27,6 +28,7 @@ import { useScopeStore } from '@/stores/scope.store';
 import { useUiStore } from '@/stores/ui.store';
 
 const route = useRoute();
+const { xs, mdAndUp } = useDisplay();
 const queryClient = useQueryClient();
 const scopeStore = useScopeStore();
 const realtimeStore = useRealtimeStore();
@@ -51,6 +53,18 @@ const rejectTarget = ref<ApprovalItemDto | null>(null);
 const rejectNotes = ref('');
 const rejectError = ref<string | null>(null);
 const rejectIdempotencyKey = ref('');
+
+watch(
+  [approveTarget, rejectTarget],
+  ([a, r]) => {
+    uiStore.setScrollLock('approvals-decision-dialog', Boolean(a || r) && !mdAndUp.value);
+  },
+  { immediate: true },
+);
+
+onUnmounted(() => {
+  uiStore.setScrollLock('approvals-decision-dialog', false);
+});
 
 const queryParams = computed(() => ({
   page: page.value,
@@ -240,7 +254,7 @@ function formatDateTime(iso: string | null): string {
           <v-tab value="HISTORY" :prepend-icon="mdiHistory">Historico de Decisoes</v-tab>
         </v-tabs>
 
-        <div class="py-2" style="min-width: 260px">
+        <div class="py-2 approvals-search-wrap">
           <v-text-field
             v-model="search"
             label="Buscar O.S., veiculo, solicitante ou motivo"
@@ -362,7 +376,8 @@ function formatDateTime(iso: string | null): string {
               variant="outlined"
               color="error"
               :prepend-icon="mdiCancel"
-              class="potenza-touch-target"
+              class="potenza-touch-target text-none"
+              :class="{ 'flex-grow-1': !mdAndUp }"
               @click="openReject(item)"
             >
               Recusar
@@ -370,7 +385,8 @@ function formatDateTime(iso: string | null): string {
             <v-btn
               color="primary"
               :prepend-icon="mdiCheckCircleOutline"
-              class="potenza-touch-target"
+              class="potenza-touch-target text-none font-weight-semibold"
+              :class="{ 'flex-grow-1': !mdAndUp }"
               @click="openApprove(item)"
             >
               Aprovar Prazo
@@ -420,6 +436,7 @@ function formatDateTime(iso: string | null): string {
     <!-- Confirmacao de Aprovacao -->
     <v-dialog
       :model-value="approveTarget !== null"
+      :fullscreen="xs"
       max-width="480"
       aria-labelledby="approve-dialog-title"
       @update:model-value="if (!$event) approveTarget = null;"
@@ -478,6 +495,7 @@ function formatDateTime(iso: string | null): string {
     <!-- Modal de Recusa com Motivo Obrigatorio -->
     <v-dialog
       :model-value="rejectTarget !== null"
+      :fullscreen="xs"
       max-width="480"
       aria-labelledby="reject-dialog-title"
       @update:model-value="if (!$event) rejectTarget = null;"
@@ -544,5 +562,16 @@ function formatDateTime(iso: string | null): string {
 .approval-justification {
   background-color: #f8fafc;
   border: 1px solid #e2e8f0;
+}
+
+.approvals-search-wrap {
+  width: 100%;
+}
+
+@media (min-width: 600px) {
+  .approvals-search-wrap {
+    width: auto;
+    min-width: 260px;
+  }
 }
 </style>

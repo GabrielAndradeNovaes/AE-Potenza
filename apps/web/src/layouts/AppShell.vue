@@ -10,22 +10,27 @@ import {
   mdiShieldLockOutline,
   mdiStoreOutline,
   mdiTagOutline,
+  mdiUpdate,
   mdiWifi,
   mdiWifiOff,
 } from '@mdi/js';
 import { UserRole } from '@potenza/shared';
 import { useQueryClient } from '@tanstack/vue-query';
 import { computed, onUnmounted, ref, watch } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { useDisplay } from 'vuetify';
+import { useMobileResilience } from '@/composables/useMobileResilience';
 import { NAV_ITEMS, ROLE_META } from '@/config/navigation';
 import { ApiError } from '@/services/api-client';
 import { useAuthStore } from '@/stores/auth.store';
 import { useRealtimeStore } from '@/stores/realtime.store';
 import { ALL_SCOPE_VALUE, useScopeStore } from '@/stores/scope.store';
 import { useUiStore } from '@/stores/ui.store';
+import MobileBottomNav from './MobileBottomNav.vue';
+import MobileScopeSheet from './MobileScopeSheet.vue';
 
-const { lgAndUp, mdAndUp } = useDisplay();
+const { lgAndUp, mdAndUp, xs } = useDisplay();
+const route = useRoute();
 const router = useRouter();
 const queryClient = useQueryClient();
 const authStore = useAuthStore();
@@ -33,7 +38,11 @@ const scopeStore = useScopeStore();
 const uiStore = useUiStore();
 const realtimeStore = useRealtimeStore();
 
+const { isOnline, pwaUpdateAvailable, pwaUpdating, applyPwaUpdate, dismissPwaUpdate } =
+  useMobileResilience();
+
 const isGestor = computed(() => authStore.user?.role === UserRole.GESTOR);
+const mobileScopeSheetOpen = ref(false);
 
 const passwordDialogOpen = ref(false);
 const currentPassword = ref('');
@@ -61,6 +70,14 @@ watch(
   { immediate: true },
 );
 
+watch(
+  passwordDialogOpen,
+  (open) => {
+    uiStore.setScrollLock('voluntary-password-dialog', open && !mdAndUp.value);
+  },
+  { immediate: true },
+);
+
 watch(lgAndUp, (isDesktop) => {
   if (isDesktop && uiStore.mobileDrawerOpen) {
     uiStore.setMobileDrawer(false);
@@ -69,11 +86,48 @@ watch(lgAndUp, (isDesktop) => {
 
 onUnmounted(() => {
   uiStore.setScrollLock('mobile-nav-drawer', false);
+  uiStore.setScrollLock('voluntary-password-dialog', false);
 });
 
 const userRoleMeta = computed(() => {
   const role = authStore.user?.role;
   return role ? ROLE_META[role] : null;
+});
+
+const mobilePageTitle = computed(() => {
+  const byName: Record<string, string> = {
+    dashboard: 'Dashboard',
+    home: 'Visao Geral',
+    approvals: 'Aprovacoes',
+    orders: 'Ordens',
+    'orders-new': 'Agendar O.S.',
+    'board-geral': 'Patio Geral',
+    'board-insulfilm': 'Insulfilm',
+    tv: 'Modo TV',
+    commissions: 'Comissoes',
+    stores: 'Empresas',
+    vendors: 'Vendedores',
+    catalog: 'Catalogo',
+    users: 'Usuarios',
+    audit: 'Auditoria',
+  };
+  const key = typeof route.name === 'string' ? route.name : '';
+  return byName[key] ?? 'AE Potenza';
+});
+
+const mobileScopeChipLabel = computed(() => {
+  if (scopeStore.stores.length === 1 && scopeStore.stores[0]) {
+    return scopeStore.stores[0].name;
+  }
+  if (scopeStore.selectedStoreId !== ALL_SCOPE_VALUE) {
+    const store = scopeStore.stores.find((s) => s.id === scopeStore.selectedStoreId);
+    if (store) return store.name;
+  }
+  if (scopeStore.selectedBrandId !== ALL_SCOPE_VALUE) {
+    const brand = scopeStore.brands.find((b) => b.id === scopeStore.selectedBrandId);
+    if (brand) return brand.name;
+  }
+  return 'Todas';
 });
 
 const visibleOperationItems = computed(() => {
@@ -130,6 +184,8 @@ const selectedStoreModel = computed({
   set: (val: string) => scopeStore.setStore(val),
 });
 
+const isRealtimeLive = computed(() => isOnline.value && realtimeStore.status === 'connected');
+
 async function handleLogout(): Promise<void> {
   await authStore.logout();
   queryClient.clear();
@@ -142,6 +198,7 @@ function openPasswordDialog(): void {
   newPassword.value = '';
   confirmPassword.value = '';
   passwordError.value = null;
+  uiStore.setMobileDrawer(false);
   passwordDialogOpen.value = true;
 }
 
@@ -192,7 +249,7 @@ async function handleVoluntaryPasswordChange(): Promise<void> {
 
       <div class="pa-3">
         <div class="text-overline text-grey-lighten-1 px-3 mb-1">Operacao</div>
-        <v-list density="comfortable" nav class="pa-0">
+        <v-list density="comfortable" nav role="none" class="pa-0">
           <v-list-item
             v-for="item in visibleOperationItems"
             :key="item.id"
@@ -228,7 +285,7 @@ async function handleVoluntaryPasswordChange(): Promise<void> {
           <div class="text-overline text-grey-lighten-1 px-3 mt-5 mb-1">
             Gestao &amp; Governanca
           </div>
-          <v-list density="comfortable" nav class="pa-0">
+          <v-list density="comfortable" nav role="none" class="pa-0">
             <v-list-item
               v-for="item in visibleManagementItems"
               :key="item.id"
@@ -244,6 +301,37 @@ async function handleVoluntaryPasswordChange(): Promise<void> {
               <template v-if="item.sprintTag" #append>
                 <span class="nav-sprint-tag">{{ item.sprintTag }}</span>
               </template>
+            </v-list-item>
+          </v-list>
+        </template>
+
+        <!-- Acoes rapidas de conta no drawer mobile -->
+        <template v-if="!mdAndUp && authStore.user">
+          <div class="text-overline text-grey-lighten-1 px-3 mt-5 mb-1">Minha Conta</div>
+          <div class="px-3 pb-2 text-caption text-grey-lighten-1">
+            <div class="text-white font-weight-semibold text-truncate">
+              {{ authStore.user.fullName }}
+            </div>
+            <div class="text-truncate">{{ userRoleMeta?.label }}</div>
+          </div>
+          <v-list density="comfortable" nav role="none" class="pa-0">
+            <v-list-item
+              :prepend-icon="mdiKeyVariant"
+              class="text-white potenza-touch-target mb-1"
+              @click="openPasswordDialog"
+            >
+              <v-list-item-title class="text-body-2 font-weight-medium">
+                Alterar minha senha
+              </v-list-item-title>
+            </v-list-item>
+            <v-list-item
+              :prepend-icon="mdiLogoutVariant"
+              class="text-red-lighten-2 potenza-touch-target"
+              @click="handleLogout"
+            >
+              <v-list-item-title class="text-body-2 font-weight-medium">
+                Sair do sistema
+              </v-list-item-title>
             </v-list-item>
           </v-list>
         </template>
@@ -264,7 +352,13 @@ async function handleVoluntaryPasswordChange(): Promise<void> {
       </template>
     </v-navigation-drawer>
 
-    <v-app-bar flat color="surface" height="64" class="border-b" role="banner">
+    <v-app-bar
+      flat
+      color="surface"
+      :height="mdAndUp ? 64 : 56"
+      class="border-b potenza-app-bar"
+      role="banner"
+    >
       <v-btn
         v-if="!lgAndUp"
         :icon="mdiMenu"
@@ -274,8 +368,10 @@ async function handleVoluntaryPasswordChange(): Promise<void> {
         @click="uiStore.toggleMobileDrawer"
       />
 
-      <div class="d-flex align-center ga-3 ml-2 ml-lg-4 flex-shrink-0">
-        <span class="text-subtitle-1 font-weight-bold text-slate-900">AE Potenza</span>
+      <div class="d-flex align-center ga-2 ml-1 ml-lg-4 min-w-0">
+        <span class="text-subtitle-1 font-weight-bold text-slate-900 text-truncate">
+          {{ mdAndUp ? 'AE Potenza' : mobilePageTitle }}
+        </span>
       </div>
 
       <v-spacer />
@@ -306,26 +402,47 @@ async function handleVoluntaryPasswordChange(): Promise<void> {
         />
       </div>
 
-      <div class="d-flex align-center ga-2 mr-1 mr-sm-2">
+      <!-- Chip compacto de escopo no Mobile (< 960px) abrindo Bottom Sheet -->
+      <v-btn
+        v-if="!mdAndUp && scopeStore.stores.length > 0"
+        variant="outlined"
+        color="secondary"
+        size="small"
+        :prepend-icon="mdiStoreOutline"
+        class="mr-1 text-none mobile-scope-chip"
+        :aria-label="`Filtrar loja ativa: ${mobileScopeChipLabel}`"
+        @click="mobileScopeSheetOpen = true"
+      >
+        <span class="mobile-scope-chip-text">{{ mobileScopeChipLabel }}</span>
+      </v-btn>
+
+      <div class="d-flex align-center ga-1 ga-sm-2 mr-1 mr-sm-2">
+        <!-- Desktop: chip completo de status realtime -->
         <v-chip
           v-if="mdAndUp"
           size="x-small"
-          :color="realtimeStore.status === 'connected' ? 'success' : 'warning'"
-          :prepend-icon="realtimeStore.status === 'connected' ? mdiWifi : mdiWifiOff"
+          :color="isRealtimeLive ? 'success' : 'warning'"
+          :prepend-icon="isRealtimeLive ? mdiWifi : mdiWifiOff"
           variant="tonal"
           class="font-weight-semibold"
         >
-          {{ realtimeStore.status === 'connected' ? 'Ao vivo' : 'Reconectando' }}
+          {{ !isOnline ? 'Offline' : isRealtimeLive ? 'Ao vivo' : 'Reconectando' }}
         </v-chip>
 
-        <v-btn
-          v-if="isGestor"
-          to="/approvals"
-          variant="text"
-          icon
-          class="potenza-touch-target"
-          :aria-label="`Inbox de aprovacoes pendentes (${realtimeStore.pendingApprovalsCount})`"
+        <!-- Mobile: indicador compacto sem sobreposicao -->
+        <span
+          v-else
+          class="mobile-conn-indicator"
+          :class="isRealtimeLive ? 'is-live' : 'is-offline'"
+          role="status"
+          :aria-label="
+            !isOnline ? 'Offline' : isRealtimeLive ? 'Conectado ao vivo' : 'Reconectando'
+          "
         >
+          <v-icon :icon="isRealtimeLive ? mdiWifi : mdiWifiOff" size="16" aria-hidden="true" />
+        </span>
+
+        <v-btn v-if="isGestor" to="/approvals" variant="text" icon class="potenza-touch-target">
           <v-badge
             :content="realtimeStore.pendingApprovalsCount"
             :model-value="realtimeStore.pendingApprovalsCount > 0"
@@ -333,17 +450,20 @@ async function handleVoluntaryPasswordChange(): Promise<void> {
           >
             <v-icon :icon="mdiBellAlertOutline" size="22" aria-hidden="true" />
           </v-badge>
+          <span class="sr-only">
+            Inbox de aprovacoes pendentes ({{ realtimeStore.pendingApprovalsCount }})
+          </span>
         </v-btn>
       </div>
 
-      <!-- Menu do colaborador autenticado -->
-      <v-menu v-if="authStore.user" location="bottom end">
+      <!-- Menu do colaborador autenticado (Desktop/Tablet) -->
+      <v-menu v-if="mdAndUp && authStore.user" location="bottom end">
         <template #activator="{ props }">
           <v-btn
             v-bind="props"
             variant="text"
             class="mr-2 mr-sm-4 text-none potenza-touch-target"
-            aria-label="Menu da conta do usuario"
+            title="Menu da conta do usuario"
           >
             <v-icon :icon="mdiAccountCircleOutline" class="mr-2" size="22" aria-hidden="true" />
             <div class="d-none d-sm-flex flex-column align-start text-left mr-1">
@@ -392,51 +512,74 @@ async function handleVoluntaryPasswordChange(): Promise<void> {
     </v-app-bar>
 
     <v-main id="main-content" tabindex="-1">
-      <!-- Barra secundaria responsiva de Bandeira/Loja no mobile (evita sobreposicao na Topbar) -->
+      <!-- Banner discreto de queda de rede (4G/Wi-Fi na oficina) -->
       <div
-        v-if="!mdAndUp && scopeStore.stores.length > 0"
-        class="mobile-scope-bar bg-surface border-b px-4 py-3"
-        role="region"
-        aria-label="Seletores de escopo de bandeira e concessionaria"
+        v-if="!isOnline"
+        class="offline-banner px-4 py-2 d-flex align-center justify-center ga-2 text-caption font-weight-semibold"
+        role="status"
+        aria-live="assertive"
       >
-        <v-row dense>
-          <v-col cols="6">
-            <v-select
-              v-model="selectedBrandModel"
-              :items="brandSelectItems"
-              :disabled="scopeStore.brands.length <= 1"
-              label="Bandeira"
-              density="compact"
-              hide-details
-              variant="outlined"
-            />
-          </v-col>
-          <v-col cols="6">
-            <v-select
-              v-model="selectedStoreModel"
-              :items="storeSelectItems"
-              :disabled="scopeStore.isSingleStore"
-              label="Concessionaria"
-              density="compact"
-              hide-details
-              variant="outlined"
-            />
-          </v-col>
-        </v-row>
+        <v-icon :icon="mdiWifiOff" size="16" aria-hidden="true" />
+        <span>Sem conexao com a internet — reconectando automaticamente</span>
       </div>
 
-      <v-container fluid class="pa-4 pa-md-6">
+      <!-- Banner discreto de atualizacao segura do PWA (nao interrompe formularios) -->
+      <div
+        v-if="pwaUpdateAvailable"
+        class="pwa-update-banner px-4 py-2 d-flex flex-wrap align-center justify-space-between ga-2"
+        role="status"
+        aria-live="polite"
+      >
+        <div class="d-flex align-center ga-2 text-caption font-weight-semibold">
+          <v-icon :icon="mdiUpdate" size="18" aria-hidden="true" />
+          <span>Nova versao do app disponivel</span>
+        </div>
+        <div class="d-flex align-center ga-2">
+          <v-btn
+            size="x-small"
+            variant="text"
+            color="white"
+            class="text-none"
+            @click="dismissPwaUpdate"
+          >
+            Depois
+          </v-btn>
+          <v-btn
+            size="x-small"
+            color="primary"
+            variant="flat"
+            :loading="pwaUpdating"
+            class="text-none"
+            @click="applyPwaUpdate"
+          >
+            Atualizar
+          </v-btn>
+        </div>
+      </div>
+
+      <v-container
+        fluid
+        class="pa-3 pa-sm-4 pa-md-6"
+        :class="{ 'potenza-mobile-main-pad': !mdAndUp }"
+      >
         <slot />
       </v-container>
     </v-main>
 
+    <!-- Navegacao inferior estilo App Nativo exclusiva para Mobile (< 960px) -->
+    <MobileBottomNav v-if="!mdAndUp" />
+
+    <!-- Bottom Sheet de selecao de Bandeira/Loja no Mobile -->
+    <MobileScopeSheet v-model="mobileScopeSheetOpen" />
+
     <!-- Dialogo de alteracao voluntaria de senha -->
     <v-dialog
       v-model="passwordDialogOpen"
+      :fullscreen="xs"
       max-width="460"
       aria-labelledby="voluntary-password-title"
     >
-      <v-card class="pa-6">
+      <v-card class="pa-6 potenza-drawer-scroll">
         <h2 id="voluntary-password-title" class="text-h6 font-weight-bold mb-1">
           Alterar minha senha
         </h2>
@@ -448,9 +591,11 @@ async function handleVoluntaryPasswordChange(): Promise<void> {
           {{ passwordError }}
         </v-alert>
 
-        <v-form @submit.prevent="handleVoluntaryPasswordChange">
+        <v-form method="post" @submit.prevent="handleVoluntaryPasswordChange">
           <v-text-field
+            id="potenza-voluntary-current-password"
             v-model="currentPassword"
+            name="current-password"
             label="Senha atual"
             type="password"
             autocomplete="current-password"
@@ -458,7 +603,9 @@ async function handleVoluntaryPasswordChange(): Promise<void> {
             class="mb-2"
           />
           <v-text-field
+            id="potenza-voluntary-new-password"
             v-model="newPassword"
+            name="new-password"
             label="Nova senha"
             type="password"
             autocomplete="new-password"
@@ -466,7 +613,9 @@ async function handleVoluntaryPasswordChange(): Promise<void> {
             class="mb-2"
           />
           <v-text-field
+            id="potenza-voluntary-confirm-password"
             v-model="confirmPassword"
+            name="confirm-password"
             label="Confirmar nova senha"
             type="password"
             autocomplete="new-password"
@@ -475,10 +624,20 @@ async function handleVoluntaryPasswordChange(): Promise<void> {
           />
 
           <div class="d-flex justify-end ga-2">
-            <v-btn variant="outlined" color="secondary" @click="passwordDialogOpen = false">
+            <v-btn
+              variant="outlined"
+              color="secondary"
+              class="potenza-touch-target"
+              @click="passwordDialogOpen = false"
+            >
               Cancelar
             </v-btn>
-            <v-btn type="submit" color="primary" :loading="passwordSaving">
+            <v-btn
+              type="submit"
+              color="primary"
+              :loading="passwordSaving"
+              class="potenza-touch-target"
+            >
               Salvar nova senha
             </v-btn>
           </div>
@@ -491,7 +650,7 @@ async function handleVoluntaryPasswordChange(): Promise<void> {
       v-model="uiStore.snackbar.visible"
       :color="uiStore.snackbar.tone"
       timeout="4500"
-      location="bottom right"
+      :location="mdAndUp ? 'bottom right' : 'top center'"
     >
       <div class="d-flex align-center ga-2" role="status" aria-live="polite">
         <v-icon :icon="uiStore.snackbar.icon" size="20" aria-hidden="true" />
@@ -505,8 +664,56 @@ async function handleVoluntaryPasswordChange(): Promise<void> {
 </template>
 
 <style scoped>
+.potenza-app-bar {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
 .scope-select {
   width: 196px;
+}
+
+.mobile-scope-chip {
+  min-height: 44px;
+  max-width: 128px;
+  padding-inline: 8px;
+}
+
+.mobile-scope-chip-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 82px;
+  display: inline-block;
+}
+
+.mobile-conn-indicator {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 9999px;
+}
+
+.mobile-conn-indicator.is-live {
+  background-color: #dcfce7;
+  color: #047857;
+}
+
+.mobile-conn-indicator.is-offline {
+  background-color: #fef3c7;
+  color: #b45309;
+}
+
+.offline-banner {
+  background-color: #7c2d12;
+  color: #ffffff;
+}
+
+.pwa-update-banner {
+  background-color: #0f172a;
+  color: #f8fafc;
+  border-bottom: 1px solid #1e293b;
 }
 
 .nav-sprint-tag {

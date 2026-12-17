@@ -5,8 +5,10 @@ import {
   mdiCancel,
   mdiCashLock,
   mdiCheckCircleOutline,
+  mdiClose,
   mdiCogOutline,
   mdiDownloadOutline,
+  mdiFilterVariant,
   mdiMagnify,
   mdiPencilOutline,
   mdiPercentOutline,
@@ -23,7 +25,8 @@ import {
   VendorRoleType,
 } from '@potenza/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
-import { computed, ref, watch } from 'vue';
+import { computed, onUnmounted, ref, watch } from 'vue';
+import { useDisplay } from 'vuetify';
 import { ApiError } from '@/services/api-client';
 import {
   createVendorApi,
@@ -38,10 +41,23 @@ import { useUiStore } from '@/stores/ui.store';
 import VendorFormDialog from './VendorFormDialog.vue';
 import VendorImportDialog from './VendorImportDialog.vue';
 
+const { mdAndUp } = useDisplay();
 const queryClient = useQueryClient();
 const authStore = useAuthStore();
 const scopeStore = useScopeStore();
 const uiStore = useUiStore();
+
+const mobileFiltersOpen = ref(false);
+watch(
+  mobileFiltersOpen,
+  (open) => {
+    uiStore.setScrollLock('vendors-mobile-filters', open);
+  },
+  { immediate: true },
+);
+onUnmounted(() => {
+  uiStore.setScrollLock('vendors-mobile-filters', false);
+});
 
 const page = ref(1);
 const pageSize = ref(20);
@@ -54,6 +70,13 @@ const editingVendor = ref<VendorListItemDto | null>(null);
 const formError = ref<string | null>(null);
 const importDialogOpen = ref(false);
 const exporting = ref(false);
+
+const activeFiltersCount = computed(() => {
+  let count = 0;
+  if (roleTypeFilter.value) count += 1;
+  if (statusFilter.value !== 'all') count += 1;
+  return count;
+});
 
 const roleFilterItems = [
   { title: 'Todas as categorias', value: '' },
@@ -219,7 +242,7 @@ async function handleImported(): Promise<void> {
       </div>
     </div>
 
-    <v-card class="pa-4 mb-5">
+    <v-card v-if="mdAndUp" class="pa-4 mb-5">
       <v-row dense align="center">
         <v-col cols="12" md="5">
           <v-text-field
@@ -263,6 +286,36 @@ async function handleImported(): Promise<void> {
       </v-row>
     </v-card>
 
+    <div v-else class="d-flex align-center ga-2 mb-4">
+      <v-text-field
+        v-model="search"
+        label="Buscar vendedor ou Pix"
+        :prepend-inner-icon="mdiMagnify"
+        density="compact"
+        hide-details
+        clearable
+        class="flex-grow-1"
+      />
+      <v-btn
+        variant="outlined"
+        color="secondary"
+        :prepend-icon="mdiFilterVariant"
+        class="potenza-touch-target text-none"
+        @click="mobileFiltersOpen = true"
+      >
+        Filtros
+        <v-chip
+          v-if="activeFiltersCount > 0"
+          size="x-small"
+          color="primary"
+          variant="flat"
+          class="ml-1 tabular-nums font-weight-bold"
+        >
+          {{ activeFiltersCount }}
+        </v-chip>
+      </v-btn>
+    </div>
+
     <v-alert
       v-if="isError"
       type="error"
@@ -277,7 +330,68 @@ async function handleImported(): Promise<void> {
     <v-card>
       <v-progress-linear v-if="isLoading" indeterminate color="primary" height="3" />
 
-      <div class="table-responsive">
+      <!-- Mobile (< 960px): Cards estruturados -->
+      <div v-if="!mdAndUp" class="pa-3">
+        <div
+          v-if="!isLoading && (data?.data.length ?? 0) === 0"
+          class="py-8 text-center text-body-2 text-medium-emphasis"
+        >
+          Nenhum vendedor encontrado para os filtros aplicados.
+        </div>
+        <div v-else class="d-flex flex-column ga-3">
+          <article v-for="item in data?.data ?? []" :key="item.id" class="potenza-card pa-4">
+            <div class="d-flex align-start justify-space-between ga-2 mb-2">
+              <div class="min-w-0">
+                <div class="text-subtitle-2 font-weight-bold">{{ item.name }}</div>
+                <div class="text-caption text-medium-emphasis tabular-nums">
+                  {{ item.pixKeyType }} · {{ item.pixMasked }}
+                </div>
+              </div>
+              <v-chip
+                size="x-small"
+                :color="item.isActive ? 'success' : 'error'"
+                :prepend-icon="item.isActive ? mdiCheckCircleOutline : mdiCancel"
+                variant="tonal"
+              >
+                {{ item.isActive ? 'Ativo' : 'Inativo' }}
+              </v-chip>
+            </div>
+            <div class="d-flex flex-wrap ga-2 mb-3">
+              <v-chip size="x-small" color="secondary" variant="tonal">{{ item.roleType }}</v-chip>
+              <v-chip size="x-small" color="primary" variant="tonal" class="tabular-nums">
+                {{ item.commissionRuleLabel }}
+              </v-chip>
+              <v-chip size="x-small" variant="outlined" color="secondary">
+                {{ item.allStores ? 'Todas as Lojas' : `${item.stores.length} loja(s)` }}
+              </v-chip>
+            </div>
+            <div class="d-flex ga-2 pt-2 border-t">
+              <v-btn
+                variant="outlined"
+                color="secondary"
+                size="small"
+                :prepend-icon="mdiPencilOutline"
+                class="flex-grow-1 potenza-touch-target text-none"
+                @click="openEdit(item)"
+              >
+                Editar
+              </v-btn>
+              <v-btn
+                variant="outlined"
+                :color="item.isActive ? 'error' : 'success'"
+                size="small"
+                :prepend-icon="mdiPower"
+                class="potenza-touch-target text-none"
+                @click="statusMutation.mutate({ id: item.id, isActive: !item.isActive })"
+              >
+                {{ item.isActive ? 'Desativar' : 'Ativar' }}
+              </v-btn>
+            </div>
+          </article>
+        </div>
+      </div>
+
+      <div v-else class="table-responsive">
         <v-table density="comfortable">
           <thead>
             <tr>
@@ -416,6 +530,56 @@ async function handleImported(): Promise<void> {
         />
       </div>
     </v-card>
+
+    <v-dialog
+      v-model="mobileFiltersOpen"
+      transition="dialog-bottom-transition"
+      content-class="mobile-sheet-position"
+      aria-labelledby="vendors-mobile-filters-title"
+    >
+      <v-card class="potenza-bottom-sheet-card potenza-drawer-scroll">
+        <div class="d-flex align-center justify-space-between px-5 py-4 border-b">
+          <h2 id="vendors-mobile-filters-title" class="text-subtitle-1 font-weight-bold mb-0">
+            Filtrar Vendedores
+          </h2>
+          <v-btn
+            :icon="mdiClose"
+            variant="text"
+            size="small"
+            aria-label="Fechar filtros"
+            class="potenza-touch-target"
+            @click="mobileFiltersOpen = false"
+          />
+        </div>
+        <v-card-text class="pa-5">
+          <v-select
+            v-model="roleTypeFilter"
+            :items="roleFilterItems"
+            label="Categoria"
+            class="mb-3"
+          />
+          <v-select v-model="statusFilter" :items="statusFilterItems" label="Status" />
+        </v-card-text>
+        <v-divider />
+        <div class="d-flex justify-space-between ga-2 px-5 py-3">
+          <v-btn
+            variant="text"
+            color="secondary"
+            class="potenza-touch-target text-none"
+            @click="((roleTypeFilter = ''), (statusFilter = 'all'))"
+          >
+            Limpar
+          </v-btn>
+          <v-btn
+            color="primary"
+            class="potenza-touch-target text-none"
+            @click="mobileFiltersOpen = false"
+          >
+            Aplicar
+          </v-btn>
+        </div>
+      </v-card>
+    </v-dialog>
 
     <VendorFormDialog
       v-model="formDialogOpen"

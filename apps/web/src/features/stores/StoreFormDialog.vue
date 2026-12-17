@@ -14,7 +14,9 @@ import {
   formatCnpj,
   isValidCnpj,
 } from '@potenza/shared';
-import { computed, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { useDisplay } from 'vuetify';
+import { useUiStore } from '@/stores/ui.store';
 
 const props = defineProps<{
   modelValue: boolean;
@@ -30,7 +32,21 @@ const emit = defineEmits<{
   update: [id: string, payload: UpdateStorePayload];
 }>();
 
+const uiStore = useUiStore();
+const { xs } = useDisplay();
 const isEditMode = computed(() => props.store !== null);
+
+watch(
+  () => props.modelValue && xs.value,
+  (locked) => {
+    uiStore.setScrollLock('store-form-dialog', locked);
+  },
+  { immediate: true },
+);
+
+onBeforeUnmount(() => {
+  uiStore.setScrollLock('store-form-dialog', false);
+});
 
 const createNewBrand = ref(false);
 const brandId = ref('');
@@ -161,6 +177,7 @@ function handleSubmit(): void {
 <template>
   <v-dialog
     :model-value="modelValue"
+    :fullscreen="xs"
     max-width="720"
     scrollable
     aria-labelledby="store-dialog-title"
@@ -296,6 +313,7 @@ function handleSubmit(): void {
                 v-model="cnpj"
                 label="CNPJ"
                 placeholder="00.000.000/0001-00"
+                inputmode="numeric"
                 hint="Validado automaticamente pelo algoritmo Modulo 11"
                 persistent-hint
                 :disabled="saving"
@@ -332,6 +350,8 @@ function handleSubmit(): void {
               <v-text-field
                 v-model="phone"
                 label="Telefone / Contato Fiscal"
+                type="tel"
+                inputmode="tel"
                 placeholder="(21) 3333-4444"
                 :disabled="saving"
               />

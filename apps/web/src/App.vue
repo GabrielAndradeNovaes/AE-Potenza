@@ -15,7 +15,7 @@ const isAuthLayout = computed(() => route.meta.layout === 'auth');
   <div
     v-if="!authStore.initialized"
     class="d-flex align-center justify-center"
-    style="min-height: 100vh; background-color: #f8fafc"
+    style="min-height: 100vh; min-height: 100dvh; background-color: #f8fafc"
     role="status"
     aria-live="polite"
   >

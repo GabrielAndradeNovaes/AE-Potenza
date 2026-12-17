@@ -17,7 +17,9 @@ import {
   VendorRoleType,
   detectPixKeyType,
 } from '@potenza/shared';
-import { computed, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { useDisplay } from 'vuetify';
+import { useUiStore } from '@/stores/ui.store';
 
 const props = defineProps<{
   modelValue: boolean;
@@ -45,7 +47,21 @@ const allStores = ref(false);
 const selectedStoreIds = ref<string[]>([]);
 const localError = ref<string | null>(null);
 
+const uiStore = useUiStore();
+const { xs } = useDisplay();
 const isEditMode = computed(() => props.vendor !== null);
+
+watch(
+  () => props.modelValue && xs.value,
+  (locked) => {
+    uiStore.setScrollLock('vendor-form-dialog', locked);
+  },
+  { immediate: true },
+);
+
+onBeforeUnmount(() => {
+  uiStore.setScrollLock('vendor-form-dialog', false);
+});
 
 const roleOptions = [
   { title: 'AC (Acessorios)', value: VendorRoleType.AC },
@@ -187,6 +203,7 @@ function handleSubmit(): void {
 <template>
   <v-dialog
     :model-value="modelValue"
+    :fullscreen="xs"
     max-width="720"
     scrollable
     aria-labelledby="vendor-dialog-title"
@@ -260,6 +277,15 @@ function handleSubmit(): void {
                 v-model="pixKey"
                 label="Chave Pix"
                 placeholder="CPF, CNPJ, e-mail, telefone ou EVP"
+                :inputmode="
+                  pixKeyType === PixKeyType.CPF || pixKeyType === PixKeyType.CNPJ
+                    ? 'numeric'
+                    : pixKeyType === PixKeyType.PHONE
+                      ? 'tel'
+                      : pixKeyType === PixKeyType.EMAIL
+                        ? 'email'
+                        : 'text'
+                "
                 required
                 :disabled="saving"
                 @blur="handlePixBlur"
@@ -279,6 +305,7 @@ function handleSubmit(): void {
                 v-model="commissionRatePct"
                 label="Percentual Personalizado (%)"
                 placeholder="Ex.: 6.50"
+                inputmode="decimal"
                 hint="Aplicado sobre valor bruto em vendas (0% em cortesia)"
                 persistent-hint
                 required
@@ -290,6 +317,7 @@ function handleSubmit(): void {
                 v-model="commissionFixedAmount"
                 label="Valor Fixo por O.S. (R$)"
                 placeholder="Ex.: 120.00"
+                inputmode="decimal"
                 hint="Valor fixo por O.S. concluida de venda (0 em cortesia)"
                 persistent-hint
                 required

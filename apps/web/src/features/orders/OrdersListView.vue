@@ -3,9 +3,12 @@ import {
   mdiAlertCircleOutline,
   mdiCallSplit,
   mdiCashMultiple,
+  mdiChevronRight,
+  mdiClose,
   mdiDomain,
   mdiDownloadOutline,
   mdiFilePdfBox,
+  mdiFilterVariant,
   mdiGiftOutline,
   mdiMagnify,
   mdiPencilOutline,
@@ -22,7 +25,8 @@ import {
   parseDecimalToCents,
 } from '@potenza/shared';
 import { useQuery } from '@tanstack/vue-query';
-import { computed, ref, watch } from 'vue';
+import { computed, onUnmounted, ref, watch } from 'vue';
+import { useDisplay } from 'vuetify';
 import { ApiError } from '@/services/api-client';
 import { exportOrdersCsvApi, exportOrdersPdfApi, listOrdersApi } from '@/services/orders.api';
 import { useAuthStore } from '@/stores/auth.store';
@@ -31,9 +35,24 @@ import { useUiStore } from '@/stores/ui.store';
 import OrderDetailDrawer from './OrderDetailDrawer.vue';
 import { ORDER_STATUS_META, formatIsoDateBr } from './order-status.meta';
 
+const { mdAndUp } = useDisplay();
 const authStore = useAuthStore();
 const scopeStore = useScopeStore();
 const uiStore = useUiStore();
+
+const mobileFiltersOpen = ref(false);
+
+watch(
+  mobileFiltersOpen,
+  (open) => {
+    uiStore.setScrollLock('orders-mobile-filters', open);
+  },
+  { immediate: true },
+);
+
+onUnmounted(() => {
+  uiStore.setScrollLock('orders-mobile-filters', false);
+});
 
 const isGestor = computed(() => authStore.user?.role === UserRole.GESTOR);
 
@@ -60,6 +79,24 @@ const endDate = ref('');
 const selectedOrderId = ref<string | null>(null);
 const exportingCsv = ref(false);
 const exportingPdf = ref(false);
+
+const activeFiltersCount = computed(() => {
+  let count = 0;
+  if (categoryFilter.value) count += 1;
+  if (statusFilter.value) count += 1;
+  if (typeFilter.value) count += 1;
+  if (startDate.value) count += 1;
+  if (endDate.value) count += 1;
+  return count;
+});
+
+function clearMobileFilters(): void {
+  categoryFilter.value = '';
+  statusFilter.value = '';
+  typeFilter.value = '';
+  startDate.value = '';
+  endDate.value = '';
+}
 
 const headers = [
   { title: 'Loja / Bandeira', key: 'storeName', sortable: false },
@@ -334,8 +371,8 @@ function formatMoney(val: string | undefined): string {
       </v-col>
     </v-row>
 
-    <!-- Filtros combinaveis -->
-    <v-card class="pa-4 mb-5">
+    <!-- Filtros combinaveis (Desktop inline / Mobile busca + Bottom Sheet de filtros) -->
+    <v-card v-if="mdAndUp" class="pa-4 mb-5">
       <v-row dense align="center">
         <v-col cols="12" md="4">
           <v-text-field
@@ -420,6 +457,36 @@ function formatMoney(val: string | undefined): string {
       </v-row>
     </v-card>
 
+    <div v-else class="d-flex align-center ga-2 mb-4">
+      <v-text-field
+        v-model="search"
+        label="Buscar O.S., veiculo ou placa"
+        :prepend-inner-icon="mdiMagnify"
+        density="compact"
+        hide-details
+        clearable
+        class="flex-grow-1"
+      />
+      <v-btn
+        variant="outlined"
+        color="secondary"
+        :prepend-icon="mdiFilterVariant"
+        class="potenza-touch-target text-none"
+        @click="mobileFiltersOpen = true"
+      >
+        Filtros
+        <v-chip
+          v-if="activeFiltersCount > 0"
+          size="x-small"
+          color="primary"
+          variant="flat"
+          class="ml-1 tabular-nums font-weight-bold"
+        >
+          {{ activeFiltersCount }}
+        </v-chip>
+      </v-btn>
+    </div>
+
     <v-alert
       v-if="isError"
       type="error"
@@ -431,8 +498,103 @@ function formatMoney(val: string | undefined): string {
       {{ error instanceof ApiError ? error.detail : 'Erro ao carregar Ordens de Servico.' }}
     </v-alert>
 
-    <!-- Tabela Enxuta 7 Colunas (v-data-table-server) -->
-    <v-card>
+    <!-- MOBILE (< 960px): Lista estruturada de cards escaneaveis -->
+    <div v-if="!mdAndUp">
+      <v-progress-linear v-if="isLoading" indeterminate color="primary" height="3" class="mb-3" />
+
+      <div
+        v-if="!isLoading && (data?.data.length ?? 0) === 0"
+        class="potenza-card pa-8 text-center text-body-2 text-medium-emphasis"
+      >
+        Nenhuma Ordem de Servico encontrada para os filtros aplicados.
+      </div>
+
+      <div v-else class="d-flex flex-column ga-3">
+        <v-card
+          v-for="item in data?.data ?? []"
+          :key="item.id"
+          class="pa-4 mobile-order-card"
+          role="button"
+          tabindex="0"
+          @click="selectedOrderId = item.id"
+          @keydown.enter="selectedOrderId = item.id"
+        >
+          <div class="d-flex align-center justify-space-between ga-2 mb-2">
+            <div class="d-flex align-center ga-2 min-w-0">
+              <span class="text-subtitle-2 font-weight-bold tabular-nums">
+                #{{ item.orderNumber }}
+              </span>
+              <v-icon
+                v-if="item.orderGroupId"
+                :icon="mdiCallSplit"
+                size="14"
+                color="info"
+                aria-label="O.S. vinculada por split"
+              />
+              <v-chip size="x-small" variant="outlined" color="secondary">
+                {{ item.storeName }}
+              </v-chip>
+            </div>
+            <v-chip
+              size="x-small"
+              :color="ORDER_STATUS_META[item.status].color"
+              :prepend-icon="ORDER_STATUS_META[item.status].icon"
+              variant="tonal"
+              class="font-weight-semibold"
+            >
+              {{ ORDER_STATUS_META[item.status].label }}
+            </v-chip>
+          </div>
+
+          <div class="text-body-2 font-weight-bold mb-1">
+            {{ item.vehicleModel }}
+            <span
+              v-if="item.vehiclePlate || item.vehicleChassis"
+              class="text-caption text-medium-emphasis font-weight-regular tabular-nums"
+            >
+              · {{ item.vehiclePlate || item.vehicleChassis }}
+            </span>
+          </div>
+
+          <div class="text-caption text-medium-emphasis mb-2 text-truncate">
+            {{ item.items.map((i) => i.serviceName).join(' + ') }}
+          </div>
+
+          <div class="d-flex align-center justify-space-between ga-2 pt-2 border-t text-caption">
+            <div class="tabular-nums">
+              <span>{{ formatIsoDateBr(item.deliveryDate) }} {{ item.deliveryTime }}</span>
+              <span v-if="item.isUrgent" class="text-warning font-weight-bold"> · &lt;36h</span>
+            </div>
+            <div class="d-flex align-center ga-2">
+              <v-chip
+                size="x-small"
+                :color="item.orderType === OrderType.CORTESIA ? 'warning' : 'secondary'"
+                variant="outlined"
+              >
+                {{ item.orderType }}
+              </v-chip>
+              <strong v-if="item.grossAmount !== undefined" class="text-body-2 tabular-nums">
+                {{ formatMoney(item.grossAmount) }}
+              </strong>
+              <v-icon :icon="mdiChevronRight" size="18" color="secondary" aria-hidden="true" />
+            </div>
+          </div>
+        </v-card>
+      </div>
+
+      <div v-if="(data?.meta.totalPages ?? 1) > 1" class="d-flex justify-center mt-4">
+        <v-pagination
+          v-model="page"
+          :length="data?.meta.totalPages ?? 1"
+          :total-visible="5"
+          density="compact"
+          active-color="primary"
+        />
+      </div>
+    </div>
+
+    <!-- DESKTOP (>= 960px): Tabela Enxuta 7 Colunas (v-data-table-server) -->
+    <v-card v-else>
       <v-data-table-server
         v-model:items-per-page="pageSize"
         v-model:page="page"
@@ -526,6 +688,90 @@ function formatMoney(val: string | undefined): string {
       </v-data-table-server>
     </v-card>
 
+    <!-- Bottom Sheet de Filtros Mobile -->
+    <v-dialog
+      v-model="mobileFiltersOpen"
+      transition="dialog-bottom-transition"
+      content-class="mobile-sheet-position"
+      aria-labelledby="orders-mobile-filters-title"
+    >
+      <v-card class="potenza-bottom-sheet-card potenza-drawer-scroll">
+        <div class="d-flex align-center justify-space-between px-5 py-4 border-b">
+          <h2 id="orders-mobile-filters-title" class="text-subtitle-1 font-weight-bold mb-0">
+            Filtrar Ordens de Servico
+          </h2>
+          <v-btn
+            :icon="mdiClose"
+            variant="text"
+            size="small"
+            aria-label="Fechar filtros"
+            class="potenza-touch-target"
+            @click="mobileFiltersOpen = false"
+          />
+        </div>
+        <v-card-text class="pa-5">
+          <v-select
+            v-model="categoryFilter"
+            :items="[
+              { title: 'Todas as filas', value: '' },
+              { title: 'GERAL', value: ServiceCategory.GERAL },
+              { title: 'INSULFILM', value: ServiceCategory.INSULFILM },
+            ]"
+            label="Fila Operacional"
+            class="mb-3"
+          />
+          <v-select
+            v-model="typeFilter"
+            :items="[
+              { title: 'Todos os tipos', value: '' },
+              { title: 'VENDA', value: OrderType.VENDA },
+              { title: 'CORTESIA', value: OrderType.CORTESIA },
+            ]"
+            label="Tipo"
+            class="mb-3"
+          />
+          <v-select
+            v-model="statusFilter"
+            :items="[
+              { title: 'Todos os status', value: '' },
+              ...Object.values(OrderStatus).map((st) => ({
+                title: ORDER_STATUS_META[st].label,
+                value: st,
+              })),
+            ]"
+            label="Status"
+            class="mb-3"
+          />
+          <v-row dense>
+            <v-col cols="6">
+              <v-text-field v-model="startDate" label="Data inicial" type="date" />
+            </v-col>
+            <v-col cols="6">
+              <v-text-field v-model="endDate" label="Data final" type="date" />
+            </v-col>
+          </v-row>
+        </v-card-text>
+        <v-divider />
+        <div class="d-flex justify-space-between ga-2 px-5 py-3">
+          <v-btn
+            variant="text"
+            color="secondary"
+            class="potenza-touch-target text-none"
+            @click="clearMobileFilters"
+          >
+            Limpar
+          </v-btn>
+          <v-btn
+            color="primary"
+            class="potenza-touch-target text-none"
+            @click="mobileFiltersOpen = false"
+          >
+            Aplicar
+          </v-btn>
+        </div>
+      </v-card>
+    </v-dialog>
+
     <OrderDetailDrawer
       :order-id="selectedOrderId"
       @close="selectedOrderId = null"
@@ -536,6 +782,10 @@ function formatMoney(val: string | undefined): string {
 
 <style scoped>
 .orders-table :deep(tbody tr) {
+  cursor: pointer;
+}
+
+.mobile-order-card {
   cursor: pointer;
 }
 </style>

@@ -6,6 +6,7 @@ import {
   mdiCheckCircleOutline,
   mdiClose,
   mdiContentSaveOutline,
+  mdiFilterVariant,
   mdiMagnify,
   mdiPencilOutline,
   mdiPlus,
@@ -22,7 +23,8 @@ import {
   parseDecimalToCents,
 } from '@potenza/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
-import { computed, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { useDisplay } from 'vuetify';
 import { ApiError } from '@/services/api-client';
 import {
   createCatalogServiceApi,
@@ -34,12 +36,25 @@ import { useUiStore } from '@/stores/ui.store';
 
 const queryClient = useQueryClient();
 const uiStore = useUiStore();
+const { mdAndUp, xs } = useDisplay();
 
 const page = ref(1);
 const pageSize = ref(50);
 const search = ref('');
 const categoryFilter = ref<ServiceCategory | ''>('');
 const activeFilter = ref<'all' | 'true' | 'false'>('all');
+const mobileFiltersOpen = ref(false);
+
+const activeFiltersCount = computed(() => {
+  let count = 0;
+  if (categoryFilter.value) count += 1;
+  if (activeFilter.value !== 'all') count += 1;
+  return count;
+});
+
+watch(mobileFiltersOpen, (open) => {
+  uiStore.setScrollLock('catalog-mobile-filters', open);
+});
 
 // Dialog state
 const dialogOpen = ref(false);
@@ -51,6 +66,18 @@ const formPrice = ref('0.00');
 const formMinutes = ref(60);
 const formDescription = ref('');
 const formError = ref<string | null>(null);
+
+watch(
+  () => dialogOpen.value && xs.value,
+  (locked) => {
+    uiStore.setScrollLock('catalog-form-dialog', locked);
+  },
+);
+
+onBeforeUnmount(() => {
+  uiStore.setScrollLock('catalog-mobile-filters', false);
+  uiStore.setScrollLock('catalog-form-dialog', false);
+});
 
 const categoryFilterItems = [
   { title: 'Todas as categorias', value: '' },
@@ -213,7 +240,7 @@ function formatMoney(decimal: string): string {
       </v-btn>
     </div>
 
-    <v-card class="pa-4 mb-5">
+    <v-card v-if="mdAndUp" class="pa-4 mb-5">
       <v-row dense align="center">
         <v-col cols="12" md="5">
           <v-text-field
@@ -257,6 +284,36 @@ function formatMoney(decimal: string): string {
       </v-row>
     </v-card>
 
+    <div v-else class="d-flex align-center ga-2 mb-4">
+      <v-text-field
+        v-model="search"
+        label="Buscar servico ou codigo"
+        :prepend-inner-icon="mdiMagnify"
+        density="compact"
+        hide-details
+        clearable
+        class="flex-grow-1"
+      />
+      <v-btn
+        variant="outlined"
+        color="secondary"
+        :prepend-icon="mdiFilterVariant"
+        class="potenza-touch-target text-none"
+        @click="mobileFiltersOpen = true"
+      >
+        Filtros
+        <v-chip
+          v-if="activeFiltersCount > 0"
+          size="x-small"
+          color="primary"
+          variant="flat"
+          class="ml-1 tabular-nums font-weight-bold"
+        >
+          {{ activeFiltersCount }}
+        </v-chip>
+      </v-btn>
+    </div>
+
     <v-alert
       v-if="isError"
       type="error"
@@ -271,7 +328,80 @@ function formatMoney(decimal: string): string {
     <v-card>
       <v-progress-linear v-if="isLoading" indeterminate color="primary" height="3" />
 
-      <div class="table-responsive">
+      <!-- Mobile (< 960px): Cards estruturados -->
+      <div v-if="!mdAndUp" class="pa-3">
+        <div
+          v-if="!isLoading && (data?.data.length ?? 0) === 0"
+          class="py-8 text-center text-body-2 text-medium-emphasis"
+        >
+          Nenhum servico encontrado para os filtros aplicados.
+        </div>
+        <div v-else class="d-flex flex-column ga-3">
+          <article v-for="item in data?.data ?? []" :key="item.id" class="potenza-card pa-4">
+            <div class="d-flex align-start justify-space-between ga-2 mb-2">
+              <div class="min-w-0">
+                <div class="text-caption font-weight-bold text-medium-emphasis tabular-nums">
+                  {{ item.code }}
+                </div>
+                <div class="text-subtitle-2 font-weight-bold">{{ item.name }}</div>
+                <div v-if="item.description" class="text-caption text-medium-emphasis mt-1">
+                  {{ item.description }}
+                </div>
+              </div>
+              <v-chip
+                size="x-small"
+                :color="item.isActive ? 'success' : 'error'"
+                :prepend-icon="item.isActive ? mdiCheckCircleOutline : mdiCancel"
+                variant="tonal"
+              >
+                {{ item.isActive ? 'Ativo' : 'Inativo' }}
+              </v-chip>
+            </div>
+
+            <div class="d-flex align-center justify-space-between ga-2 mb-3">
+              <v-chip
+                size="x-small"
+                :color="item.category === ServiceCategory.INSULFILM ? 'info' : 'secondary'"
+                :prepend-icon="
+                  item.category === ServiceCategory.INSULFILM ? mdiWindowClosedVariant : mdiCarWash
+                "
+                variant="tonal"
+                class="font-weight-semibold"
+              >
+                {{ item.category }}
+              </v-chip>
+              <span class="text-subtitle-2 font-weight-bold tabular-nums">
+                {{ formatMoney(item.defaultPrice) }}
+              </span>
+            </div>
+
+            <div class="d-flex ga-2 pt-2 border-t">
+              <v-btn
+                variant="outlined"
+                color="secondary"
+                size="small"
+                :prepend-icon="mdiPencilOutline"
+                class="flex-grow-1 potenza-touch-target text-none"
+                @click="openEditDialog(item)"
+              >
+                Editar
+              </v-btn>
+              <v-btn
+                variant="outlined"
+                :color="item.isActive ? 'error' : 'success'"
+                size="small"
+                :prepend-icon="mdiPower"
+                class="potenza-touch-target text-none"
+                @click="toggleStatusMutation.mutate({ id: item.id, isActive: !item.isActive })"
+              >
+                {{ item.isActive ? 'Desativar' : 'Ativar' }}
+              </v-btn>
+            </div>
+          </article>
+        </div>
+      </div>
+
+      <div v-else class="table-responsive">
         <v-table density="comfortable">
           <thead>
             <tr>
@@ -371,7 +501,13 @@ function formatMoney(decimal: string): string {
       </div>
     </v-card>
 
-    <v-dialog v-model="dialogOpen" max-width="560" aria-labelledby="catalog-dialog-title">
+    <v-dialog
+      v-model="dialogOpen"
+      :fullscreen="xs"
+      scrollable
+      max-width="560"
+      aria-labelledby="catalog-dialog-title"
+    >
       <v-card>
         <div class="d-flex align-center justify-space-between px-6 py-4 border-b">
           <h2 id="catalog-dialog-title" class="text-h6 font-weight-bold mb-0">
@@ -382,11 +518,12 @@ function formatMoney(decimal: string): string {
             variant="text"
             size="small"
             aria-label="Fechar"
+            class="potenza-touch-target"
             @click="dialogOpen = false"
           />
         </div>
 
-        <v-card-text class="pa-6">
+        <v-card-text class="pa-6 potenza-drawer-scroll">
           <v-alert
             v-if="formError"
             type="error"
@@ -422,11 +559,18 @@ function formatMoney(decimal: string): string {
                   v-model="formPrice"
                   label="Preco-Base (R$)"
                   placeholder="450.00"
+                  inputmode="decimal"
                   required
                 />
               </v-col>
               <v-col cols="12" sm="3">
-                <v-text-field v-model.number="formMinutes" label="Minutos" type="number" min="5" />
+                <v-text-field
+                  v-model.number="formMinutes"
+                  label="Minutos"
+                  type="number"
+                  inputmode="numeric"
+                  min="5"
+                />
               </v-col>
               <v-col cols="12">
                 <v-textarea
@@ -453,6 +597,67 @@ function formatMoney(decimal: string): string {
             class="potenza-touch-target"
           >
             Salvar Servico
+          </v-btn>
+        </div>
+      </v-card>
+    </v-dialog>
+
+    <!-- Bottom Sheet Mobile de Filtros -->
+    <v-dialog
+      v-model="mobileFiltersOpen"
+      transition="dialog-bottom-transition"
+      content-class="align-self-end ma-0 w-100"
+      max-width="600"
+      aria-labelledby="catalog-mobile-filters-title"
+    >
+      <v-card class="potenza-bottom-sheet-card">
+        <div class="d-flex align-center justify-space-between px-5 py-4 border-b">
+          <h2 id="catalog-mobile-filters-title" class="text-subtitle-1 font-weight-bold mb-0">
+            Filtrar Catalogo
+          </h2>
+          <v-btn
+            :icon="mdiClose"
+            variant="text"
+            size="small"
+            aria-label="Fechar filtros"
+            class="potenza-touch-target"
+            @click="mobileFiltersOpen = false"
+          />
+        </div>
+        <div class="pa-5 d-flex flex-column ga-3">
+          <v-select
+            v-model="categoryFilter"
+            :items="categoryFilterItems"
+            label="Fila Operacional"
+            density="comfortable"
+            hide-details
+          />
+          <v-select
+            v-model="activeFilter"
+            :items="statusFilterItems"
+            label="Status"
+            density="comfortable"
+            hide-details
+          />
+        </div>
+        <div class="d-flex ga-2 px-5 pb-5">
+          <v-btn
+            variant="outlined"
+            color="secondary"
+            class="flex-grow-1 potenza-touch-target text-none"
+            @click="
+              categoryFilter = '';
+              activeFilter = 'all';
+            "
+          >
+            Limpar
+          </v-btn>
+          <v-btn
+            color="primary"
+            class="flex-grow-1 potenza-touch-target text-none"
+            @click="mobileFiltersOpen = false"
+          >
+            Aplicar
           </v-btn>
         </div>
       </v-card>

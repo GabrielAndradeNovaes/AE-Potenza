@@ -115,7 +115,7 @@ test.describe('02 — Fluxo Ponta a Ponta: O.S. < 36h -> Aprovacao -> Kanban -> 
     await page.getByLabel(/Modelo do Veiculo/i).fill(VEHICLE_TAG);
 
     // Selecionar 1 servico GERAL
-    const serviceInput = page.getByLabel(/Buscar servico/i);
+    const serviceInput = page.getByRole('combobox', { name: /Buscar servico/i });
     await serviceInput.click();
     await serviceInput.fill('VITRIFICACAO + LAVAGEM GERAL');
     await page
@@ -125,7 +125,7 @@ test.describe('02 — Fluxo Ponta a Ponta: O.S. < 36h -> Aprovacao -> Kanban -> 
     await page.getByRole('button', { name: /^Adicionar$/i }).click();
 
     // Vincular Vendedor AC com Pix
-    const vendorAcInput = page.getByLabel(/Vendedor AC/i);
+    const vendorAcInput = page.getByRole('combobox', { name: /Vendedor AC/i });
     await vendorAcInput.click();
     await vendorAcInput.fill('Carlos E2E AC');
     await page
@@ -133,7 +133,11 @@ test.describe('02 — Fluxo Ponta a Ponta: O.S. < 36h -> Aprovacao -> Kanban -> 
       .first()
       .click();
 
-    await page.getByRole('button', { name: /Salvar|Confirmar Agendamento|Criar O\.S\./i }).click();
+    await page
+      .getByRole('button', {
+        name: /Salvar|Confirmar Agendamento|Registrar Agendamento|Criar O\.S\./i,
+      })
+      .click();
     await page.waitForURL('**/orders', { timeout: 15_000 });
     await expect(page.getByText(VEHICLE_TAG).first()).toBeVisible();
 

@@ -67,12 +67,14 @@ import { mdiCarWrench, mdiShieldCheckOutline } from '@mdi/js';
 <style scoped>
 .auth-viewport {
   min-height: 100vh;
+  min-height: 100dvh;
   background-color: var(--potenza-bg);
 }
 
 .auth-grid {
   display: grid;
   min-height: 100vh;
+  min-height: 100dvh;
   grid-template-columns: 1fr;
 }
 

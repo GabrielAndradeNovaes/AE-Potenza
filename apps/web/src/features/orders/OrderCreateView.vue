@@ -32,6 +32,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
 import { computed, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
+import { useDisplay } from 'vuetify';
 import { ApiError } from '@/services/api-client';
 import { listCatalogServicesApi } from '@/services/catalog.api';
 import { createOrderApi } from '@/services/orders.api';
@@ -48,6 +49,7 @@ interface DraftOrderItem {
 }
 
 const router = useRouter();
+const { mdAndUp } = useDisplay();
 const queryClient = useQueryClient();
 const authStore = useAuthStore();
 const scopeStore = useScopeStore();
@@ -376,7 +378,11 @@ function handleSubmit(): void {
       {{ formError }}
     </v-alert>
 
-    <v-form @submit.prevent="handleSubmit">
+    <v-form
+      id="order-create-form"
+      :class="{ 'order-create-mobile-pad': !mdAndUp }"
+      @submit.prevent="handleSubmit"
+    >
       <v-row>
         <v-col cols="12" lg="8">
           <!-- Bloco 1: Concessionaria, Tipo e Datas -->
@@ -503,7 +509,7 @@ function handleSubmit(): void {
                 <v-text-field v-model="externalOrderRef" label="Pedido / O.S. Concessionaria" />
               </v-col>
               <v-col cols="12" sm="4">
-                <v-text-field v-model="rcReference" label="Numero da RC" />
+                <v-text-field v-model="rcReference" label="Numero da RC" inputmode="numeric" />
               </v-col>
               <v-col cols="12" sm="4">
                 <v-text-field v-model="vehicleColor" label="Cor" />
@@ -512,7 +518,12 @@ function handleSubmit(): void {
                 <v-text-field v-model="customerName" label="Nome do Cliente (opcional)" />
               </v-col>
               <v-col cols="12" sm="5">
-                <v-text-field v-model="customerPhone" label="Telefone Cliente (opcional)" />
+                <v-text-field
+                  v-model="customerPhone"
+                  label="Telefone Cliente (opcional)"
+                  type="tel"
+                  inputmode="tel"
+                />
               </v-col>
             </v-row>
           </v-card>
@@ -606,6 +617,7 @@ function handleSubmit(): void {
                   v-model.number="item.quantity"
                   label="Qtd"
                   type="number"
+                  inputmode="numeric"
                   min="1"
                   max="99"
                   density="compact"
@@ -616,6 +628,7 @@ function handleSubmit(): void {
                 <v-text-field
                   v-model="item.unitPrice"
                   label="Valor Unit. (R$)"
+                  inputmode="decimal"
                   density="compact"
                   hide-details
                   style="max-width: 140px"
@@ -785,8 +798,7 @@ function handleSubmit(): void {
                 <dt class="text-medium-emphasis">Tipo</dt>
                 <dd class="font-weight-semibold mb-0">{{ orderType }}</dd>
               </div>
-              <v-divider class="my-2" />
-              <div class="d-flex justify-space-between text-subtitle-1">
+              <div class="d-flex justify-space-between text-subtitle-1 border-t pt-3 mt-1">
                 <dt class="font-weight-bold">Valor Bruto</dt>
                 <dd class="font-weight-bold tabular-nums mb-0">
                   {{ formatCentsToBrl(financialPreview.grossCents) }}
@@ -826,6 +838,38 @@ function handleSubmit(): void {
       </v-row>
     </v-form>
 
+    <!-- Barra inferior fixa de resumo e envio no Mobile (< 960px) -->
+    <div
+      v-if="!mdAndUp"
+      class="mobile-order-submit-bar px-4 py-2 d-flex align-center justify-space-between ga-3"
+      role="region"
+      aria-label="Resumo rapido e envio do agendamento"
+    >
+      <div class="min-w-0">
+        <div class="text-caption text-medium-emphasis d-flex align-center ga-1">
+          <span>Total</span>
+          <span v-if="willAutoSplit" class="text-info font-weight-bold">· Split 2 O.S.</span>
+          <span v-else-if="isUrgentPreview && !isGestor" class="text-warning font-weight-bold">
+            · &lt;36h
+          </span>
+        </div>
+        <div class="text-subtitle-1 font-weight-bold tabular-nums">
+          {{ formatCentsToBrl(financialPreview.grossCents) }}
+        </div>
+      </div>
+
+      <v-btn
+        type="submit"
+        form="order-create-form"
+        color="primary"
+        :prepend-icon="mdiContentSaveOutline"
+        :loading="createMutation.isPending.value"
+        class="potenza-touch-target font-weight-semibold text-none"
+      >
+        Registrar Agendamento
+      </v-btn>
+    </div>
+
     <QuickVendorDialog
       v-model="quickVendorDialogOpen"
       :store-id="storeId"
@@ -842,5 +886,20 @@ function handleSubmit(): void {
 .sticky-summary {
   position: sticky;
   top: 84px;
+}
+
+.order-create-mobile-pad {
+  padding-bottom: 84px;
+}
+
+.mobile-order-submit-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--potenza-bottom-nav-height) + env(safe-area-inset-bottom, 0px));
+  z-index: 1004;
+  background-color: #ffffff;
+  border-top: 1px solid #cbd5e1;
+  box-shadow: 0 -4px 12px rgba(15, 23, 42, 0.08);
 }
 </style>

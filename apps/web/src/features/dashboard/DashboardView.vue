@@ -281,7 +281,7 @@ function formatHoursRemaining(hours: number, isOverdue: boolean): string {
     <WebPushBanner class="mb-5" />
 
     <!-- Filtros rapidos de periodo -->
-    <v-card class="pa-4 mb-5">
+    <v-card class="pa-3 pa-sm-4 mb-5">
       <div class="d-flex flex-wrap align-center justify-space-between ga-3">
         <v-btn-toggle
           :model-value="periodPreset"
@@ -289,23 +289,24 @@ function formatHoursRemaining(hours: number, isOverdue: boolean): string {
           color="primary"
           variant="outlined"
           density="comfortable"
+          class="flex-wrap period-preset-toggle"
           aria-label="Selecionar periodo rapido do dashboard"
           @update:model-value="applyPeriodPreset($event as PeriodPreset)"
         >
-          <v-btn value="month" class="text-none">Mes Atual</v-btn>
-          <v-btn value="first-half" class="text-none">1a Quinzena</v-btn>
-          <v-btn value="second-half" class="text-none">2a Quinzena</v-btn>
-          <v-btn value="custom" class="text-none">Personalizado</v-btn>
+          <v-btn value="month" size="small" class="text-none">Mes Atual</v-btn>
+          <v-btn value="first-half" size="small" class="text-none">1a Quinz.</v-btn>
+          <v-btn value="second-half" size="small" class="text-none">2a Quinz.</v-btn>
+          <v-btn value="custom" size="small" class="text-none">Custom</v-btn>
         </v-btn-toggle>
 
-        <div class="d-flex flex-wrap align-center ga-2">
+        <div class="d-flex flex-wrap align-center ga-2 flex-grow-1 justify-md-end">
           <v-text-field
             v-model="startDate"
             type="date"
             label="Inicio"
             density="compact"
             hide-details
-            style="min-width: 155px"
+            style="min-width: 135px; max-width: 180px; flex: 1 1 135px"
             @update:model-value="periodPreset = 'custom'"
           />
           <v-text-field
@@ -314,7 +315,7 @@ function formatHoursRemaining(hours: number, isOverdue: boolean): string {
             label="Fim"
             density="compact"
             hide-details
-            style="min-width: 155px"
+            style="min-width: 135px; max-width: 180px; flex: 1 1 135px"
             @update:model-value="periodPreset = 'custom'"
           />
         </div>
@@ -332,17 +333,17 @@ function formatHoursRemaining(hours: number, isOverdue: boolean): string {
       </v-col>
     </v-row>
 
-    <v-row v-else-if="report" class="mb-5">
+    <v-row v-else-if="report" dense class="mb-5">
       <!-- KPI 1: Faturamento Bruto -->
-      <v-col cols="12" sm="6" md="4" xl="2">
-        <v-card class="pa-4 h-100">
+      <v-col cols="6" sm="6" md="4" xl="2">
+        <v-card class="pa-3 pa-sm-4 h-100">
           <div class="d-flex align-center justify-space-between mb-2">
             <span class="text-caption text-medium-emphasis font-weight-semibold">
               Faturamento Bruto
             </span>
             <v-icon :icon="mdiCashMultiple" size="18" color="secondary" aria-hidden="true" />
           </div>
-          <div class="text-h6 font-weight-bold tabular-nums mb-2">
+          <div class="text-subtitle-1 text-sm-h6 font-weight-bold tabular-nums mb-2">
             {{ formatMoney(report.kpis.grossRevenue) }}
           </div>
           <v-chip
@@ -355,37 +356,37 @@ function formatHoursRemaining(hours: number, isOverdue: boolean): string {
             {{ deltaMeta.text }}
           </v-chip>
           <div class="text-caption text-medium-emphasis mt-2 tabular-nums">
-            {{ report.kpis.totalOrders }} O.S. ativas no periodo
+            {{ report.kpis.totalOrders }} O.S. ativas
           </div>
         </v-card>
       </v-col>
 
       <!-- KPI 2: Valor RC -->
-      <v-col cols="12" sm="6" md="4" xl="2">
-        <v-card class="pa-4 h-100">
+      <v-col cols="6" sm="6" md="4" xl="2">
+        <v-card class="pa-3 pa-sm-4 h-100">
           <div class="d-flex align-center justify-space-between mb-2">
             <span class="text-caption text-medium-emphasis font-weight-semibold">Valor RC</span>
             <v-icon :icon="mdiChartBar" size="18" color="secondary" aria-hidden="true" />
           </div>
-          <div class="text-h6 font-weight-bold tabular-nums mb-2">
+          <div class="text-subtitle-1 text-sm-h6 font-weight-bold tabular-nums mb-2">
             {{ formatMoney(report.kpis.rcTotal) }}
           </div>
           <div class="text-caption text-medium-emphasis tabular-nums">
-            70% sobre vendas ({{ report.kpis.salesCount }} O.S.) + 100% em cortesias
+            70% vendas ({{ report.kpis.salesCount }}) + 100% cortesias
           </div>
         </v-card>
       </v-col>
 
       <!-- KPI 3: Margem Liquida -->
-      <v-col cols="12" sm="6" md="4" xl="3">
-        <v-card class="pa-4 h-100">
+      <v-col cols="6" sm="6" md="4" xl="3">
+        <v-card class="pa-3 pa-sm-4 h-100">
           <div class="d-flex align-center justify-space-between mb-2">
             <span class="text-caption text-medium-emphasis font-weight-semibold">
-              Margem Liquida (Lucro)
+              Margem Liquida
             </span>
             <v-icon :icon="mdiCheckCircleOutline" size="18" color="success" aria-hidden="true" />
           </div>
-          <div class="text-h6 font-weight-bold text-success tabular-nums mb-2">
+          <div class="text-subtitle-1 text-sm-h6 font-weight-bold text-success tabular-nums mb-2">
             {{ formatMoney(report.kpis.netProfit) }}
           </div>
           <v-chip
@@ -394,21 +395,19 @@ function formatHoursRemaining(hours: number, isOverdue: boolean): string {
             variant="tonal"
             class="font-weight-semibold tabular-nums"
           >
-            Margem efetiva: {{ report.kpis.marginPct }}%
+            Margem: {{ report.kpis.marginPct }}%
           </v-chip>
         </v-card>
       </v-col>
 
       <!-- KPI 4: Impacto de Cortesias -->
-      <v-col cols="12" sm="6" md="6" xl="3">
-        <v-card class="pa-4 h-100">
+      <v-col cols="6" sm="6" md="6" xl="3">
+        <v-card class="pa-3 pa-sm-4 h-100">
           <div class="d-flex align-center justify-space-between mb-2">
-            <span class="text-caption text-medium-emphasis font-weight-semibold">
-              Impacto de Cortesias
-            </span>
+            <span class="text-caption text-medium-emphasis font-weight-semibold"> Cortesias </span>
             <v-icon :icon="mdiGiftOutline" size="18" color="primary-accent" aria-hidden="true" />
           </div>
-          <div class="text-h6 font-weight-bold tabular-nums mb-2">
+          <div class="text-subtitle-1 text-sm-h6 font-weight-bold tabular-nums mb-2">
             {{ formatMoney(report.kpis.courtesyRcTotal) }}
           </div>
           <v-chip
@@ -417,15 +416,15 @@ function formatHoursRemaining(hours: number, isOverdue: boolean): string {
             variant="tonal"
             class="font-weight-semibold tabular-nums"
           >
-            {{ report.kpis.courtesyCount }} O.S. ({{ report.kpis.courtesySharePct }}% do volume)
+            {{ report.kpis.courtesyCount }} O.S. ({{ report.kpis.courtesySharePct }}%)
           </v-chip>
-          <div class="text-caption text-medium-emphasis mt-2">Custo absorvido (margem 0%)</div>
+          <div class="text-caption text-medium-emphasis mt-2">Custo absorvido (0%)</div>
         </v-card>
       </v-col>
 
       <!-- KPI 5: Alertas de SLA & Aprovacoes -->
       <v-col cols="12" sm="12" md="6" xl="2">
-        <v-card class="pa-4 h-100">
+        <v-card class="pa-3 pa-sm-4 h-100">
           <div class="d-flex align-center justify-space-between mb-2">
             <span class="text-caption text-medium-emphasis font-weight-semibold">
               Alertas Operacionais
@@ -494,13 +493,12 @@ function formatHoursRemaining(hours: number, isOverdue: boolean): string {
           >
             Nenhuma O.S. ativa encontrada neste periodo e escopo.
           </div>
-          <div
-            v-else
-            class="chart-container"
-            role="img"
-            :aria-label="`Grafico de barras comparando Faturamento Bruto e Lucro Liquido ${revenueGrouping === 'brand' ? 'por bandeira' : 'por loja'} com ${revenueSeriesRows.length} itens.`"
-          >
-            <Bar :data="revenueChartData" :options="revenueChartOptions" />
+          <div v-else class="chart-container">
+            <Bar
+              :data="revenueChartData"
+              :options="revenueChartOptions"
+              :aria-label="`Grafico de barras comparando Faturamento Bruto e Lucro Liquido ${revenueGrouping === 'brand' ? 'por bandeira' : 'por loja'} com ${revenueSeriesRows.length} itens.`"
+            />
           </div>
 
           <div v-if="showRevenueTable && revenueSeriesRows.length > 0" class="mt-4 overflow-x-auto">
@@ -555,13 +553,12 @@ function formatHoursRemaining(hours: number, isOverdue: boolean): string {
           >
             Sem dados de bandeiras para o periodo selecionado.
           </div>
-          <div
-            v-else
-            class="chart-container"
-            role="img"
-            :aria-label="`Grafico de barras empilhadas comparando quantidade de O.S. de Venda e Cortesia em ${report.byBrand.length} bandeiras.`"
-          >
-            <Bar :data="courtesyChartData" :options="courtesyChartOptions" />
+          <div v-else class="chart-container">
+            <Bar
+              :data="courtesyChartData"
+              :options="courtesyChartOptions"
+              :aria-label="`Grafico de barras empilhadas comparando quantidade de O.S. de Venda e Cortesia em ${report.byBrand.length} bandeiras.`"
+            />
           </div>
 
           <div v-if="showCourtesyTable && report.byBrand.length > 0" class="mt-4 overflow-x-auto">
@@ -677,7 +674,7 @@ function formatHoursRemaining(hours: number, isOverdue: boolean): string {
           >
             Nenhuma aprovacao urgente pendente no escopo selecionado.
           </div>
-          <v-list v-else density="comfortable" class="pa-0">
+          <v-list v-else density="comfortable" role="none" class="pa-0">
             <v-list-item
               v-for="item in report.pendingApprovals"
               :key="item.approvalId"
@@ -760,7 +757,17 @@ function formatHoursRemaining(hours: number, isOverdue: boolean): string {
 <style scoped>
 .chart-container {
   position: relative;
-  height: 290px;
+  height: 240px;
   width: 100%;
+}
+
+@media (min-width: 600px) {
+  .chart-container {
+    height: 290px;
+  }
+}
+
+.period-preset-toggle {
+  height: auto !important;
 }
 </style>

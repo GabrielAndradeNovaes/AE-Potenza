@@ -10,9 +10,15 @@ coverage/
 
 # Environment variables
 .env
-.env.local
-.env.*.local
+.env.*
 !.env.example
+
+# Sensitive artifacts & dumps
+*.dump
+*.pem
+*.key
+*.p12
+*.pfx
 
 # IDE & OS
 .vscode/*
@@ -29,5 +35,6 @@ pnpm-debug.log*
 
 # PWA / Test artifacts
 apps/web/dev-dist/
+apps/web/dist-e2e/
 playwright-report/
 test-results/

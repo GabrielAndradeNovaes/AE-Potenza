@@ -2,6 +2,7 @@ import { ValidationPipe, VersioningType } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import cookieParser from 'cookie-parser';
+import { json, urlencoded } from 'express';
 import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module';
 import { ProblemDetailsFilter } from './common/filters/problem-details.filter';
@@ -10,7 +11,7 @@ import type { EnvConfig } from './config/env.schema';
 import { RedisIoAdapter } from './modules/notifications/redis-io.adapter';
 
 async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create(AppModule, { bufferLogs: true });
+  const app = await NestFactory.create(AppModule, { bufferLogs: true, bodyParser: false });
 
   const logger = app.get(Logger);
   app.useLogger(logger);
@@ -27,7 +28,13 @@ async function bootstrap(): Promise<void> {
     .map((origin) => origin.trim())
     .filter((origin) => origin.length > 0);
 
+  if (isProduction && (corsOrigins.length === 0 || corsOrigins.some((o) => o.includes('*')))) {
+    throw new Error('CORS_ORIGINS invalido para ambiente de producao.');
+  }
+
   applyApiHttpSecurity(app);
+  app.use(json({ limit: '1mb' }));
+  app.use(urlencoded({ extended: true, limit: '1mb' }));
   app.use(cookieParser());
 
   app.enableCors({

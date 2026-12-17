@@ -18,7 +18,12 @@ import type {
   AuthenticatedUser,
   RequestMetadata,
 } from '../../common/interfaces/authenticated-user.interface';
-import { CreateStoreDto, UpdateStoreDto, UpdateStoreStatusDto } from './dto/stores.dto';
+import {
+  CreateStoreDto,
+  ListStoresQueryDto,
+  UpdateStoreDto,
+  UpdateStoreStatusDto,
+} from './dto/stores.dto';
 import { StoresService } from './stores.service';
 
 @Controller({ path: 'stores', version: '1' })
@@ -28,9 +33,9 @@ export class StoresController {
   @Get()
   findAllScoped(
     @CurrentUser() user: AuthenticatedUser,
-    @Query('includeInactive') includeInactive?: string,
+    @Query() query: ListStoresQueryDto,
   ): Promise<StoresScopeResponseDto> {
-    return this.storesService.findScopedHierarchy(user, includeInactive === 'true');
+    return this.storesService.findScopedHierarchy(user, query.includeInactive === 'true');
   }
 
   @Post()

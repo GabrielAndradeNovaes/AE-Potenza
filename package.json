@@ -26,6 +26,7 @@
     "prisma:seed": "pnpm --filter @potenza/api prisma:seed",
     "prisma:seed:demo": "pnpm --filter @potenza/api prisma:seed:demo",
     "prisma:bootstrap-admin": "pnpm --filter @potenza/api prisma:bootstrap-admin",
+    "prisma:cleanup": "pnpm --filter @potenza/api prisma:cleanup",
     "infra:up": "docker compose -f infra/docker-compose.yml up -d",
     "infra:down": "docker compose -f infra/docker-compose.yml down"
   },
@@ -46,6 +47,10 @@
     "vue-eslint-parser": "^10.1.1"
   },
   "pnpm": {
+    "overrides": {
+      "effect": "^3.22.6",
+      "deepmerge-ts": "^8.0.2"
+    },
     "onlyBuiltDependencies": [
       "@prisma/client",
       "@prisma/engines",

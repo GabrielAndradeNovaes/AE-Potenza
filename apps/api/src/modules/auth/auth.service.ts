@@ -1,5 +1,5 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import {
@@ -43,6 +43,8 @@ function generateOpaqueRefreshToken(): string {
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
@@ -125,6 +127,12 @@ export class AuthService {
         });
       });
 
+      if (shouldLock) {
+        this.logger.warn(
+          `Conta bloqueada por excesso de tentativas: userId=${user.id} role=${user.role} attempts=${nextAttempts}`,
+        );
+      }
+
       throw new DomainException({
         status: HttpStatus.UNAUTHORIZED,
         code: shouldLock ? 'AUTH_ACCOUNT_LOCKED' : 'AUTH_INVALID_CREDENTIALS',
@@ -174,6 +182,9 @@ export class AuthService {
 
     const authUser = await this.buildAuthUserDto(user.id);
     const { accessToken, expiresInSeconds } = await this.signAccessToken(authUser);
+    this.logger.log(
+      `Login realizado: userId=${user.id} role=${user.role} allStores=${user.allStores}`,
+    );
 
     return {
       response: {
@@ -236,6 +247,10 @@ export class AuthService {
           requestMeta: meta,
         });
       });
+
+      this.logger.warn(
+        `Reuso de refresh token detectado — familia revogada: userId=${existingToken.userId} familyId=${existingToken.familyId}`,
+      );
 
       throw new DomainException({
         status: HttpStatus.UNAUTHORIZED,
@@ -447,6 +462,7 @@ export class AuthService {
 
     const authUser = await this.buildAuthUserDto(user.id);
     const { accessToken, expiresInSeconds } = await this.signAccessToken(authUser);
+    this.logger.log(`Senha alterada e sessoes rotacionadas: userId=${user.id} role=${user.role}`);
 
     return {
       response: {

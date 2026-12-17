@@ -1,5 +1,13 @@
-import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus } from '@nestjs/common';
+import {
+  ArgumentsHost,
+  Catch,
+  ExceptionFilter,
+  HttpException,
+  HttpStatus,
+  Logger,
+} from '@nestjs/common';
 import type { ProblemDetails, ProblemDetailsErrorItem } from '@potenza/shared';
+import { Prisma } from '@prisma/client';
 import type { Request, Response } from 'express';
 
 interface HttpExceptionBody {
@@ -11,6 +19,8 @@ interface HttpExceptionBody {
 
 @Catch()
 export class ProblemDetailsFilter implements ExceptionFilter {
+  private readonly logger = new Logger(ProblemDetailsFilter.name);
+
   constructor(private readonly isProduction: boolean) {}
 
   catch(exception: unknown, host: ArgumentsHost): void {
@@ -28,7 +38,11 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       status = exception.getStatus();
       const rawBody = exception.getResponse();
 
-      if (typeof rawBody === 'string') {
+      if (status === HttpStatus.SERVICE_UNAVAILABLE && this.isProduction) {
+        title = 'Servico temporariamente indisponivel';
+        detail = 'Uma dependencia critica da aplicacao esta temporariamente indisponivel.';
+        code = 'SERVICE_UNAVAILABLE';
+      } else if (typeof rawBody === 'string') {
         title = rawBody;
         detail = rawBody;
         code = this.defaultCodeForStatus(status);
@@ -50,6 +64,20 @@ export class ProblemDetailsFilter implements ExceptionFilter {
           errors = body.errors;
         }
       }
+    } else if (exception instanceof Prisma.PrismaClientKnownRequestError) {
+      const mapped = this.mapPrismaKnownError(exception);
+      status = mapped.status;
+      title = mapped.title;
+      detail = mapped.detail;
+      code = mapped.code;
+    } else if (
+      exception instanceof Prisma.PrismaClientValidationError ||
+      exception instanceof Prisma.PrismaClientInitializationError
+    ) {
+      status = HttpStatus.INTERNAL_SERVER_ERROR;
+      title = 'Erro interno de persistencia';
+      detail = 'Nao foi possivel concluir a operacao no momento.';
+      code = 'INTERNAL_SERVER_ERROR';
     } else if (!this.isProduction && exception instanceof Error) {
       detail = exception.message;
     }
@@ -57,6 +85,13 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     const correlationHeader = request.headers['x-correlation-id'];
     const correlationId =
       request.id ?? (typeof correlationHeader === 'string' ? correlationHeader : undefined);
+
+    if (status >= HttpStatus.INTERNAL_SERVER_ERROR) {
+      const errMessage = exception instanceof Error ? exception.message : String(exception);
+      this.logger.error(
+        `HTTP ${status} ${code} em ${request.method ?? 'HTTP'} ${request.originalUrl || request.url} (correlationId=${correlationId ?? '-'}): ${errMessage}`,
+      );
+    }
 
     const payload: ProblemDetails = {
       type: `https://api.potenza.internal/errors/${code}`,
@@ -71,6 +106,44 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     };
 
     response.status(status).type('application/problem+json').json(payload);
+  }
+
+  private mapPrismaKnownError(error: Prisma.PrismaClientKnownRequestError): {
+    status: number;
+    title: string;
+    detail: string;
+    code: string;
+  } {
+    switch (error.code) {
+      case 'P2002':
+        return {
+          status: HttpStatus.CONFLICT,
+          title: 'Registro duplicado',
+          detail: 'Ja existe um registro cadastrado com os identificadores informados.',
+          code: 'UNIQUE_CONSTRAINT_CONFLICT',
+        };
+      case 'P2025':
+        return {
+          status: HttpStatus.NOT_FOUND,
+          title: 'Registro nao encontrado',
+          detail: 'O recurso solicitado nao foi encontrado ou ja foi alterado.',
+          code: 'RESOURCE_NOT_FOUND',
+        };
+      case 'P2003':
+        return {
+          status: HttpStatus.CONFLICT,
+          title: 'Violacao de integridade referencial',
+          detail: 'Nao foi possivel concluir a operacao devido a vinculos ativos no sistema.',
+          code: 'REFERENTIAL_INTEGRITY_CONFLICT',
+        };
+      default:
+        return {
+          status: HttpStatus.INTERNAL_SERVER_ERROR,
+          title: 'Erro interno do servidor',
+          detail: 'Ocorreu um erro inesperado ao processar a requisicao.',
+          code: 'INTERNAL_SERVER_ERROR',
+        };
+    }
   }
 
   private defaultCodeForStatus(status: number): string {
@@ -89,6 +162,8 @@ export class ProblemDetailsFilter implements ExceptionFilter {
         return 'UNPROCESSABLE_ENTITY';
       case HttpStatus.TOO_MANY_REQUESTS:
         return 'RATE_LIMIT_EXCEEDED';
+      case HttpStatus.SERVICE_UNAVAILABLE:
+        return 'SERVICE_UNAVAILABLE';
       default:
         return 'INTERNAL_SERVER_ERROR';
     }

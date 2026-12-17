@@ -1,5 +1,6 @@
 import {
   IsBoolean,
+  IsBooleanString,
   IsNotEmpty,
   IsOptional,
   IsString,
@@ -8,6 +9,12 @@ import {
   MaxLength,
   MinLength,
 } from 'class-validator';
+
+export class ListStoresQueryDto {
+  @IsOptional()
+  @IsBooleanString({ message: 'includeInactive deve ser "true" ou "false".' })
+  includeInactive?: string;
+}
 
 export class CreateStoreDto {
   @IsOptional()

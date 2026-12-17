@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import {
   ApprovalStatus,
   AuditAction,
@@ -100,8 +100,13 @@ function decimalLikeToString(
   return formatCentsToDecimal(parseDecimalToCents(String(val)));
 }
 
+const MAX_CSV_EXPORT_ROWS = 5000;
+const MAX_PDF_EXPORT_ROWS = 1500;
+
 @Injectable()
 export class OrdersService {
+  private readonly logger = new Logger(OrdersService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly auditService: AuditService,
@@ -387,6 +392,10 @@ export class OrdersService {
     for (const pushJob of txOutput.pendingApprovalsToNotify) {
       void this.notificationsService.notifyUrgentApprovalRequested(pushJob);
     }
+
+    this.logger.log(
+      `O.S. registrada: count=${txOutput.createdOrders.length} split=${txOutput.createdOrders.length > 1} urgent=${txOutput.pendingApprovalsToNotify.length > 0} storeId=${dto.storeId} actorId=${actor.id}`,
+    );
 
     return txOutput.responsePayload;
   }
@@ -1314,11 +1323,15 @@ export class OrdersService {
       });
     }
 
+    this.logger.log(
+      `O.S. cancelada logicamente: orderId=${updatedRecord.id} orderNumber=${updatedRecord.orderNumber} storeId=${updatedRecord.storeId} actorId=${actor.id}`,
+    );
+
     return toOrderDto(updatedRecord, actor.role);
   }
 
   async exportCsv(actor: AuthenticatedUser, query: ListOrdersQueryDto): Promise<string> {
-    const orders = await this.loadOrdersForExport(actor, query);
+    const orders = await this.loadOrdersForExport(actor, query, MAX_CSV_EXPORT_ROWS);
     const isGestor = actor.role === UserRole.GESTOR;
     const canSeeGross = actor.role === UserRole.GESTOR || actor.role === UserRole.VENDEDOR;
 
@@ -1373,7 +1386,20 @@ export class OrdersService {
   }
 
   async exportPdf(actor: AuthenticatedUser, query: ListOrdersQueryDto): Promise<Buffer> {
-    const orders = await this.loadOrdersForExport(actor, query);
+    const where = this.buildListWhere(actor, query);
+    if (typeof this.prisma.serviceOrder.count === 'function') {
+      const matchingCount = await this.prisma.serviceOrder.count({ where });
+      if (matchingCount > MAX_PDF_EXPORT_ROWS) {
+        throw new DomainException({
+          status: HttpStatus.UNPROCESSABLE_ENTITY,
+          code: 'ORDER_PDF_EXPORT_LIMIT_EXCEEDED',
+          title: 'Limite de registros para PDF excedido',
+          detail: `O filtro selecionado retorna ${matchingCount} ordens (limite maximo para PDF: ${MAX_PDF_EXPORT_ROWS}). Refine o periodo/loja ou utilize a exportacao CSV.`,
+        });
+      }
+    }
+
+    const orders = await this.loadOrdersForExport(actor, query, MAX_PDF_EXPORT_ROWS);
     const filterParts: string[] = [];
     if (query.category) filterParts.push(`Fila: ${query.category}`);
     if (query.status) filterParts.push(`Status: ${query.status}`);
@@ -1469,13 +1495,14 @@ export class OrdersService {
   private async loadOrdersForExport(
     actor: AuthenticatedUser,
     query: ListOrdersQueryDto,
+    maxRows: number = MAX_CSV_EXPORT_ROWS,
   ): Promise<OrderDto[]> {
     const where = this.buildListWhere(actor, query);
     const items = await this.prisma.serviceOrder.findMany({
       where,
       include: ORDER_WITH_RELATIONS_INCLUDE,
       orderBy: [{ serviceDate: 'desc' }, { orderNumber: 'desc' }],
-      take: 5000,
+      take: maxRows,
     });
     return items.map((item) => toOrderDto(item, actor.role));
   }

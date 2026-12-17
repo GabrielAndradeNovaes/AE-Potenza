@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import {
   type ApprovalDecisionResponseDto,
   type ApprovalItemDto,
@@ -151,6 +151,8 @@ function hashPayload(payload: unknown): string {
 
 @Injectable()
 export class ApprovalsService {
+  private readonly logger = new Logger(ApprovalsService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly auditService: AuditService,
@@ -470,6 +472,10 @@ export class ApprovalsService {
         decisionNotes,
       });
     }
+
+    this.logger.log(
+      `Decisao <36h registrada: orderId=${orderId} decision=${decision} actorId=${actor.id} storeId=${approval.storeId}`,
+    );
 
     return txResult.responsePayload;
   }

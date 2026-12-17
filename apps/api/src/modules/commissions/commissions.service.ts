@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import {
   AuditAction,
   type CommissionBatchDetailDto,
@@ -369,6 +369,8 @@ function mapBatchDetailToDto(batch: BatchWithDetail): CommissionBatchDetailDto {
 
 @Injectable()
 export class CommissionsService {
+  private readonly logger = new Logger(CommissionsService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly auditService: AuditService,
@@ -691,6 +693,10 @@ export class CommissionsService {
           });
         }
 
+        this.logger.log(
+          `Fechamento de comissoes criado: batchId=${responseDto.id} code=${responseDto.referenceCode} entries=${responseDto.entriesCount} actorId=${actor.id}`,
+        );
+
         return responseDto;
       });
     } catch (err: unknown) {
@@ -925,6 +931,10 @@ export class CommissionsService {
       return savedEntry;
     });
 
+    this.logger.log(
+      `Repasse de comissao baixado como PAGO: entryId=${entryId} closingId=${existing.closingId} actorId=${actor.id}`,
+    );
+
     return mapEntryToDto(updated);
   }
 
@@ -1016,6 +1026,10 @@ export class CommissionsService {
 
       return savedEntry;
     });
+
+    this.logger.warn(
+      `Repasse de comissao estornado para PENDENTE: entryId=${entryId} closingId=${existing.closingId} actorId=${actor.id}`,
+    );
 
     return mapEntryToDto(updated);
   }

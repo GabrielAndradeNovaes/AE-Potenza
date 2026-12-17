@@ -19,6 +19,10 @@ export const PINO_REDACT_PATHS: string[] = [
   '*.token',
   '*.authSecret',
   '*.p256dhKey',
+  '*.vapidPrivateKey',
+  '*.VAPID_PRIVATE_KEY',
+  '*.jwtAccessSecret',
+  '*.jwtRefreshSecret',
 ];
 
 export function buildPinoConfig(logLevel: string): Params {

@@ -1,6 +1,7 @@
 import type { ProblemDetails, ProblemDetailsErrorItem } from '@potenza/shared';
+import { resolveApiBaseUrl } from './runtime-urls';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:3000/api/v1';
+const CONFIGURED_API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
 
 export class ApiError extends Error {
   readonly status: number;
@@ -48,7 +49,8 @@ export interface ApiRequestOptions {
 
 function buildUrl(path: string, query?: ApiRequestOptions['query']): string {
   const normalizedPath = path.startsWith('/') ? path : `/${path}`;
-  const url = new URL(`${API_BASE_URL}${normalizedPath}`, window.location.origin);
+  const apiBaseUrl = resolveApiBaseUrl(CONFIGURED_API_BASE_URL);
+  const url = new URL(`${apiBaseUrl}${normalizedPath}`, window.location.origin);
 
   if (query) {
     for (const [key, value] of Object.entries(query)) {

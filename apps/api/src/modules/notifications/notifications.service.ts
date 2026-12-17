@@ -95,7 +95,15 @@ export class NotificationsService {
   async sendTestPush(actor: AuthenticatedUser): Promise<TestPushResponseDto> {
     const enabled = this.webPushChannel.isEnabled();
     if (!enabled) {
-      return { enabled: false, sent: 0, failed: 0, removedExpired: 0 };
+      return {
+        enabled: false,
+        subscriptionsFound: 0,
+        sentCount: 0,
+        failedCount: 0,
+        removedExpired: 0,
+        sent: 0,
+        failed: 0,
+      };
     }
 
     const subscriptions = await this.prisma.pushSubscription.findMany({
@@ -119,7 +127,15 @@ export class NotificationsService {
       'PUSH_TEST',
     );
 
-    return { enabled: true, ...stats };
+    return {
+      enabled: true,
+      subscriptionsFound: subscriptions.length,
+      sentCount: stats.sent,
+      failedCount: stats.failed,
+      removedExpired: stats.removedExpired,
+      sent: stats.sent,
+      failed: stats.failed,
+    };
   }
 
   /**

@@ -1272,4 +1272,93 @@ describe('Sprint 3 Integration — Approvals <36h, Web Push (410 cleanup), Board
       .expect(403);
     expect(editInExec.body.code).toBe('ORDER_EDIT_FORBIDDEN_IN_STATUS');
   });
+
+  it('supports multiple simultaneous devices per GESTOR (Desktop + Android + iPhone) and returns sanitized test summary', async () => {
+    // Limpa subscriptions iniciais e cadastra 3 dispositivos distintos para o mesmo Gestor FIAT NP
+    db.pushSubscriptions = [];
+    const devices = [
+      {
+        endpoint: 'https://updates.push.services.mozilla.com/wpush/v2/desktop-notebook',
+        p256dh: 'p256dh-desktop',
+        auth: 'auth-desktop',
+        userAgent: 'Windows Desktop Chrome',
+      },
+      {
+        endpoint: 'https://fcm.googleapis.com/fcm/send/android-chrome-device',
+        p256dh: 'p256dh-android',
+        auth: 'auth-android',
+        userAgent: 'Android Chrome Mobile',
+      },
+      {
+        endpoint: 'https://web.push.apple.com/iphone-safari-pwa-device',
+        p256dh: 'p256dh-iphone',
+        auth: 'auth-iphone',
+        userAgent: 'iPhone iOS 17 Safari PWA',
+      },
+    ];
+
+    for (const device of devices) {
+      await request(app.getHttpServer())
+        .post('/api/v1/notifications/subscriptions')
+        .set('Authorization', `Bearer ${gestorFiatToken}`)
+        .send(device)
+        .expect(201);
+    }
+
+    // Re-registrar um endpoint existente atualiza em lugar sem sobrescrever os outros dispositivos
+    await request(app.getHttpServer())
+      .post('/api/v1/notifications/subscriptions')
+      .set('Authorization', `Bearer ${gestorFiatToken}`)
+      .send({
+        ...devices[2],
+        p256dh: 'p256dh-iphone-rotated',
+      })
+      .expect(201);
+
+    expect(db.pushSubscriptions.filter((s) => s.userId === GESTOR_FIAT_ID)).toHaveLength(3);
+
+    // 1. POST /notifications/test dispara para TODOS os 3 dispositivos sem vazar endpoints/chaves
+    sentPushes.length = 0;
+    const testRes = await request(app.getHttpServer())
+      .post('/api/v1/notifications/test')
+      .set('Authorization', `Bearer ${gestorFiatToken}`)
+      .expect(200);
+
+    expect(testRes.body).toMatchObject({
+      enabled: true,
+      subscriptionsFound: 3,
+      sentCount: 3,
+      failedCount: 0,
+      removedExpired: 0,
+    });
+    const rawBody = JSON.stringify(testRes.body);
+    expect(rawBody).not.toContain('fcm.googleapis.com');
+    expect(rawBody).not.toContain('web.push.apple.com');
+    expect(rawBody).not.toContain('p256dh');
+    expect(sentPushes).toHaveLength(3);
+
+    // 2. O.S. < 36h aberta pelo VENDEDOR entrega alerta em todos os 3 dispositivos do Gestor
+    sentPushes.length = 0;
+    await request(app.getHttpServer())
+      .post('/api/v1/orders')
+      .set('Authorization', `Bearer ${vendedorFiatToken}`)
+      .send({
+        storeId: STORE_FIAT_NP,
+        orderType: OrderType.VENDA,
+        vehicleModel: 'Fiat Strada MultiDevice',
+        serviceDate: futureDate1,
+        serviceTime: '08:00',
+        deliveryDate: futureDate1,
+        deliveryTime: '14:00',
+        urgencyReason: 'Cliente solicitou retirada urgente hoje no horario comercial.',
+        items: [{ serviceId: SVC_GERAL_ID }],
+      })
+      .expect(201);
+
+    await new Promise((resolve) => setTimeout(resolve, 30));
+
+    expect(sentPushes).toHaveLength(3);
+    const endpointsDelivered = sentPushes.map((p) => p.subscription.endpoint).sort();
+    expect(endpointsDelivered).toEqual(devices.map((d) => d.endpoint).sort());
+  });
 });

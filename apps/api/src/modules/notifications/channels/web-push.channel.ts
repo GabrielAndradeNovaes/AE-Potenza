@@ -66,7 +66,10 @@ export class WebPushChannel implements NotificationChannelPort {
           },
         },
         JSON.stringify(payload),
-        { TTL: 3600 },
+        {
+          TTL: 3600,
+          urgency: 'high',
+        },
       );
 
       return { success: true, statusCode: 201 };

@@ -177,7 +177,10 @@ export interface UnsubscribePushPayload {
 
 export interface TestPushResponseDto {
   enabled: boolean;
+  subscriptionsFound: number;
+  sentCount: number;
+  failedCount: number;
+  removedExpired: number;
   sent: number;
   failed: number;
-  removedExpired: number;
 }

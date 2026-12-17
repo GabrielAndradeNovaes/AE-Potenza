@@ -1,6 +1,10 @@
 import { clientsClaim } from 'workbox-core';
 import { cleanupOutdatedCaches, precacheAndRoute } from 'workbox-precaching';
 
+interface SwExtendableEvent extends Event {
+  waitUntil(promise: Promise<unknown>): void;
+}
+
 interface SwClientWindow {
   url: string;
   focused: boolean;
@@ -11,40 +15,46 @@ interface SwClientWindow {
 interface SwClients {
   matchAll(options?: { type?: string; includeUncontrolled?: boolean }): Promise<SwClientWindow[]>;
   openWindow(url: string): Promise<SwClientWindow | null>;
+  claim(): Promise<void>;
 }
 
-interface SwPushEvent extends Event {
+interface SwPushEvent extends SwExtendableEvent {
   data: {
     json(): unknown;
     text(): string;
   } | null;
-  waitUntil(promise: Promise<unknown>): void;
 }
 
-interface SwNotificationClickEvent extends Event {
+interface SwNotificationClickEvent extends SwExtendableEvent {
   notification: {
     data?: { url?: string };
     close(): void;
   };
-  waitUntil(promise: Promise<unknown>): void;
+}
+
+interface SwNotificationOptions {
+  body?: string;
+  icon?: string;
+  badge?: string;
+  tag?: string;
+  renotify?: boolean;
+  vibrate?: number[];
+  data?: Record<string, unknown>;
+  requireInteraction?: boolean;
 }
 
 interface SwGlobalScope {
   __WB_MANIFEST: Array<{ url: string; revision: string | null }>;
   registration: {
-    showNotification(
-      title: string,
-      options?: {
-        body?: string;
-        tag?: string;
-        data?: Record<string, unknown>;
-        requireInteraction?: boolean;
-      },
-    ): Promise<void>;
+    showNotification(title: string, options?: SwNotificationOptions): Promise<void>;
   };
   clients: SwClients;
   location: { origin: string };
-  skipWaiting(): void;
+  skipWaiting(): Promise<void>;
+  addEventListener(
+    type: 'install' | 'activate',
+    listener: (event: SwExtendableEvent) => void,
+  ): void;
   addEventListener(type: 'push', listener: (event: SwPushEvent) => void): void;
   addEventListener(
     type: 'notificationclick',
@@ -54,7 +64,14 @@ interface SwGlobalScope {
 
 const sw = self as unknown as SwGlobalScope;
 
-sw.skipWaiting();
+sw.addEventListener('install', (event: SwExtendableEvent) => {
+  event.waitUntil(sw.skipWaiting());
+});
+
+sw.addEventListener('activate', (event: SwExtendableEvent) => {
+  event.waitUntil(sw.clients.claim());
+});
+
 clientsClaim();
 cleanupOutdatedCaches();
 const precacheManifest = (self as unknown as SwGlobalScope).__WB_MANIFEST;
@@ -78,21 +95,34 @@ sw.addEventListener('push', (event: SwPushEvent) => {
   let payload: IncomingPushPayload = {};
   if (event.data) {
     try {
-      payload = event.data.json() as IncomingPushPayload;
+      const parsed: unknown = event.data.json();
+      if (typeof parsed === 'object' && parsed !== null) {
+        payload = parsed as IncomingPushPayload;
+      } else {
+        payload = { body: String(parsed) };
+      }
     } catch {
-      payload = { body: event.data.text() };
+      try {
+        payload = { body: event.data.text() };
+      } catch {
+        payload = {};
+      }
     }
   }
 
   const title = payload.title || 'AE Potenza — Alerta Operacional';
   const body = payload.body || 'Voce recebeu uma nova notificacao.';
   const tag = payload.tag || 'potenza-notification';
-  const data = payload.data ?? { url: '/approvals' };
+  const data = payload.data?.url ? payload.data : { ...(payload.data ?? {}), url: '/approvals' };
 
   event.waitUntil(
     sw.registration.showNotification(title, {
       body,
+      icon: '/pwa-192x192.png',
+      badge: '/pwa-192x192.png',
       tag,
+      renotify: true,
+      vibrate: [200, 100, 200],
       data,
       requireInteraction: true,
     }),
@@ -108,10 +138,10 @@ sw.addEventListener('notificationclick', (event: SwNotificationClickEvent) => {
     sw.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (windows) => {
       for (const win of windows) {
         if (win.url.startsWith(sw.location.origin)) {
-          await win.focus();
           if (typeof win.navigate === 'function') {
-            await win.navigate(targetUrl);
+            await win.navigate(targetUrl).catch(() => undefined);
           }
+          await win.focus();
           return;
         }
       }

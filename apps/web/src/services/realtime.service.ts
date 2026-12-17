@@ -1,7 +1,8 @@
 import type { RealtimeApprovalEventPayload, RealtimeOrderEventPayload } from '@potenza/shared';
 import { type Socket, io } from 'socket.io-client';
+import { resolveWsBaseUrl } from './runtime-urls';
 
-const WS_BASE_URL = import.meta.env.VITE_WS_URL ?? 'http://localhost:3000';
+const CONFIGURED_WS_BASE_URL = import.meta.env.VITE_WS_URL;
 
 export type RealtimeConnectionStatus = 'connected' | 'reconnecting' | 'disconnected';
 
@@ -30,7 +31,7 @@ class RealtimeService {
       return;
     }
 
-    const base = WS_BASE_URL.replace(/\/$/, '');
+    const base = resolveWsBaseUrl(CONFIGURED_WS_BASE_URL);
     this.hasConnectedOnce = false;
     listeners.onStatusChange('reconnecting');
 

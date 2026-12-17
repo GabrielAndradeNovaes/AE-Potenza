@@ -1,13 +1,16 @@
 <script setup lang="ts">
 import {
-  mdiAlertOutline,
   mdiBellCheckOutline,
   mdiBellOffOutline,
   mdiBellRingOutline,
   mdiCellphoneArrowDown,
+  mdiDownloadOutline,
+  mdiExportVariant,
+  mdiLockAlertOutline,
+  mdiPlusBoxOutline,
   mdiSendOutline,
 } from '@mdi/js';
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { ApiError } from '@/services/api-client';
 import {
   getVapidPublicKeyApi,
@@ -18,35 +21,83 @@ import {
 } from '@/services/notifications.api';
 import { useUiStore } from '@/stores/ui.store';
 
+interface BeforeInstallPromptEvent extends Event {
+  prompt(): Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
+}
+
 const uiStore = useUiStore();
 
 const loadingState = ref(true);
 const actionLoading = ref(false);
 const testLoading = ref(false);
+const installLoading = ref(false);
 const vapidEnabled = ref(false);
 const vapidPublicKey = ref<string | null>(null);
 const subscribed = ref(false);
 const permissionDenied = ref(false);
 const supported = ref(false);
+const isInsecureContext = ref(false);
+const isStandalone = ref(false);
 const iosNeedsHomeScreen = ref(false);
+const deferredInstallPrompt = ref<BeforeInstallPromptEvent | null>(null);
+
+const canShowInstallButton = computed(
+  () => Boolean(deferredInstallPrompt.value) && !isStandalone.value && !iosNeedsHomeScreen.value,
+);
 
 const statusLabel = computed(() => {
-  if (!supported.value) return 'Navegador sem suporte a Web Push';
+  if (isInsecureContext.value) return 'Acesso via HTTPS obrigatorio para Web Push no celular';
   if (iosNeedsHomeScreen.value) return 'Safari iOS requer instalacao na Tela de Inicio';
+  if (!supported.value) return 'Navegador sem suporte a Web Push';
   if (!vapidEnabled.value) return 'Chaves VAPID nao configuradas no servidor';
   if (permissionDenied.value) return 'Permissao bloqueada nas configuracoes do navegador';
   if (subscribed.value) return 'Alertas Push (< 36h) ativos neste dispositivo';
-  return 'Ative alertas Push para aprovar prazos < 36h mesmo fora da aba';
+  return 'Ative alertas Push para aprovar prazos < 36h mesmo com a tela bloqueada';
 });
 
-function detectIosNonStandalone(): boolean {
+function detectStandalone(): boolean {
+  if (typeof window === 'undefined') return false;
+  return (
+    window.matchMedia('(display-mode: standalone)').matches ||
+    Boolean((window.navigator as Navigator & { standalone?: boolean }).standalone)
+  );
+}
+
+function detectIosDevice(): boolean {
   if (typeof window === 'undefined') return false;
   const ua = window.navigator.userAgent;
-  const isIos = /iPad|iPhone|iPod/.test(ua);
-  const isStandalone =
-    window.matchMedia('(display-mode: standalone)').matches ||
-    Boolean((window.navigator as Navigator & { standalone?: boolean }).standalone);
-  return isIos && !isStandalone;
+  const isClassicIos = /iPad|iPhone|iPod/.test(ua);
+  const isIpadOsDesktopUa =
+    window.navigator.platform === 'MacIntel' && window.navigator.maxTouchPoints > 1;
+  return isClassicIos || isIpadOsDesktopUa;
+}
+
+function handleBeforeInstallPrompt(event: Event): void {
+  event.preventDefault();
+  deferredInstallPrompt.value = event as BeforeInstallPromptEvent;
+}
+
+function handleAppInstalled(): void {
+  deferredInstallPrompt.value = null;
+  isStandalone.value = true;
+  uiStore.notify('App AE Potenza instalado na tela inicial com sucesso.', 'success');
+}
+
+async function installApp(): Promise<void> {
+  if (!deferredInstallPrompt.value) return;
+  installLoading.value = true;
+  try {
+    await deferredInstallPrompt.value.prompt();
+    const choice = await deferredInstallPrompt.value.userChoice;
+    if (choice.outcome === 'accepted') {
+      deferredInstallPrompt.value = null;
+    }
+  } catch {
+    uiStore.notify('Nao foi possivel iniciar a instalacao do aplicativo.', 'warning');
+  } finally {
+    installLoading.value = false;
+  }
 }
 
 async function waitForServiceWorkerReady(timeoutMs = 8000): Promise<ServiceWorkerRegistration> {
@@ -80,13 +131,19 @@ async function waitForServiceWorkerReady(timeoutMs = 8000): Promise<ServiceWorke
 async function inspectState(): Promise<void> {
   loadingState.value = true;
   try {
-    iosNeedsHomeScreen.value = detectIosNonStandalone();
+    isInsecureContext.value = typeof window !== 'undefined' && !window.isSecureContext;
+    isStandalone.value = detectStandalone();
+    iosNeedsHomeScreen.value = detectIosDevice() && !isStandalone.value;
+
     supported.value =
       typeof window !== 'undefined' &&
+      !isInsecureContext.value &&
       'serviceWorker' in navigator &&
       'PushManager' in window &&
       'Notification' in window;
 
+    // Prefetch obrigatorio da chave publica VAPID na montagem para que o clique no iOS
+    // possa chamar Notification.requestPermission() diretamente dentro do gesto de toque.
     const vapid = await getVapidPublicKeyApi();
     vapidEnabled.value = vapid.enabled;
     vapidPublicKey.value = vapid.publicKey;
@@ -99,7 +156,7 @@ async function inspectState(): Promise<void> {
     subscribed.value = Boolean(existing);
 
     // Sincroniza silenciosamente a subscription ativa do navegador com o backend
-    // (evita dessincronizacao apos re-login ou reinicializacao do banco local)
+    // mantendo suporte multi-dispositivo (Notebook + Android + iPhone)
     if (existing && vapid.enabled && Notification.permission === 'granted') {
       const json = existing.toJSON();
       if (json.endpoint && json.keys?.p256dh && json.keys?.auth) {
@@ -119,9 +176,13 @@ async function inspectState(): Promise<void> {
 }
 
 async function enablePush(): Promise<void> {
-  if (!vapidPublicKey.value) return;
+  const publicKey = vapidPublicKey.value;
+  if (!publicKey || isInsecureContext.value) return;
+
   actionLoading.value = true;
   try {
+    // REGRA CRITICA SAFARI iOS 16.4+: Notification.requestPermission() DEVE ser a primeira
+    // chamada direta do gesto de toque, antes de qualquer await de rede ou Service Worker.
     const permission = await Notification.requestPermission();
     permissionDenied.value = permission === 'denied';
     if (permission !== 'granted') {
@@ -137,7 +198,7 @@ async function enablePush(): Promise<void> {
 
     const subscription = await registration.pushManager.subscribe({
       userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(vapidPublicKey.value),
+      applicationServerKey: urlBase64ToUint8Array(publicKey),
     });
 
     const json = subscription.toJSON();
@@ -201,10 +262,21 @@ async function sendTest(): Promise<void> {
       uiStore.notify('VAPID nao configurado no ambiente do servidor.', 'warning');
       return;
     }
-    if (res.sent > 0) {
-      uiStore.notify(`Push de teste enviado para ${res.sent} dispositivo(s).`, 'success');
-    } else {
+    if (res.subscriptionsFound === 0) {
       uiStore.notify('Nenhum dispositivo ativo encontrado para enviar o teste.', 'warning');
+      return;
+    }
+    if (res.sentCount > 0) {
+      const failedSuffix = res.failedCount > 0 ? ` (${res.failedCount} falha(s))` : '';
+      uiStore.notify(
+        `Push de teste enviado para ${res.sentCount} de ${res.subscriptionsFound} dispositivo(s)${failedSuffix}.`,
+        res.failedCount > 0 ? 'warning' : 'success',
+      );
+    } else {
+      uiStore.notify(
+        `Falha ao entregar o teste nos ${res.subscriptionsFound} dispositivo(s) registrado(s).`,
+        'error',
+      );
     }
   } catch (err: unknown) {
     uiStore.notify(
@@ -217,7 +289,18 @@ async function sendTest(): Promise<void> {
 }
 
 onMounted(() => {
+  if (typeof window !== 'undefined') {
+    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+    window.addEventListener('appinstalled', handleAppInstalled);
+  }
   void inspectState();
+});
+
+onUnmounted(() => {
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+    window.removeEventListener('appinstalled', handleAppInstalled);
+  }
 });
 </script>
 
@@ -226,18 +309,28 @@ onMounted(() => {
     <div class="d-flex flex-wrap align-center justify-space-between ga-3">
       <div class="d-flex align-center ga-3">
         <v-avatar
-          :color="subscribed ? 'success' : iosNeedsHomeScreen ? 'warning' : 'primary'"
+          :color="
+            isInsecureContext
+              ? 'error'
+              : subscribed
+                ? 'success'
+                : iosNeedsHomeScreen
+                  ? 'warning'
+                  : 'primary'
+          "
           variant="tonal"
           size="38"
           rounded="md"
         >
           <v-icon
             :icon="
-              subscribed
-                ? mdiBellCheckOutline
-                : iosNeedsHomeScreen
-                  ? mdiCellphoneArrowDown
-                  : mdiBellRingOutline
+              isInsecureContext
+                ? mdiLockAlertOutline
+                : subscribed
+                  ? mdiBellCheckOutline
+                  : iosNeedsHomeScreen
+                    ? mdiCellphoneArrowDown
+                    : mdiBellRingOutline
             "
             size="20"
             aria-hidden="true"
@@ -250,14 +343,35 @@ onMounted(() => {
       </div>
 
       <div class="d-flex flex-wrap ga-2">
-        <template v-if="supported && vapidEnabled && !iosNeedsHomeScreen && !permissionDenied">
+        <v-btn
+          v-if="canShowInstallButton"
+          variant="outlined"
+          color="primary"
+          size="small"
+          :prepend-icon="mdiDownloadOutline"
+          :loading="installLoading"
+          class="potenza-touch-target text-none"
+          @click="installApp"
+        >
+          Instalar App
+        </v-btn>
+
+        <template
+          v-if="
+            !isInsecureContext &&
+            supported &&
+            vapidEnabled &&
+            !iosNeedsHomeScreen &&
+            !permissionDenied
+          "
+        >
           <v-btn
             v-if="!subscribed"
             color="primary"
             size="small"
             :prepend-icon="mdiBellRingOutline"
             :loading="actionLoading"
-            class="potenza-touch-target"
+            class="potenza-touch-target text-none"
             @click="enablePush"
           >
             Ativar Alertas Push (&lt; 36h)
@@ -269,7 +383,7 @@ onMounted(() => {
               size="small"
               :prepend-icon="mdiSendOutline"
               :loading="testLoading"
-              class="potenza-touch-target"
+              class="potenza-touch-target text-none"
               @click="sendTest"
             >
               Enviar Push de Teste
@@ -280,7 +394,7 @@ onMounted(() => {
               size="small"
               :prepend-icon="mdiBellOffOutline"
               :loading="actionLoading"
-              class="potenza-touch-target"
+              class="potenza-touch-target text-none"
               @click="disablePush"
             >
               Desativar
@@ -290,17 +404,60 @@ onMounted(() => {
       </div>
     </div>
 
+    <!-- Aviso de contexto inseguro (ex.: celular via HTTP 192.168.x.x) -->
     <v-alert
-      v-if="iosNeedsHomeScreen"
-      type="info"
+      v-if="isInsecureContext"
+      type="warning"
       variant="tonal"
-      :icon="mdiAlertOutline"
+      :icon="mdiLockAlertOutline"
       density="compact"
       class="mt-3"
+      role="status"
     >
-      No <strong>Safari iOS 16.4+</strong>, toque no botao <strong>Compartilhar</strong> e escolha
-      <strong>"Adicionar a Tela de Inicio"</strong>. Em seguida, abra a plataforma pelo icone
-      instalado para habilitar alertas Push em segundo plano.
+      <strong>Conexao HTTPS obrigatoria no celular:</strong> navegadores mobile bloqueiam Web Push e
+      instalacao PWA em enderecos HTTP de rede local (como <code>http://192.168.x.x</code>). Acesse
+      a plataforma por um endereco <strong>HTTPS</strong> (ex.: dominio de producao ou tunel HTTPS).
     </v-alert>
+
+    <!-- Guia objetivo de 3 passos para Safari iOS 16.4+ fora da Tela de Inicio -->
+    <div
+      v-else-if="iosNeedsHomeScreen"
+      class="ios-install-card mt-3 pa-3 rounded"
+      role="region"
+      aria-label="Instrucoes de instalacao PWA no iPhone e iPad"
+    >
+      <div class="text-caption font-weight-bold mb-2">
+        Como ativar alertas Push no iPhone / iPad (iOS 16.4+):
+      </div>
+      <ol class="ios-steps-list text-caption mb-0">
+        <li>
+          <v-icon :icon="mdiExportVariant" size="15" class="mr-1" aria-hidden="true" />
+          Toque no icone <strong>Compartilhar</strong> na barra do Safari;
+        </li>
+        <li>
+          <v-icon :icon="mdiPlusBoxOutline" size="15" class="mr-1" aria-hidden="true" />
+          Selecione <strong>Adicionar a Tela de Inicio</strong>;
+        </li>
+        <li>
+          <v-icon :icon="mdiCellphoneArrowDown" size="15" class="mr-1" aria-hidden="true" />
+          Abra o app pelo icone <strong>AE Potenza</strong> criado na tela inicial e toque em
+          <strong>Ativar Alertas Push (&lt; 36h)</strong>.
+        </li>
+      </ol>
+    </div>
   </v-card>
 </template>
+
+<style scoped>
+.ios-install-card {
+  background-color: #f8fafc;
+  border: 1px solid #cbd5e1;
+}
+
+.ios-steps-list {
+  padding-left: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+</style>

@@ -62,7 +62,7 @@ export class OrdersController {
   }
 
   @Get('export/pdf')
-  @Roles(UserRole.GESTOR, UserRole.VENDEDOR, UserRole.CONSULTOR)
+  @Roles(UserRole.GESTOR, UserRole.VENDEDOR)
   async exportPdf(
     @CurrentUser() actor: AuthenticatedUser,
     @Query() query: ListOrdersQueryDto,
@@ -71,6 +71,7 @@ export class OrdersController {
     const pdfBuffer = await this.ordersService.exportPdf(actor, query);
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', 'attachment; filename="ordens-de-servico-potenza.pdf"');
+    res.setHeader('Cache-Control', 'no-store');
     res.status(HttpStatus.OK).send(pdfBuffer);
   }
 

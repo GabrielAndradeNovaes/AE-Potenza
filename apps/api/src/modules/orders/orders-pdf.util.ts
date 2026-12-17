@@ -2,11 +2,13 @@ import {
   type OrderDto,
   OrderStatus,
   OrderType,
+  type OrderVendorSnapshotDto,
   POTENZA_TIMEZONE,
   UserRole,
   calculateRatioPercent,
   formatCentsToBrl,
   formatCnpj,
+  maskPixKey,
   parseDecimalToCents,
 } from '@potenza/shared';
 import PDFDocument from 'pdfkit';
@@ -41,39 +43,92 @@ function formatMoneyBr(decimal: string | undefined): string {
   return formatCentsToBrl(parseDecimalToCents(decimal));
 }
 
-function buildColumnsForRole(role: UserRole): PdfColumn[] {
+function formatVendorLineForRole(
+  prefix: 'AC' | 'Veic',
+  vendor: OrderVendorSnapshotDto | null,
+  role: UserRole,
+): string | null {
+  if (!vendor?.name) return null;
+
+  if (role === UserRole.GESTOR) {
+    const rawPix = vendor.pixKey?.trim();
+    return rawPix ? `${prefix}: ${vendor.name} (${rawPix})` : `${prefix}: ${vendor.name} (s/ Pix)`;
+  }
+
+  // Defesa em profundidade LGPD: fora de GESTOR, NUNCA expor pixKey em texto puro
+  const masked =
+    vendor.pixMasked?.trim() ||
+    (vendor.pixKey && vendor.pixKeyType ? maskPixKey(vendor.pixKey, vendor.pixKeyType) : null);
+  if (masked) {
+    return `${prefix}: ${vendor.name} (${masked})`;
+  }
+  return vendor.hasPix ? `${prefix}: ${vendor.name} (Pix cadastrado)` : `${prefix}: ${vendor.name}`;
+}
+
+function formatVendorsCell(row: OrderDto, role: UserRole): string {
+  const lines = [
+    formatVendorLineForRole('AC', row.vendorAc, role),
+    formatVendorLineForRole('Veic', row.vendorVeic, role),
+  ].filter((line): line is string => Boolean(line));
+  return lines.length > 0 ? lines.join('\n') : '-';
+}
+
+function buildColumnsForRole(
+  role: UserRole,
+  storeCnpjMap: Map<string, string | null>,
+): PdfColumn[] {
   const isGestor = role === UserRole.GESTOR;
   const canSeeGross = role === UserRole.GESTOR || role === UserRole.VENDEDOR;
 
   const base: PdfColumn[] = [
-    { label: 'O.S.', width: 46, value: (r) => `#${r.orderNumber}` },
-    { label: 'Loja', width: 72, value: (r) => r.storeName },
-    { label: 'Fila', width: 58, value: (r) => r.serviceCategory },
+    {
+      label: 'O.S. / RC',
+      width: isGestor ? 56 : 60,
+      value: (r) => `#${r.orderNumber}\nRC: ${r.rcReference?.trim() || '-'}`,
+    },
+    {
+      label: 'Unidade / CNPJ',
+      width: isGestor ? 96 : 104,
+      value: (r) => {
+        const rawCnpj = storeCnpjMap.get(r.storeId) ?? null;
+        const cnpjFormatted = rawCnpj ? formatCnpj(rawCnpj) : 'CNPJ: -';
+        return `${r.storeName} (${r.brandName})\n${cnpjFormatted}`;
+      },
+    },
+    {
+      label: 'Fila',
+      width: isGestor ? 48 : 54,
+      value: (r) => r.serviceCategory,
+    },
     {
       label: 'Veiculo / Ref',
-      width: isGestor ? 124 : canSeeGross ? 164 : 196,
+      width: isGestor ? 98 : 116,
       value: (r) => {
         const ref = r.vehiclePlate || r.vehicleChassis || r.externalOrderRef || '';
-        return ref ? `${r.vehicleModel} (${ref})` : r.vehicleModel;
+        return ref ? `${r.vehicleModel}\n${ref}` : r.vehicleModel;
       },
     },
     {
       label: 'Servicos',
-      width: isGestor ? 174 : canSeeGross ? 214 : 250,
+      width: isGestor ? 118 : 152,
       value: (r) => r.items.map((i) => i.serviceName).join(', '),
     },
     {
-      label: 'Entrega',
-      width: 78,
-      value: (r) => `${formatDateBr(r.deliveryDate)} ${r.deliveryTime}`,
+      label: isGestor ? 'Vendedores & Pix' : 'Vendedores (Pix Masc.)',
+      width: isGestor ? 130 : 148,
+      value: (r) => formatVendorsCell(r, role),
     },
-    { label: 'Status', width: 84, value: (r) => r.status },
+    {
+      label: 'Entrega / Status',
+      width: isGestor ? 80 : 88,
+      value: (r) => `${formatDateBr(r.deliveryDate)} ${r.deliveryTime}\n${r.status}`,
+    },
   ];
 
   if (canSeeGross) {
     base.push({
       label: 'Valor',
-      width: 68,
+      width: isGestor ? 54 : 66,
       align: 'right',
       value: (r) => formatMoneyBr(r.grossAmount),
     });
@@ -83,13 +138,13 @@ function buildColumnsForRole(role: UserRole): PdfColumn[] {
     base.push(
       {
         label: 'Valor RC',
-        width: 68,
+        width: 54,
         align: 'right',
         value: (r) => formatMoneyBr(r.rcAmount),
       },
       {
         label: 'Lucro Liq.',
-        width: 68,
+        width: 54,
         align: 'right',
         value: (r) => formatMoneyBr(r.netProfit),
       },
@@ -134,6 +189,7 @@ function accumulateBlockTotals(rows: OrderDto[]): BlockTotals {
 
 /**
  * Gera relatorio oficial PDF A4 Paisagem com cabecalho fiscal da concessionaria/grupo,
+ * RC, CNPJ por unidade, Vendedores & Pix (mascarado fora de GESTOR),
  * separacao explicita em 2 blocos (VENDA vs. CORTESIA) e Payload Stripping rigoroso por perfil.
  */
 export async function generateOrdersLandscapePdf(params: {
@@ -144,7 +200,10 @@ export async function generateOrdersLandscapePdf(params: {
   fiscalStores?: PdfFiscalStoreInfo[];
 }): Promise<Buffer> {
   const { orders, actorRole, actorName, filterSummary, fiscalStores = [] } = params;
-  const columns = buildColumnsForRole(actorRole);
+  const storeCnpjMap = new Map<string, string | null>(
+    fiscalStores.map((st) => [st.id, st.cnpj ?? null]),
+  );
+  const columns = buildColumnsForRole(actorRole, storeCnpjMap);
   const isGestor = actorRole === UserRole.GESTOR;
   const canSeeGross = actorRole === UserRole.GESTOR || actorRole === UserRole.VENDEDOR;
 
@@ -283,8 +342,8 @@ export async function generateOrdersLandscapePdf(params: {
     const drawTableHeader = () => {
       const startY = doc.y;
       doc.save();
-      doc.rect(26, startY, contentWidth, 17).fill('#F1F5F9');
-      doc.fillColor('#0F172A').font('Helvetica-Bold').fontSize(7.3);
+      doc.rect(26, startY, contentWidth, 18).fill('#F1F5F9');
+      doc.fillColor('#0F172A').font('Helvetica-Bold').fontSize(6.9);
       let x = 28;
       for (const col of columns) {
         doc.text(col.label, x, startY + 5, {
@@ -296,7 +355,7 @@ export async function generateOrdersLandscapePdf(params: {
         x += col.width;
       }
       doc.restore();
-      doc.y = startY + 19;
+      doc.y = startY + 20;
     };
 
     const drawSectionBlock = (opts: {
@@ -306,7 +365,7 @@ export async function generateOrdersLandscapePdf(params: {
       rows: OrderDto[];
       subtotalText: string;
     }) => {
-      if (doc.y > doc.page.height - 110) {
+      if (doc.y > doc.page.height - 120) {
         doc.addPage();
         drawHeader(false);
       }
@@ -335,16 +394,16 @@ export async function generateOrdersLandscapePdf(params: {
         doc.y += 22;
       } else {
         drawTableHeader();
+        const rowHeight = 28;
         for (let i = 0; i < opts.rows.length; i += 1) {
           const row = opts.rows[i]!;
-          if (doc.y > doc.page.height - 76) {
+          if (doc.y > doc.page.height - 84) {
             doc.addPage();
             drawHeader(false);
             drawTableHeader();
           }
 
           const rowY = doc.y;
-          const rowHeight = 19;
           const isCanceled = row.status === OrderStatus.CANCELADO;
           if (i % 2 === 1) {
             doc.save();
@@ -355,17 +414,26 @@ export async function generateOrdersLandscapePdf(params: {
           doc
             .fillColor(isCanceled ? '#94A3B8' : '#0F172A')
             .font('Helvetica')
-            .fontSize(7.1);
+            .fontSize(6.6);
           let x = 28;
           for (const col of columns) {
-            doc.text(col.value(row), x, rowY + 4, {
+            doc.text(col.value(row), x, rowY + 3, {
               width: col.width - 4,
               height: rowHeight - 4,
               align: col.align ?? 'left',
               ellipsis: true,
+              lineGap: 1.5,
             });
             x += col.width;
           }
+          doc.save();
+          doc
+            .moveTo(26, rowY + rowHeight - 1)
+            .lineTo(26 + contentWidth, rowY + rowHeight - 1)
+            .lineWidth(0.4)
+            .strokeColor('#E2E8F0')
+            .stroke();
+          doc.restore();
           doc.y = rowY + rowHeight;
         }
       }
@@ -381,7 +449,7 @@ export async function generateOrdersLandscapePdf(params: {
       doc
         .fillColor('#0F172A')
         .font('Helvetica-Bold')
-        .fontSize(7.8)
+        .fontSize(7.6)
         .text(opts.subtotalText, 34, subY + 6, { width: contentWidth - 16, lineBreak: false });
       doc.restore();
       doc.y = subY + 28;
@@ -445,7 +513,7 @@ export async function generateOrdersLandscapePdf(params: {
     const consY = doc.y + 4;
     doc.save();
     doc.rect(26, consY, contentWidth, 26).fill('#020617');
-    doc.fillColor('#F8FAFC').font('Helvetica-Bold').fontSize(8.2);
+    doc.fillColor('#F8FAFC').font('Helvetica-Bold').fontSize(8);
     const consolidatedParts = [
       `QUADRO CONSOLIDADO — Vendas: ${salesTotals.activeCount} | Cortesias: ${courtesyTotals.activeCount} | Total Ativas: ${totalActive}${totalCanceled > 0 ? ` (${totalCanceled} cancelada(s) fora dos totais)` : ''}`,
     ];

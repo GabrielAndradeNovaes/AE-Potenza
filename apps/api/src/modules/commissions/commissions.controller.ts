@@ -93,7 +93,21 @@ export class CommissionsController {
     const { filename, csv } = await this.commissionsService.exportBatchCsv(actor, id);
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.setHeader('Cache-Control', 'no-store');
     res.status(HttpStatus.OK).send(csv);
+  }
+
+  @Get('batches/:id/export/pdf')
+  async exportBatchPdf(
+    @CurrentUser() actor: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Res() res: Response,
+  ): Promise<void> {
+    const { filename, pdf } = await this.commissionsService.exportBatchPdf(actor, id);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(HttpStatus.OK).send(pdf);
   }
 
   @Get('batches/:id')

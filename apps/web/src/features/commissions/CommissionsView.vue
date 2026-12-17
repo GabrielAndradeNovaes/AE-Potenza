@@ -11,6 +11,7 @@ import {
   mdiCogOutline,
   mdiContentCopy,
   mdiFileDelimitedOutline,
+  mdiFilePdfBox,
   mdiHistory,
   mdiPercentOutline,
   mdiPlusCircleOutline,
@@ -33,6 +34,7 @@ import { formatIsoDateBr } from '@/features/orders/order-status.meta';
 import { ApiError } from '@/services/api-client';
 import {
   createCommissionBatchApi,
+  downloadCommissionBatchPdf,
   exportCommissionBatchCsvApi,
   getCommissionBatchDetailApi,
   getCommissionPreviewApi,
@@ -66,6 +68,7 @@ const selectedBatchId = ref<string | null>(null);
 const expandedRowIds = ref<Set<string>>(new Set());
 const copiedPixKey = ref<string | null>(null);
 const exportingCsv = ref(false);
+const exportingPdf = ref(false);
 
 // Dialog: Parametros de Comissao
 const settingsDialogOpen = ref(false);
@@ -380,6 +383,22 @@ async function handleExportCsv(): Promise<void> {
     );
   } finally {
     exportingCsv.value = false;
+  }
+}
+
+async function handleExportPdf(): Promise<void> {
+  if (!batchDetail.value) return;
+  exportingPdf.value = true;
+  try {
+    await downloadCommissionBatchPdf(batchDetail.value.id, batchDetail.value.referenceCode);
+    uiStore.notify('Relatorio Oficial de Comissoes & Pix (PDF) emitido com sucesso.', 'success');
+  } catch (err: unknown) {
+    uiStore.notify(
+      err instanceof ApiError ? err.detail : 'Erro ao emitir relatorio oficial PDF.',
+      'error',
+    );
+  } finally {
+    exportingPdf.value = false;
   }
 }
 
@@ -787,6 +806,16 @@ const previewErrorMessage = computed(() => {
             </v-chip>
             <v-btn
               color="primary"
+              variant="flat"
+              :prepend-icon="mdiFilePdfBox"
+              :loading="exportingPdf"
+              class="potenza-touch-target text-none font-weight-semibold"
+              @click="handleExportPdf"
+            >
+              Emitir Relatorio Oficial (PDF)
+            </v-btn>
+            <v-btn
+              color="secondary"
               variant="outlined"
               :prepend-icon="mdiFileDelimitedOutline"
               :loading="exportingCsv"

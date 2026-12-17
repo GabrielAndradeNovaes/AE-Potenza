@@ -17,8 +17,10 @@ import {
   OrderType,
   type PixKeyType,
   VendorCommissionMode,
+  calculateOrderFinancials,
   calculateVendorCommissionCents,
   formatCentsToDecimal,
+  formatCnpj,
   getCurrentMonthRangeInSaoPaulo,
   parseDecimalToCents,
   parsePercentToBasisPoints,
@@ -33,6 +35,12 @@ import type {
 import { PrismaService } from '../../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { formatDbDateToIso } from '../orders/orders.mapper';
+import type { PdfFiscalStoreInfo } from '../orders/orders-pdf.util';
+import {
+  type CommissionPdfAnalyticalRow,
+  type CommissionPdfSummaryEntry,
+  generateCommissionBatchPdf,
+} from './commissions-pdf.util';
 import type {
   CommissionPreviewQueryDto,
   CreateCommissionBatchDto,
@@ -165,6 +173,69 @@ const BATCH_DETAIL_INCLUDE = {
   entries: {
     orderBy: { vendorNameSnapshot: 'asc' as const },
     include: ENTRY_WITH_RELATIONS_INCLUDE,
+  },
+} satisfies Prisma.CommissionClosingInclude;
+
+const BATCH_PDF_INCLUDE = {
+  brand: { select: { id: true, name: true } },
+  store: {
+    select: {
+      id: true,
+      code: true,
+      name: true,
+      legalName: true,
+      cnpj: true,
+      stateRegistration: true,
+      address: true,
+      phone: true,
+      managerName: true,
+      brand: { select: { name: true } },
+    },
+  },
+  closedBy: { select: { fullName: true } },
+  entries: {
+    orderBy: { vendorNameSnapshot: 'asc' as const },
+    include: {
+      paidBy: { select: { fullName: true } },
+      reversedBy: { select: { fullName: true } },
+      entryOrders: {
+        orderBy: { createdAt: 'asc' as const },
+        include: {
+          store: {
+            select: {
+              id: true,
+              code: true,
+              name: true,
+              legalName: true,
+              cnpj: true,
+              stateRegistration: true,
+              address: true,
+              phone: true,
+              managerName: true,
+              brand: { select: { name: true } },
+            },
+          },
+          order: {
+            select: {
+              id: true,
+              orderNumber: true,
+              rcReference: true,
+              externalOrderRef: true,
+              serviceDate: true,
+              deliveryDate: true,
+              completedAt: true,
+              vehicleModel: true,
+              vehiclePlate: true,
+              vehicleChassis: true,
+              grossAmount: true,
+              rcAmount: true,
+              orderType: true,
+              items: { select: { serviceNameSnapshot: true } },
+            },
+          },
+        },
+      },
+    },
   },
 } satisfies Prisma.CommissionClosingInclude;
 
@@ -1006,6 +1077,189 @@ export class CommissionsService {
     return {
       filename: `comissoes-pix-${batch.referenceCode.toLowerCase()}.csv`,
       csv: `\uFEFF${lines.join('\r\n')}\r\n`,
+    };
+  }
+
+  async exportBatchPdf(
+    actor: AuthenticatedUser,
+    batchId: string,
+  ): Promise<{
+    filename: string;
+    pdf: Buffer;
+  }> {
+    const batch = await this.prisma.commissionClosing.findUnique({
+      where: { id: batchId },
+      include: BATCH_PDF_INCLUDE,
+    });
+
+    if (!batch) {
+      throw new DomainException({
+        status: HttpStatus.NOT_FOUND,
+        code: 'COMMISSION_BATCH_NOT_FOUND',
+        title: 'Lote de comissao nao encontrado',
+        detail: 'Nenhum lote de fechamento de comissoes foi encontrado com este identificador.',
+      });
+    }
+
+    this.assertBatchScope(actor, batch as unknown as BatchWithDetail);
+
+    const kpis = summarizeBatchEntries(batch.entries);
+    const fiscalStoreMap = new Map<string, PdfFiscalStoreInfo>();
+    const uniqueOrderIds = new Set<string>();
+
+    if (batch.store) {
+      fiscalStoreMap.set(batch.store.id, {
+        id: batch.store.id,
+        code: batch.store.code,
+        name: batch.store.name,
+        brandName: batch.store.brand?.name ?? batch.brand?.name ?? '',
+        legalName: batch.store.legalName ?? null,
+        cnpj: batch.store.cnpj ?? null,
+        stateRegistration: batch.store.stateRegistration ?? null,
+        address: batch.store.address ?? null,
+        phone: batch.store.phone ?? null,
+        managerName: batch.store.managerName ?? null,
+      });
+    }
+
+    const summaryEntries: CommissionPdfSummaryEntry[] = [];
+    const analyticalRows: CommissionPdfAnalyticalRow[] = [];
+
+    for (const entry of batch.entries) {
+      const entryStoreLabels = new Map<string, string>();
+      const rcSet = new Set<string>();
+
+      for (const eo of entry.entryOrders) {
+        uniqueOrderIds.add(eo.orderId);
+        const st = eo.store as {
+          id: string;
+          code: string;
+          name: string;
+          legalName?: string | null;
+          cnpj?: string | null;
+          stateRegistration?: string | null;
+          address?: string | null;
+          phone?: string | null;
+          managerName?: string | null;
+          brand?: { name: string };
+        };
+        if (!fiscalStoreMap.has(st.id)) {
+          fiscalStoreMap.set(st.id, {
+            id: st.id,
+            code: st.code,
+            name: st.name,
+            brandName: st.brand?.name ?? '',
+            legalName: st.legalName ?? null,
+            cnpj: st.cnpj ?? null,
+            stateRegistration: st.stateRegistration ?? null,
+            address: st.address ?? null,
+            phone: st.phone ?? null,
+            managerName: st.managerName ?? null,
+          });
+        }
+        entryStoreLabels.set(st.id, st.cnpj ? `${st.name} (${formatCnpj(st.cnpj)})` : st.name);
+
+        const ord = eo.order as {
+          orderNumber: number;
+          rcReference?: string | null;
+          externalOrderRef?: string | null;
+          deliveryDate: Date;
+          completedAt?: Date | null;
+          vehicleModel: string;
+          vehiclePlate?: string | null;
+          vehicleChassis?: string | null;
+          grossAmount?: DecimalLike;
+          rcAmount?: DecimalLike;
+          items?: Array<{ serviceNameSnapshot: string }>;
+        };
+        const rcClean = ord.rcReference?.trim() || null;
+        if (rcClean) {
+          rcSet.add(rcClean);
+        }
+
+        const completedIso = ord.completedAt
+          ? formatDbDateToIso(ord.completedAt)
+          : formatDbDateToIso(ord.deliveryDate);
+        const [cy, cm, cd] = completedIso.split('-');
+        const completedDateBr = cy && cm && cd ? `${cd}/${cm}/${cy}` : completedIso;
+
+        const grossDec = toMoney(eo.orderGrossAmount);
+        // Se rcAmount da O.S. estiver disponivel usa o persistido; senao calcula via @potenza/shared (centavos inteiros HALF_UP)
+        const rcDec =
+          ord.rcAmount !== undefined && ord.rcAmount !== null
+            ? toMoney(ord.rcAmount)
+            : calculateOrderFinancials(parseDecimalToCents(grossDec), OrderType.VENDA).rcAmount;
+
+        analyticalRows.push({
+          orderNumber: ord.orderNumber,
+          rcReference: rcClean,
+          storeName: st.name,
+          storeCode: st.code,
+          brandName: st.brand?.name ?? '',
+          storeCnpj: st.cnpj ?? null,
+          completedDateBr,
+          vehicleModel: ord.vehicleModel,
+          vehicleRef: ord.vehiclePlate || ord.vehicleChassis || ord.externalOrderRef || null,
+          servicesSummary: (ord.items ?? []).map((i) => i.serviceNameSnapshot).join(', ') || '-',
+          vendorName: entry.vendorNameSnapshot,
+          vendorRole: eo.vendorRole,
+          pixKey: entry.pixKeySnapshot,
+          orderGrossAmount: grossDec,
+          orderRcAmount: rcDec,
+          ruleLabel: eo.ruleLabelSnapshot || `${toMoney(eo.ratePercentSnapshot)}% (Padrao)`,
+          commissionAmount: toMoney(eo.commissionAmount),
+        });
+      }
+
+      const rcList = Array.from(rcSet);
+      const rcSummary =
+        rcList.length === 0
+          ? 'RC: -'
+          : rcList.length <= 2
+            ? `RC: ${rcList.join(', ')}`
+            : `RC: ${rcList.slice(0, 2).join(', ')} +${rcList.length - 2}`;
+
+      summaryEntries.push({
+        vendorName: entry.vendorNameSnapshot,
+        rolesSummary: entry.rolesSummary,
+        storesSummary: Array.from(entryStoreLabels.values()).join(' · ') || '-',
+        ordersCount: entry.ordersCount,
+        rcReferencesSummary: rcSummary,
+        ruleLabel: entry.ruleLabelSnapshot || 'Padrao',
+        pixKeyType: entry.pixKeyTypeSnapshot,
+        pixKey: entry.pixKeySnapshot,
+        grossBaseAmount: toMoney(entry.grossBaseAmount),
+        commissionAmount: toMoney(entry.commissionAmount),
+        payoutStatus: entry.payoutStatus as CommissionPayoutStatus,
+        paymentReference: entry.paymentReference ?? null,
+      });
+    }
+
+    const fiscalStores = Array.from(fiscalStoreMap.values()).sort((a, b) =>
+      `${a.brandName} ${a.name}`.localeCompare(`${b.brandName} ${b.name}`),
+    );
+
+    const pdf = await generateCommissionBatchPdf({
+      referenceCode: batch.referenceCode,
+      periodStart: formatDbDateToIso(batch.periodStart),
+      periodEnd: formatDbDateToIso(batch.periodEnd),
+      closedByName: batch.closedBy.fullName,
+      actorName: actor.fullName,
+      acRatePercentSnapshot: toMoney(batch.acRatePercentSnapshot),
+      veicRatePercentSnapshot: toMoney(batch.veicRatePercentSnapshot),
+      totalAmount: kpis.totalAmount,
+      paidAmount: kpis.paidAmount,
+      pendingAmount: kpis.pendingAmount,
+      vendorsCount: summaryEntries.length,
+      eligibleOrdersCount: uniqueOrderIds.size,
+      fiscalStores,
+      entries: summaryEntries,
+      analyticalRows,
+    });
+
+    return {
+      filename: `comissoes-pix-${batch.referenceCode.toLowerCase()}.pdf`,
+      pdf,
     };
   }
 

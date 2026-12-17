@@ -134,7 +134,7 @@ Todas as respostas `4xx`/`5xx` seguem **RFC 7807**, sem vazar stack trace ou nom
 | `PATCH` | `/api/v1/orders/:id` | `GESTOR` + `StoreScopeGuard` | Edição controlada de O.S. não concluída/cancelada (recalcula RC/margem e audita). |
 | `POST` | `/api/v1/orders/:id/transition` | `INSTALADOR`, `GESTOR` + `StoreScopeGuard` | Transição estrita de status (`AGENDADO -> EM_EXECUCAO -> CONCLUIDO`; reabertura restrita a `GESTOR` com `reason >= 10` chars), `version` otimista e emissão WebSocket pós-commit. |
 | `GET` | `/api/v1/orders/export/csv` | `GESTOR`, `VENDEDOR`, `CONSULTOR` + `StoreScopeGuard` | Exportação CSV filtrada com Payload Stripping e anti-Formula Injection. |
-| `GET` | `/api/v1/orders/export/pdf` | `GESTOR`, `VENDEDOR`, `CONSULTOR` + `StoreScopeGuard` | Relatório Oficial PDF **A4 Paisagem** com cabeçalho fiscal da unidade/grupo, separação explícita em 2 blocos (**Vendas** vs. **Cortesias** + subtotais + quadro consolidado) e Payload Stripping rigoroso. |
+| `GET` | `/api/v1/orders/export/pdf` | `GESTOR`, `VENDEDOR` + `StoreScopeGuard` | Relatório Oficial PDF **A4 Paisagem** com cabeçalho fiscal da unidade/grupo, Nº RC, CNPJ por unidade, Vendedores & Chave Pix (completa para `GESTOR`, mascarada para `VENDEDOR`), separação explícita em 2 blocos (**Vendas** vs. **Cortesias** + subtotais + quadro consolidado) e Payload Stripping rigoroso (`INSTALADOR`/`CONSULTOR` retornam `403`). |
 | `POST` | `/api/v1/orders/:id/cancel` | `GESTOR`, `VENDEDOR` + `StoreScopeGuard` | Cancelamento lógico obrigatório com `reason` (>= 10 chars) e `version` otimista (`VENDEDOR` apenas em `AGUARDANDO_APROVACAO`). |
 | `GET` | `/api/v1/orders/:id/whatsapp-message` | `GESTOR`, `VENDEDOR`, `CONSULTOR` + `StoreScopeGuard` | Retorna texto padronizado de requisição eletrônica respeitando visibilidade do perfil. |
 
@@ -210,6 +210,7 @@ Todas as respostas `4xx`/`5xx` seguem **RFC 7807**, sem vazar stack trace ou nom
 | `POST` | `/api/v1/commissions/batches` | `GESTOR` + `StoreScopeGuard` + `Idempotency` | Gera fechamento oficial em `prisma.$transaction`, consolidando repasses por vendedor e vinculando cada O.S. em `commission_entry_orders` (impede pagamento duplicado). |
 | `GET` | `/api/v1/commissions/batches/:id` | `GESTOR` + `StoreScopeGuard` | Detalhe do lote com KPIs (`totalAmount`, `pendingAmount`, `paidAmount`) e lançamentos Pix completos. |
 | `GET` | `/api/v1/commissions/batches/:id/export/csv` | `GESTOR` + `StoreScopeGuard` | Exporta planilha CSV de repasse Pix (UTF-8 BOM, `;`) sanitizada contra CSV Formula Injection. |
+| `GET` | `/api/v1/commissions/batches/:id/export/pdf` | `GESTOR` + `StoreScopeGuard` | Emite **Relatório Oficial PDF A4 Paisagem** de Comissões & Repasse Pix com cabeçalho fiscal (1 loja ou consolidado multi-loja Grupo AE Potenza), KPIs, Bloco 1 (Consolidado por Vendedor + Total Geral), Bloco 2 (Memória Analítica por O.S. com RC/CNPJ/Pix), bloco de conferência/assinaturas e paginação (`Cache-Control: no-store`). |
 | `POST` | `/api/v1/commissions/entries/:id/mark-paid` | `GESTOR` + `StoreScopeGuard` | Marca repasse individual como `PAGO` (`paymentReference` opcional), atualiza status do lote e audita atomicamente. |
 | `POST` | `/api/v1/commissions/entries/:id/reverse` | `GESTOR` + `StoreScopeGuard` | Estorna repasse `PAGO -> PENDENTE` exigindo `reason >= 10 caracteres`, gravando em `audit_logs` (zero hard delete). |
 
@@ -219,10 +220,10 @@ Todas as respostas `4xx`/`5xx` seguem **RFC 7807**, sem vazar stack trace ou nom
 | `GET` | `/api/v1/notifications/vapid-public-key` | `JwtAuthGuard` | Retorna chave pública VAPID (`enabled: true\|false`). |
 | `POST` | `/api/v1/notifications/subscriptions` | `JwtAuthGuard` | Registra/atualiza assinatura Web Push (`endpoint`, `p256dh`, `auth`) do dispositivo atual. |
 | `DELETE` | `/api/v1/notifications/subscriptions` | `JwtAuthGuard` | Remove assinatura Web Push ao desabilitar alertas ou deslogar. |
-| `POST` | `/api/v1/notifications/test` | `GESTOR` | Envia Web Push de teste para os dispositivos registrados do gestor autenticado. |
+| `POST` | `/api/v1/notifications/test` | `GESTOR`, `VENDEDOR` | Envia Web Push de teste contextualizado por perfil para todos os dispositivos registrados do usuário autenticado (`INSTALADOR`/`CONSULTOR` retornam `403`). |
 | `GET` | `/api/v1/reports/dashboard` | `GESTOR` + `StoreScopeGuard` | Dashboard Executivo 100% agregado no PostgreSQL (KPIs excluindo `CANCELADO`, `CORTESIA` = 0% lucro, delta vs. período anterior, séries `byBrand`/`byStore`, `topServices`, `topSellers`, `pendingApprovals` e `criticalSlaOrders`). |
 | `GET` | `/api/v1/orders/export/csv` | `GESTOR`, `VENDEDOR`, `CONSULTOR` + `StoreScopeGuard` | Exportação CSV filtrada por escopo e perfil (protegida contra Formula Injection e Payload Stripping). |
-| `GET` | `/api/v1/orders/export/pdf` | `GESTOR`, `VENDEDOR`, `CONSULTOR` + `StoreScopeGuard` | Exportação PDF **A4 Paisagem** filtrada por escopo e perfil. |
+| `GET` | `/api/v1/orders/export/pdf` | `GESTOR`, `VENDEDOR` + `StoreScopeGuard` | Exportação PDF **A4 Paisagem** com RC, CNPJ e Pix respeitando Payload Stripping (`INSTALADOR`/`CONSULTOR` bloqueados com `403`). |
 | `GET` | `/api/v1/audit/logs` | `GESTOR` + `StoreScopeGuard` | Consulta paginada da trilha imutável de auditoria por loja, entidade, ator e período. |
 
 ---
@@ -232,6 +233,7 @@ Todas as respostas `4xx`/`5xx` seguem **RFC 7807**, sem vazar stack trace ou nom
 - **Namespace**: `/realtime`
 - **Autenticação**: Handshake obrigatório com `auth: { token: "<accessToken>" }`. Tokens inválidos são desconectados antes de qualquer inscrição.
 - **Salas (Rooms) — Inscrição 100% no Servidor (Anti-IDOR)**:
+  - `room:user:<userId>`: sala pessoal do usuário autenticado (controlada exclusivamente pelo JWT no servidor) para notificações direcionadas ao solicitante da O.S.
   - `room:store:<storeId>`: eventos operacionais de Kanban e O.S. (inscrito automaticamente para cada loja do usuário autenticado).
   - `room:approvals:<storeId>`: eventos de aprovação `< 36h` e badges gerenciais (inscrito **exclusivamente** para `role === GESTOR` com escopo na loja).
 - **Regra de Sigilo em Tempo Real**: Nenhum payload WebSocket transporta `grossAmount`, `rcAmount`, `netProfit`, `marginPct`, `cpf` ou `pixKey`; clientes recarregam detalhes restritos via REST quando necessário.
@@ -244,20 +246,38 @@ Todas as respostas `4xx`/`5xx` seguem **RFC 7807**, sem vazar stack trace ou nom
 | `order:cancelled` | Server → Client | `room:store:<storeId>` | `{ orderId, orderNumber, storeId, serviceCategory, status, version, updatedAt }` |
 | `approval:requested` | Server → Client | `room:approvals:<storeId>` | `{ approvalId, orderId, orderNumber, storeId, storeName, status, hoursToDelivery, updatedAt }` |
 | `approval:decided` | Server → Client | `room:approvals:<storeId>` | `{ approvalId, orderId, orderNumber, storeId, storeName, status, hoursToDelivery, updatedAt }` |
+| `order:approval_decided` | Server → Client | `room:user:<requesterId>` | `{ orderId, orderNumber, storeId, storeCode, vehicleModel, decision, decisionNotes? }` |
+| `order:ready_for_delivery` | Server → Client | `room:user:<requesterId>` | `{ orderId, orderNumber, storeId, storeCode, vehicleModel, category, completedAt }` |
 
 ---
 
 ## 4. Especificação de Web Push (VAPID)
 
-Payload enviado pelo backend (`web-push`) ao Service Worker para alertas de aprovação `< 36h`:
+Payloads enviados pelo backend (`web-push`, `TTL: 3600`, `urgency: 'high'`) ao Service Worker:
+
+1. **Solicitação `< 36h` para `GESTOR`:**
 ```json
 {
-  "title": "Aprovacao Urgente (< 36h) — FIAT NP",
-  "body": "O.S. #1042 (Insulfilm Nano Ceramica) com entrega em 18h aguarda aprovacao.",
+  "title": "Aprovacao < 36h — FIAT NP",
+  "body": "O.S. #1042 (Fiat Fastback) com entrega em 18h aguarda aprovacao.",
   "tag": "approval-uuid",
   "data": {
-    "url": "/approvals?highlight=approval-uuid",
+    "url": "/approvals?orderId=order-uuid",
+    "orderId": "order-uuid",
     "approvalId": "approval-uuid",
+    "storeId": "store-uuid"
+  }
+}
+```
+2. **Decisão `< 36h` (Aprovado/Recusado) e Veículo Pronto para o solicitante (`VENDEDOR`):**
+```json
+{
+  "title": "Veículo Pronto p/ Entrega — FIAT_NP",
+  "body": "O.S. #1042 (Fiat Fastback) concluída pela oficina.",
+  "tag": "order-ready-order-uuid",
+  "data": {
+    "url": "/orders?orderId=order-uuid",
+    "orderId": "order-uuid",
     "storeId": "store-uuid"
   }
 }

@@ -111,3 +111,11 @@ export function exportCommissionBatchCsvApi(batchId: string, referenceCode: stri
     `comissoes-pix-${referenceCode.toLowerCase()}.csv`,
   );
 }
+
+export function downloadCommissionBatchPdf(batchId: string, referenceCode = 'lote'): Promise<void> {
+  return apiDownloadFile(
+    `/commissions/batches/${batchId}/export/pdf`,
+    undefined,
+    `comissoes-pix-${referenceCode.toLowerCase()}.pdf`,
+  );
+}

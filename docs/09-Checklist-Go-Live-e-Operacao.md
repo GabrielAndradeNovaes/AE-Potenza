@@ -14,11 +14,12 @@ Este runbook consolida todos os requisitos de infraestrutura, segurança, observ
 | `NODE_ENV` | Sim | `production` | Bloqueia fallback de `JWT_ACCESS_SECRET` e oculta stack traces no `ProblemDetailsFilter`. |
 | `TZ` | Sim | `America/Sao_Paulo` | Alinha logs e runtime ao fuso oficial (regras de domínio já forçam SP independente do SO). |
 | `API_PORT` | Sim | `3000` | Porta interna atrás do Nginx/Load Balancer (não expor diretamente na internet). |
-| `DATABASE_URL` | Sim | `postgresql://potenza_app:***@db-host:5432/potenza_prod?schema=public&sslmode=require` | Usar TLS (`sslmode=require`) e usuário de aplicação sem privilégios `SUPERUSER`. |
+| `DATABASE_URL` | Sim | `postgresql://potenza_app:***@db-host:5432/potenza_prod?schema=public&sslmode=require&connection_limit=20&pool_timeout=15` | Usar TLS (`sslmode=require`), pool controlado (`connection_limit`, `pool_timeout`) e usuário sem `SUPERUSER`. Em produção, boot aborta (fail-fast) se contiver senha placeholder. |
 | `REDIS_URL` | Sim | `redis://:***@redis-host:6379` (ou `rediss://`) | Obrigatório para `@socket.io/redis-adapter` (escalabilidade horizontal de WebSockets). |
-| `JWT_ACCESS_SECRET` | Sim | `openssl rand -base64 48` (>= 32 chars) | Assina Access Tokens JWT (15 min, apenas em memória no frontend). |
-| `JWT_REFRESH_SECRET` | Sim | `openssl rand -base64 48` (>= 32 chars) | Distinto do Access Secret; rotacionado com detecção de reuso por `family_id`. |
-| `CORS_ORIGINS` | Sim | `https://servicos.aepotenza.com.br` | Origem exata HTTPS; **proibido** usar `*` em produção (cookies `HttpOnly`). |
+| `JWT_ACCESS_SECRET` | Sim | `openssl rand -base64 48` (>= 32 chars) | Assina Access Tokens JWT (15 min, apenas em memória no frontend). Boot aborta em produção se ausente, < 32 chars ou placeholder. |
+| `JWT_REFRESH_SECRET` | Sim | `openssl rand -base64 48` (>= 32 chars) | Obrigatório e distinto de `JWT_ACCESS_SECRET` em produção (fail-fast no boot). Refresh tokens opacos rotacionados com detecção de reuso por `family_id`. |
+| `CORS_ORIGINS` | Sim | `https://servicos.aepotenza.com.br` | Origem exata HTTPS; boot aborta em produção se vazio, contiver `*` ou `localhost`/`127.0.0.1`. |
+| `HOUSEKEEPING_ENABLED` / `HOUSEKEEPING_INTERVAL_HOURS` | Opcional | `true` / `6` | Limpeza automática apenas de `refresh_tokens` expirados/revogados, `idempotency_keys` vencidos e `notification_deliveries` > 90 dias (`audit_logs` nunca é alterado). Também executável sob demanda via `pnpm prisma:cleanup`. |
 | `COOKIE_SECURE` | Sim | `true` | Exige HTTPS para trafegar o cookie de Refresh Token (`HttpOnly; Secure; SameSite=Lax`). |
 | `COOKIE_SAME_SITE` | Sim | `lax` | Use `strict` ou `lax` quando API e Web compartilham domínio/subdomínio; `none` apenas com HTTPS + domínios distintos. |
 | `COOKIE_DOMAIN` | Opcional | `.aepotenza.com.br` | Necessário somente se API (`api.aepotenza.com.br`) e Web (`servicos.aepotenza.com.br`) estiverem em subdomínios diferentes. |
@@ -59,7 +60,7 @@ Para total soberania de dados (LGPD) e previsibilidade de custos para o Grupo AE
 
 ## 3. Reverse Proxy Nginx + HTTPS (TLS 1.2/1.3) + WebSocket Upgrade
 
-Configuração de borda recomendada (com Certbot/Let's Encrypt) servindo Web PWA, REST API (`/api/`) e Socket.IO (`/socket.io/`) sob o mesmo domínio HTTPS (`https://servicos.aepotenza.com.br`), eliminando complexidade de CORS cross-domain e maximizando compatibilidade de cookies `HttpOnly` no Safari iOS:
+Configuração de borda pronta em `infra/nginx.edge.conf` (com Certbot/Let's Encrypt) servindo Web PWA (container não-root `nginxinc/nginx-unprivileged` na porta interna `8080` com `no-cache` em `sw.js`, `registerSW.js`, `manifest.webmanifest` e `index.html`), REST API (`/api/`) e Socket.IO (`/socket.io/`) sob o mesmo domínio HTTPS (`https://servicos.aepotenza.com.br`), eliminando complexidade de CORS cross-domain e maximizando compatibilidade de cookies `HttpOnly` no Safari iOS:
 
 ```nginx
 map $http_upgrade $connection_upgrade {
@@ -155,8 +156,8 @@ Execute uma única vez na janela de implantação:
    - **Remover imediatamente** quaisquer variáveis `BOOTSTRAP_ADMIN_*` do ambiente de produção.
 5. **Validação de Saúde Pós-Deploy:**
    - `curl -fsS https://servicos.aepotenza.com.br/api/v1/health/live` → `200 OK`
-   - `curl -fsS https://servicos.aepotenza.com.br/api/v1/health/ready` → `200 OK` (PostgreSQL + Redis saudáveis)
-   - Confirmar `https://servicos.aepotenza.com.br/sw.js` e `manifest.webmanifest` servidos com `Cache-Control: no-cache, no-store, must-revalidate`.
+   - `curl -fsS https://servicos.aepotenza.com.br/api/v1/health/ready` → `200 OK` (PostgreSQL + Redis saudáveis, timeout 2,5s e erros sanitizados em produção)
+   - Confirmar `https://servicos.aepotenza.com.br/sw.js`, `registerSW.js`, `manifest.webmanifest` e `index.html` servidos com `Cache-Control: no-cache, no-store, must-revalidate`.
 
 ---
 

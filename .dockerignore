@@ -1,0 +1,42 @@
+# Git & IDE
+.git
+.gitignore
+.github
+.vscode
+.idea
+.DS_Store
+Thumbs.db
+
+# Environment & Secrets (NUNCA incluir na imagem Docker)
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.dump
+
+# Dependencies & Build outputs locais
+node_modules
+**/node_modules
+dist
+**/dist
+**/dist-e2e
+**/dev-dist
+build
+coverage
+*.tsbuildinfo
+
+# Logs, Tests & Prototypes
+logs
+*.log
+playwright-report
+test-results
+e2e
+docs
+prototype-google-sites
+COMO-EXECUTAR.md
+AGENTS.md

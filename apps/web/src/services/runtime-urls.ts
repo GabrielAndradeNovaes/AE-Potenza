@@ -3,8 +3,8 @@ export interface RuntimeLocationLike {
   origin: string;
 }
 
-const DEFAULT_API_BASE_URL = 'http://localhost:3000/api/v1';
-const DEFAULT_WS_BASE_URL = 'http://localhost:3000';
+const DEFAULT_API_BASE_URL = import.meta.env?.PROD ? '/api/v1' : 'http://localhost:3000/api/v1';
+const DEFAULT_WS_BASE_URL = import.meta.env?.PROD ? '' : 'http://localhost:3000';
 
 export function isLoopbackHostname(hostname: string): boolean {
   const normalized = hostname.trim().toLowerCase();
@@ -69,8 +69,14 @@ export function resolveWsBaseUrl(
 ): string {
   const candidate = (configuredUrl?.trim() || DEFAULT_WS_BASE_URL).replace(/\/$/, '');
 
-  if (loc && !isLoopbackHostname(loc.hostname)) {
-    if (candidate.startsWith('/') || pointsToLoopback(candidate, loc.origin)) {
+  if (loc) {
+    if (candidate.length === 0) {
+      return loc.origin.replace(/\/$/, '');
+    }
+    if (
+      !isLoopbackHostname(loc.hostname) &&
+      (candidate.startsWith('/') || pointsToLoopback(candidate, loc.origin))
+    ) {
       return loc.origin.replace(/\/$/, '');
     }
   }

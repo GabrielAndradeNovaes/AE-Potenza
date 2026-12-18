@@ -752,7 +752,7 @@ const previewErrorMessage = computed(() => {
                 </tr>
                 <tr
                   v-if="expandedRowIds.has(`${vendor.vendorId}-${vendor.pixKey}`)"
-                  class="bg-grey-lighten-5"
+                  class="potenza-subtle-surface"
                 >
                   <td colspan="8" class="pa-3">
                     <div class="text-caption font-weight-bold mb-2">
@@ -1038,7 +1038,7 @@ const previewErrorMessage = computed(() => {
                     </v-btn>
                   </td>
                 </tr>
-                <tr v-if="expandedRowIds.has(entry.id)" class="bg-grey-lighten-5">
+                <tr v-if="expandedRowIds.has(entry.id)" class="potenza-subtle-surface">
                   <td colspan="9" class="pa-3">
                     <div class="text-caption font-weight-bold mb-2">
                       Ordens vinculadas a este repasse ({{ entry.allocations.length }}):

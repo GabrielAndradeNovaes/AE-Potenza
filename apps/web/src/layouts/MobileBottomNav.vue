@@ -196,9 +196,9 @@ function handleTabClick(tab: BottomNavTab): void {
   display: flex;
   align-items: stretch;
   justify-content: space-around;
-  background-color: #ffffff;
-  border-top: 1px solid #e2e8f0;
-  box-shadow: 0 -2px 10px rgba(15, 23, 42, 0.06);
+  background-color: var(--potenza-surface);
+  border-top: 1px solid var(--potenza-border);
+  box-shadow: var(--potenza-shadow-top);
   padding-bottom: env(safe-area-inset-bottom, 0px);
   min-height: var(--potenza-bottom-nav-height);
 }
@@ -210,7 +210,7 @@ function handleTabClick(tab: BottomNavTab): void {
   padding: 6px 4px;
   border: 0;
   background: transparent;
-  color: #475569;
+  color: var(--potenza-text-muted);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -222,7 +222,7 @@ function handleTabClick(tab: BottomNavTab): void {
 }
 
 .potenza-bottom-nav-btn.is-active {
-  color: #c2410c;
+  color: var(--potenza-accent-text);
   font-weight: 700;
 }
 
@@ -234,11 +234,11 @@ function handleTabClick(tab: BottomNavTab): void {
   right: 20%;
   height: 3px;
   border-radius: 0 0 3px 3px;
-  background-color: #c2410c;
+  background-color: var(--potenza-accent-text);
 }
 
 .potenza-bottom-nav-btn.is-accent:not(.is-active) {
-  color: #c2410c;
+  color: var(--potenza-accent-text);
 }
 
 .potenza-bottom-nav-icon-wrap {

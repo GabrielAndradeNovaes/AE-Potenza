@@ -504,8 +504,8 @@ onUnmounted(() => {
 
 <style scoped>
 .ios-install-card {
-  background-color: #f8fafc;
-  border: 1px solid #cbd5e1;
+  background-color: var(--potenza-surface-subtle);
+  border: 1px solid var(--potenza-border);
 }
 
 .ios-steps-list {

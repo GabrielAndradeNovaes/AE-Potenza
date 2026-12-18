@@ -1,5 +1,21 @@
 <script setup lang="ts">
-import { mdiCarWrench, mdiShieldCheckOutline } from '@mdi/js';
+import {
+  mdiCarWrench,
+  mdiShieldCheckOutline,
+  mdiWeatherNight,
+  mdiWhiteBalanceSunny,
+} from '@mdi/js';
+import { computed } from 'vue';
+import { useThemeStore } from '@/stores/theme.store';
+
+const themeStore = useThemeStore();
+
+const themeToggleIcon = computed(() =>
+  themeStore.isDark ? mdiWhiteBalanceSunny : mdiWeatherNight,
+);
+const themeToggleLabel = computed(() =>
+  themeStore.isDark ? 'Alternar para tema claro' : 'Alternar para tema escuro',
+);
 </script>
 
 <template>
@@ -10,7 +26,7 @@ import { mdiCarWrench, mdiShieldCheckOutline } from '@mdi/js';
       <div class="auth-grid">
         <aside class="auth-brand-panel d-none d-md-flex flex-column justify-space-between pa-10">
           <div class="d-flex align-center ga-3">
-            <v-avatar color="primary-accent" size="42" rounded="md">
+            <v-avatar color="primary" size="42" rounded="md">
               <v-icon :icon="mdiCarWrench" color="white" size="22" aria-hidden="true" />
             </v-avatar>
             <div>
@@ -44,19 +60,37 @@ import { mdiCarWrench, mdiShieldCheckOutline } from '@mdi/js';
           </div>
         </aside>
 
-        <section class="auth-form-panel d-flex align-center justify-center pa-6 pa-sm-10">
-          <div class="auth-card-wrapper">
-            <div class="d-flex d-md-none align-center justify-center ga-3 mb-6">
-              <v-avatar color="primary-accent" size="38" rounded="md">
-                <v-icon :icon="mdiCarWrench" color="white" size="20" aria-hidden="true" />
-              </v-avatar>
-              <div>
-                <div class="text-subtitle-1 font-weight-bold">AE Potenza</div>
-                <div class="text-caption text-medium-emphasis">Gestao de Servicos</div>
-              </div>
-            </div>
+        <section class="auth-form-panel d-flex flex-column pa-6 pa-sm-10">
+          <div class="d-flex justify-end mb-4">
+            <v-btn
+              variant="outlined"
+              color="secondary"
+              size="small"
+              :prepend-icon="themeToggleIcon"
+              class="text-none potenza-touch-target"
+              data-testid="auth-theme-toggle-btn"
+              :aria-label="themeToggleLabel"
+              :aria-pressed="themeStore.isDark"
+              @click="themeStore.toggleQuick()"
+            >
+              {{ themeStore.isDark ? 'Tema Claro' : 'Tema Escuro' }}
+            </v-btn>
+          </div>
 
-            <slot />
+          <div class="flex-grow-1 d-flex align-center justify-center">
+            <div class="auth-card-wrapper">
+              <div class="d-flex d-md-none align-center justify-center ga-3 mb-6">
+                <v-avatar color="primary" size="38" rounded="md">
+                  <v-icon :icon="mdiCarWrench" color="white" size="20" aria-hidden="true" />
+                </v-avatar>
+                <div>
+                  <div class="text-subtitle-1 font-weight-bold">AE Potenza</div>
+                  <div class="text-caption text-medium-emphasis">Gestao de Servicos</div>
+                </div>
+              </div>
+
+              <slot />
+            </div>
           </div>
         </section>
       </div>
@@ -86,7 +120,7 @@ import { mdiCarWrench, mdiShieldCheckOutline } from '@mdi/js';
 
 .auth-brand-panel {
   background-color: var(--potenza-sidebar);
-  border-right: 1px solid #1e293b;
+  border-right: 1px solid var(--potenza-sidebar-border);
 }
 
 .auth-card-wrapper {

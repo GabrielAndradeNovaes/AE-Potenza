@@ -29,7 +29,27 @@ A interface da plataforma **Gestão de Serviços AE Potenza** segue uma estétic
 
 > **Nota Arquitetural de Contraste**: `#EA580C` (`orange-600`) com texto branco possui razão ~3.55:1, aprovada apenas para texto grande (>= 18.66px bold) e elementos gráficos (>= 3:1). Por isso, o tema Vuetify aplica `#C2410C` (`orange-700`, contraste 5.18:1) no preenchimento de botões primários de tamanho padrão e preserva `#EA580C` (`orange-600`) em acentos gráficos, bordas ativas e badges de marca, cumprindo **100% WCAG 2.1 AA sem concessões**.
 
-### 2.2 Tipografia e Espaçamento
+### 2.2 Paleta Oficial (Tema Escuro Corporativo — `potenzaDark`)
+
+O segundo tema oficial da plataforma utiliza base Slate profunda (evitando preto `#000000` chapado para reduzir fadiga visual) com alternância em tempo real (`Claro` / `Escuro` / `Sistema`) na Topbar, Menu da Conta, Drawer Mobile, Tela de Login/1º Acesso e Modo TV Oficina:
+
+| Token | Hex | Uso Principal | Contraste Verificado (WCAG AA) |
+| :--- | :--- | :--- | :--- |
+| `background` | `#0B1120` | Fundo geral da aplicação (Slate 950 profundo) | Texto `#F1F5F9` sobre `#0B1120` = **17.4:1** (AAA) |
+| `surface` | `#111827` | Cards, tabelas, drawers e topbar | Texto `#F1F5F9` sobre `#111827` = **15.8:1** (AAA) |
+| `surface-variant` | `#1E293B` | Cabeçalhos de tabela, blocos sutis e elevação secundária | Texto `#F1F5F9` sobre `#1E293B` = **12.9:1** (AAA) |
+| `border` | `#263348` | Bordas sutis `1px` de cards, tabelas e divisores | — |
+| `text-secondary` / labels | `#CBD5E1` (`opacity: 1`) | `.v-label`, `.v-field-label`, subtítulos, hints e `.text-medium-emphasis` | `#CBD5E1` sobre `#111827` = **11.7:1** / sobre `#1E293B` = **9.6:1** (AAA) |
+| `primary` (CTA sólido) | `#C2410C` + `#FFFFFF` | Botões primários sólidos e badges de contagem | `#FFFFFF` sobre `#C2410C` = **5.18:1** (AA) |
+| `primary-accent` (texto/foco) | `#FB923C` | Links, ícones, botões `text`/`outlined`/`tonal` e foco no escuro | `#FB923C` sobre `#111827` = **7.9:1** (AAA) / sobre `#1E293B` = **6.5:1** (AA+) |
+| `secondary` | `#94A3B8` | Botões secundários (`outlined`/`text`) e ações neutras | `#94A3B8` sobre `#111827` = **6.8:1** (AA+) |
+| `success` / `warning` / `error` / `info` | `#4ADE80` / `#FBBF24` / `#F87171` / `#60A5FA` | Badges, alertas e indicadores semânticos com texto escuro de alto contraste nos sólidos e texto claro (`#86EFAC`, `#FCD34D`, `#FCA5A5`, `#93C5FD`) nos tonais | **>= 5.4:1** em todos os pares (AA/AAA) |
+
+- **Persistência Segura sem `localStorage`:** a preferência de tema é salva exclusivamente no cookie simples de UI `potenza_theme=light|dark|system; Path=/; Max-Age=31536000; SameSite=Lax` (e `Secure` sob HTTPS), preservando `localStorage.length === 0` e `sessionStorage.length === 0` em aparelhos compartilhados.
+- **Anti-FOUC & Controles Nativos:** `<meta name="color-scheme" content="light dark">`, script síncrono mínimo no `index.html` e `color-scheme: light | dark` no `:root` adaptam instantaneamente `<input type="date">`, `<input type="time">`, scrollbars e `<meta name="theme-color">` (`#0F172A` claro / `#0B1120` escuro).
+- **Gráficos & PDFs:** gráficos Chart.js do Dashboard Executivo reagem em tempo real ao tema ativo; os PDFs oficiais gerados no backend permanecem sempre em fundo branco A4 Paisagem para impressão fiel.
+
+### 2.3 Tipografia e Espaçamento
 - **Fonte UI**: `Inter`, fallback `system-ui, -apple-system, Segoe UI, Roboto, sans-serif`.
 - **Números Tabulares**: `font-variant-numeric: tabular-nums` obrigatório em valores monetários (`R$`), contadores, placas, horários e KPIs de tabelas/dashboard para alinhamento perfeito de colunas.
 - **Raio de Borda**: `6px` (botões/inputs), `8px` (cards/painéis), `9999px` (pills de status).

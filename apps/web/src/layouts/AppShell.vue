@@ -7,10 +7,13 @@ import {
   mdiKeyVariant,
   mdiLogoutVariant,
   mdiMenu,
+  mdiMonitor,
   mdiShieldLockOutline,
   mdiStoreOutline,
   mdiTagOutline,
   mdiUpdate,
+  mdiWeatherNight,
+  mdiWhiteBalanceSunny,
   mdiWifi,
   mdiWifiOff,
 } from '@mdi/js';
@@ -25,6 +28,7 @@ import { ApiError } from '@/services/api-client';
 import { useAuthStore } from '@/stores/auth.store';
 import { useRealtimeStore } from '@/stores/realtime.store';
 import { ALL_SCOPE_VALUE, useScopeStore } from '@/stores/scope.store';
+import { type ThemePreference, useThemeStore } from '@/stores/theme.store';
 import { useUiStore } from '@/stores/ui.store';
 import { sanitizeRedirectPath } from '@/utils/redirect';
 import MobileBottomNav from './MobileBottomNav.vue';
@@ -36,8 +40,21 @@ const router = useRouter();
 const queryClient = useQueryClient();
 const authStore = useAuthStore();
 const scopeStore = useScopeStore();
+const themeStore = useThemeStore();
 const uiStore = useUiStore();
 const realtimeStore = useRealtimeStore();
+
+const themeToggleIcon = computed(() =>
+  themeStore.isDark ? mdiWhiteBalanceSunny : mdiWeatherNight,
+);
+const themeToggleLabel = computed(() =>
+  themeStore.isDark ? 'Alternar para tema claro' : 'Alternar para tema escuro',
+);
+const themeOptions: Array<{ value: ThemePreference; label: string; icon: string }> = [
+  { value: 'light', label: 'Claro', icon: mdiWhiteBalanceSunny },
+  { value: 'dark', label: 'Escuro', icon: mdiWeatherNight },
+  { value: 'system', label: 'Sistema', icon: mdiMonitor },
+];
 
 const { isOnline, pwaUpdateAvailable, pwaUpdating, applyPwaUpdate, dismissPwaUpdate } =
   useMobileResilience();
@@ -245,7 +262,7 @@ async function handleVoluntaryPasswordChange(): Promise<void> {
       aria-label="Navegacao principal AE Potenza"
     >
       <div class="pa-5 d-flex align-center ga-3">
-        <v-avatar color="primary-accent" size="36" rounded="md">
+        <v-avatar color="primary" size="36" rounded="md">
           <v-icon :icon="mdiCarWrench" color="white" size="20" aria-hidden="true" />
         </v-avatar>
         <div class="min-w-0">
@@ -325,6 +342,28 @@ async function handleVoluntaryPasswordChange(): Promise<void> {
           </div>
           <v-list density="comfortable" nav role="none" class="pa-0">
             <v-list-item
+              :prepend-icon="themeToggleIcon"
+              class="text-white potenza-touch-target mb-1"
+              @click="themeStore.toggleQuick()"
+            >
+              <v-list-item-title class="text-body-2 font-weight-medium">
+                {{ themeStore.isDark ? 'Usar tema claro' : 'Usar tema escuro' }}
+              </v-list-item-title>
+            </v-list-item>
+            <div class="px-3 py-2 d-flex ga-1" role="group" aria-label="Preferencia de aparencia">
+              <v-btn
+                v-for="opt in themeOptions"
+                :key="opt.value"
+                size="small"
+                :variant="themeStore.preference === opt.value ? 'flat' : 'outlined'"
+                :color="themeStore.preference === opt.value ? 'primary' : 'grey-lighten-2'"
+                class="flex-grow-1 text-none potenza-touch-target"
+                @click="themeStore.setPreference(opt.value)"
+              >
+                {{ opt.label }}
+              </v-btn>
+            </div>
+            <v-list-item
               :prepend-icon="mdiKeyVariant"
               class="text-white potenza-touch-target mb-1"
               @click="openPasswordDialog"
@@ -378,7 +417,7 @@ async function handleVoluntaryPasswordChange(): Promise<void> {
       />
 
       <div class="d-flex align-center ga-2 ml-1 ml-lg-4 min-w-0">
-        <span class="text-subtitle-1 font-weight-bold text-slate-900 text-truncate">
+        <span class="text-subtitle-1 font-weight-bold potenza-topbar-title text-truncate">
           {{ mdAndUp ? 'AE Potenza' : mobilePageTitle }}
         </span>
       </div>
@@ -451,6 +490,19 @@ async function handleVoluntaryPasswordChange(): Promise<void> {
           <v-icon :icon="isRealtimeLive ? mdiWifi : mdiWifiOff" size="16" aria-hidden="true" />
         </span>
 
+        <!-- Alternancia rapida Claro / Escuro (Desktop e Mobile) -->
+        <v-btn
+          :icon="themeToggleIcon"
+          variant="text"
+          size="small"
+          class="potenza-touch-target"
+          data-testid="theme-toggle-btn"
+          :title="themeToggleLabel"
+          :aria-label="themeToggleLabel"
+          :aria-pressed="themeStore.isDark"
+          @click="themeStore.toggleQuick()"
+        />
+
         <v-btn v-if="isGestor" to="/approvals" variant="text" icon class="potenza-touch-target">
           <v-badge
             :content="realtimeStore.pendingApprovalsCount"
@@ -501,6 +553,37 @@ async function handleVoluntaryPasswordChange(): Promise<void> {
             >
               {{ userRoleMeta.label }}
             </v-chip>
+          </div>
+          <v-divider class="my-1" />
+          <div class="px-3 py-2">
+            <div class="text-caption font-weight-semibold text-medium-emphasis mb-2">Aparencia</div>
+            <v-btn-toggle
+              :model-value="themeStore.preference"
+              mandatory
+              density="compact"
+              color="primary"
+              variant="outlined"
+              class="w-100"
+              aria-label="Selecionar tema da interface"
+              @update:model-value="
+                (val) => {
+                  if (val === 'light' || val === 'dark' || val === 'system') {
+                    themeStore.setPreference(val);
+                  }
+                }
+              "
+            >
+              <v-btn
+                v-for="opt in themeOptions"
+                :key="opt.value"
+                :value="opt.value"
+                size="x-small"
+                class="flex-grow-1 text-none"
+                :prepend-icon="opt.icon"
+              >
+                {{ opt.label }}
+              </v-btn>
+            </v-btn-toggle>
           </div>
           <v-divider class="my-1" />
           <v-list density="compact" nav class="pa-0">
@@ -692,15 +775,15 @@ async function handleVoluntaryPasswordChange(): Promise<void> {
 
 .mobile-scope-chip {
   min-height: 44px;
-  max-width: 128px;
-  padding-inline: 8px;
+  max-width: 112px;
+  padding-inline: 6px;
 }
 
 .mobile-scope-chip-text {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  max-width: 82px;
+  max-width: 68px;
   display: inline-block;
 }
 
@@ -714,13 +797,13 @@ async function handleVoluntaryPasswordChange(): Promise<void> {
 }
 
 .mobile-conn-indicator.is-live {
-  background-color: #dcfce7;
-  color: #047857;
+  background-color: var(--potenza-live-bg);
+  color: var(--potenza-live-fg);
 }
 
 .mobile-conn-indicator.is-offline {
-  background-color: #fef3c7;
-  color: #b45309;
+  background-color: var(--potenza-offline-bg);
+  color: var(--potenza-offline-fg);
 }
 
 .offline-banner {

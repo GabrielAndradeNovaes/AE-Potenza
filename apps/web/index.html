@@ -3,7 +3,38 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#0F172A" />
+    <script>
+      (function () {
+        try {
+          var pref = 'light';
+          var cookies = document.cookie ? document.cookie.split(';') : [];
+          for (var i = 0; i < cookies.length; i++) {
+            var part = cookies[i].trim();
+            if (part.indexOf('potenza_theme=') === 0) {
+              var val = decodeURIComponent(part.slice(14).trim());
+              if (val === 'light' || val === 'dark' || val === 'system') pref = val;
+              break;
+            }
+          }
+          var resolved =
+            pref === 'system'
+              ? window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+                ? 'dark'
+                : 'light'
+              : pref;
+          document.documentElement.dataset.theme = resolved;
+          document.documentElement.dataset.themePreference = pref;
+          var cs = document.querySelector('meta[name="color-scheme"]');
+          if (cs) cs.content = resolved;
+          var tc = document.querySelector('meta[name="theme-color"]');
+          if (tc) tc.content = resolved === 'dark' ? '#0B1120' : '#0F172A';
+        } catch (_e) {
+          document.documentElement.dataset.theme = 'light';
+        }
+      })();
+    </script>
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />

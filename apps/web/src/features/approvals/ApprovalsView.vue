@@ -555,13 +555,13 @@ function formatDateTime(iso: string | null): string {
 
 <style scoped>
 .approval-highlighted {
-  border-left: 4px solid #ea580c !important;
-  background-color: #fff7ed;
+  border-left: 4px solid var(--potenza-accent) !important;
+  background-color: var(--potenza-highlight-bg);
 }
 
 .approval-justification {
-  background-color: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background-color: var(--potenza-surface-subtle);
+  border: 1px solid var(--potenza-border);
 }
 
 .approvals-search-wrap {

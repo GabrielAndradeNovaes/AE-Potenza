@@ -898,8 +898,8 @@ function handleSubmit(): void {
   right: 0;
   bottom: calc(var(--potenza-bottom-nav-height) + env(safe-area-inset-bottom, 0px));
   z-index: 1004;
-  background-color: #ffffff;
-  border-top: 1px solid #cbd5e1;
-  box-shadow: 0 -4px 12px rgba(15, 23, 42, 0.08);
+  background-color: var(--potenza-surface);
+  border-top: 1px solid var(--potenza-border-strong);
+  box-shadow: var(--potenza-shadow-top);
 }
 </style>

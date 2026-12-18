@@ -15,6 +15,8 @@ import {
   mdiRestore,
   mdiTelevision,
   mdiViewColumnOutline,
+  mdiWeatherNight,
+  mdiWhiteBalanceSunny,
   mdiWifi,
   mdiWifiOff,
   mdiWindowClosedVariant,
@@ -38,6 +40,7 @@ import { getBoardOrdersApi, transitionOrderApi } from '@/services/orders.api';
 import { useAuthStore } from '@/stores/auth.store';
 import { useRealtimeStore } from '@/stores/realtime.store';
 import { useScopeStore } from '@/stores/scope.store';
+import { useThemeStore } from '@/stores/theme.store';
 import { useUiStore } from '@/stores/ui.store';
 
 const route = useRoute();
@@ -46,6 +49,7 @@ const { mdAndUp, xs } = useDisplay();
 const queryClient = useQueryClient();
 const authStore = useAuthStore();
 const scopeStore = useScopeStore();
+const themeStore = useThemeStore();
 const realtimeStore = useRealtimeStore();
 const uiStore = useUiStore();
 
@@ -255,7 +259,7 @@ const columnsConfig = computed(() => [
     title: 'Aguardando Inicio',
     shortTitle: 'Aguardando',
     status: OrderStatus.AGENDADO,
-    color: '#0369A1',
+    color: themeStore.isDark ? '#60A5FA' : '#0369A1',
     cards: data.value?.columns.pending ?? [],
   },
   {
@@ -263,7 +267,7 @@ const columnsConfig = computed(() => [
     title: 'Em Aplicacao',
     shortTitle: 'Em Aplicacao',
     status: OrderStatus.EM_EXECUCAO,
-    color: '#EA580C',
+    color: themeStore.isDark ? '#FB923C' : '#EA580C',
     cards: data.value?.columns.inProgress ?? [],
   },
   {
@@ -271,7 +275,7 @@ const columnsConfig = computed(() => [
     title: 'Pronto p/ Entrega',
     shortTitle: 'Pronto',
     status: OrderStatus.CONCLUIDO,
-    color: '#047857',
+    color: themeStore.isDark ? '#4ADE80' : '#047857',
     cards: data.value?.columns.done ?? [],
   },
 ]);
@@ -282,13 +286,19 @@ const activeMobileColumn = computed(
 </script>
 
 <template>
-  <!-- MODO TV OFICINA (Alto contraste escuro, leitura a distancia, zero distracoes) -->
-  <div v-if="tvMode" class="tv-overlay" role="region" aria-label="Modo TV Oficina">
+  <!-- MODO TV OFICINA (Alto contraste, alternavel Claro/Escuro, leitura a distancia) -->
+  <div
+    v-if="tvMode"
+    class="tv-overlay"
+    :class="{ 'tv-light': !themeStore.isDark }"
+    role="region"
+    aria-label="Modo TV Oficina"
+  >
     <header class="tv-header d-flex flex-wrap align-center justify-space-between ga-4 px-6 py-4">
       <div class="d-flex align-center ga-4">
         <v-icon
           :icon="activeCategory === ServiceCategory.INSULFILM ? mdiWindowClosedVariant : mdiCarWash"
-          color="#EA580C"
+          :color="themeStore.isDark ? '#FB923C' : '#C2410C'"
           size="34"
           aria-hidden="true"
         />
@@ -315,8 +325,12 @@ const activeMobileColumn = computed(
           color="primary"
           variant="outlined"
         >
-          <v-btn :value="ServiceCategory.GERAL" class="text-white">Geral</v-btn>
-          <v-btn :value="ServiceCategory.INSULFILM" class="text-white">Insulfilm</v-btn>
+          <v-btn :value="ServiceCategory.GERAL" :class="themeStore.isDark ? 'text-white' : ''">
+            Geral
+          </v-btn>
+          <v-btn :value="ServiceCategory.INSULFILM" :class="themeStore.isDark ? 'text-white' : ''">
+            Insulfilm
+          </v-btn>
         </v-btn-toggle>
 
         <v-chip
@@ -333,7 +347,25 @@ const activeMobileColumn = computed(
 
         <v-btn
           variant="outlined"
-          color="grey-lighten-2"
+          :color="themeStore.isDark ? 'grey-lighten-2' : 'secondary'"
+          size="small"
+          :prepend-icon="themeStore.isDark ? mdiWhiteBalanceSunny : mdiWeatherNight"
+          class="text-none"
+          data-testid="tv-theme-toggle-btn"
+          :aria-label="
+            themeStore.isDark
+              ? 'Alternar Modo TV para tema claro'
+              : 'Alternar Modo TV para tema escuro'
+          "
+          :aria-pressed="themeStore.isDark"
+          @click="themeStore.toggleQuick()"
+        >
+          {{ themeStore.isDark ? 'Tema Claro' : 'Tema Escuro' }}
+        </v-btn>
+
+        <v-btn
+          variant="outlined"
+          :color="themeStore.isDark ? 'grey-lighten-2' : 'secondary'"
           size="small"
           :prepend-icon="mdiFullscreenExit"
           @click="exitTvMode"
@@ -354,7 +386,7 @@ const activeMobileColumn = computed(
         </div>
 
         <div class="tv-cards-list pa-3 d-flex flex-column ga-3">
-          <div v-if="col.cards.length === 0" class="text-grey-lighten-1 text-center py-6">
+          <div v-if="col.cards.length === 0" class="tv-empty text-center py-6">
             Nenhum veiculo nesta etapa
           </div>
           <article
@@ -944,14 +976,14 @@ const activeMobileColumn = computed(
 
 <style scoped>
 .kanban-column {
-  background-color: #f1f5f9;
-  border: 1px solid #e2e8f0;
+  background-color: var(--potenza-surface-subtle);
+  border: 1px solid var(--potenza-border);
   border-radius: 10px;
 }
 
 .tech-note {
-  background-color: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background-color: var(--potenza-surface-subtle);
+  border: 1px solid var(--potenza-border);
 }
 
 .mobile-status-tabs {
@@ -959,7 +991,8 @@ const activeMobileColumn = computed(
   grid-template-columns: repeat(3, 1fr);
   gap: 6px;
   padding: 4px;
-  background-color: #e2e8f0;
+  background-color: var(--potenza-surface-subtle);
+  border: 1px solid var(--potenza-border);
   border-radius: 10px;
 }
 
@@ -969,7 +1002,7 @@ const activeMobileColumn = computed(
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: #334155;
+  color: var(--potenza-text-muted);
   font-size: 12px;
   font-weight: 600;
   display: flex;
@@ -981,9 +1014,9 @@ const activeMobileColumn = computed(
 }
 
 .mobile-status-tab.is-active {
-  background-color: #ffffff;
-  color: #c2410c;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
+  background-color: var(--potenza-surface);
+  color: var(--potenza-accent-text);
+  box-shadow: var(--potenza-shadow-sm);
 }
 
 .mobile-tab-count {
@@ -1128,5 +1161,62 @@ const activeMobileColumn = computed(
   font-size: 0.95rem;
   font-weight: 600;
   color: #94a3b8;
+}
+
+.tv-empty {
+  color: #cbd5e1;
+}
+
+/* MODO TV OFICINA — Variante Clara (Alto Contraste Diurno) */
+.tv-overlay.tv-light {
+  background-color: #f1f5f9;
+  color: #0f172a;
+}
+
+.tv-overlay.tv-light .tv-header {
+  background-color: #ffffff;
+  border-bottom-color: #c2410c;
+}
+
+.tv-overlay.tv-light .tv-title,
+.tv-overlay.tv-light .tv-column-title,
+.tv-overlay.tv-light .tv-card-plate {
+  color: #0f172a;
+}
+
+.tv-overlay.tv-light .tv-subtitle,
+.tv-overlay.tv-light .tv-card-service,
+.tv-overlay.tv-light .tv-card-store,
+.tv-overlay.tv-light .tv-empty {
+  color: #475569;
+}
+
+.tv-overlay.tv-light .tv-clock,
+.tv-overlay.tv-light .tv-column-count {
+  color: #0f172a;
+  background-color: #f1f5f9;
+  border-color: #cbd5e1;
+}
+
+.tv-overlay.tv-light .tv-column {
+  background-color: #e2e8f0;
+  border-color: #cbd5e1;
+}
+
+.tv-overlay.tv-light .tv-column-header {
+  border-bottom-color: #cbd5e1;
+}
+
+.tv-overlay.tv-light .tv-card {
+  background-color: #ffffff;
+  border-color: #cbd5e1;
+}
+
+.tv-overlay.tv-light .tv-card-time {
+  color: #c2410c;
+}
+
+.tv-overlay.tv-light .tv-card-vehicle {
+  color: #1e293b;
 }
 </style>

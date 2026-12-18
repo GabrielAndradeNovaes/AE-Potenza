@@ -504,8 +504,9 @@ function formatDateTime(iso: string): string {
   font-family: inherit;
   font-size: 12px;
   line-height: 1.45;
-  background-color: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background-color: var(--potenza-surface-subtle);
+  color: var(--potenza-text-primary);
+  border: 1px solid var(--potenza-border);
   border-radius: 6px;
   padding: 10px 12px;
   margin: 0;

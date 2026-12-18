@@ -40,6 +40,7 @@ import { formatIsoDateBr } from '@/features/orders/order-status.meta';
 import { ApiError } from '@/services/api-client';
 import { getDashboardReportApi } from '@/services/reports.api';
 import { useScopeStore } from '@/stores/scope.store';
+import { useThemeStore } from '@/stores/theme.store';
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend);
 
@@ -47,6 +48,7 @@ type PeriodPreset = 'month' | 'first-half' | 'second-half' | 'custom';
 type RevenueGrouping = 'brand' | 'store';
 
 const scopeStore = useScopeStore();
+const themeStore = useThemeStore();
 
 const initialMonth = getCurrentMonthRangeInSaoPaulo();
 const periodPreset = ref<PeriodPreset>('month');
@@ -138,58 +140,103 @@ const revenueSeriesRows = computed(() => {
   }));
 });
 
+const chartThemeTokens = computed(() => {
+  if (themeStore.isDark) {
+    return {
+      textColor: '#CBD5E1',
+      legendColor: '#E2E8F0',
+      gridColor: 'rgba(148, 163, 184, 0.16)',
+      tooltipBg: '#0F172A',
+      tooltipTitle: '#F8FAFC',
+      tooltipBody: '#E2E8F0',
+      tooltipBorder: '#334155',
+      revenueBar: '#38BDF8',
+      profitBar: '#FB923C',
+      salesBar: '#60A5FA',
+      courtesyBar: '#FB923C',
+    };
+  }
+  return {
+    textColor: '#475569',
+    legendColor: '#334155',
+    gridColor: '#E2E8F0',
+    tooltipBg: '#0F172A',
+    tooltipTitle: '#F8FAFC',
+    tooltipBody: '#E2E8F0',
+    tooltipBorder: '#334155',
+    revenueBar: '#0F172A',
+    profitBar: '#C2410C',
+    salesBar: '#1E293B',
+    courtesyBar: '#EA580C',
+  };
+});
+
 const revenueChartData = computed<ChartData<'bar'>>(() => ({
   labels: revenueSeriesRows.value.map((r) => r.label),
   datasets: [
     {
       label: 'Faturamento Bruto (R$)',
       data: revenueSeriesRows.value.map((r) => toChartNumber(r.grossRevenue)),
-      backgroundColor: '#0F172A',
+      backgroundColor: chartThemeTokens.value.revenueBar,
       borderRadius: 4,
     },
     {
       label: 'Lucro Liquido (R$)',
       data: revenueSeriesRows.value.map((r) => toChartNumber(r.netProfit)),
-      backgroundColor: '#C2410C',
+      backgroundColor: chartThemeTokens.value.profitBar,
       borderRadius: 4,
     },
   ],
 }));
 
-const revenueChartOptions: ChartOptions<'bar'> = {
-  responsive: true,
-  maintainAspectRatio: false,
-  plugins: {
-    legend: {
-      position: 'bottom',
-      labels: { boxWidth: 12, usePointStyle: true },
-    },
-    tooltip: {
-      callbacks: {
-        label: (ctx) => {
-          const val = typeof ctx.parsed.y === 'number' ? ctx.parsed.y : 0;
-          return `${ctx.dataset.label}: ${new Intl.NumberFormat('pt-BR', {
-            style: 'currency',
-            currency: 'BRL',
-          }).format(val)}`;
+const revenueChartOptions = computed<ChartOptions<'bar'>>(() => {
+  const tokens = chartThemeTokens.value;
+  return {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: {
+        position: 'bottom',
+        labels: { boxWidth: 12, usePointStyle: true, color: tokens.legendColor },
+      },
+      tooltip: {
+        backgroundColor: tokens.tooltipBg,
+        titleColor: tokens.tooltipTitle,
+        bodyColor: tokens.tooltipBody,
+        borderColor: tokens.tooltipBorder,
+        borderWidth: 1,
+        callbacks: {
+          label: (ctx) => {
+            const val = typeof ctx.parsed.y === 'number' ? ctx.parsed.y : 0;
+            return `${ctx.dataset.label}: ${new Intl.NumberFormat('pt-BR', {
+              style: 'currency',
+              currency: 'BRL',
+            }).format(val)}`;
+          },
         },
       },
     },
-  },
-  scales: {
-    y: {
-      beginAtZero: true,
-      ticks: {
-        callback: (value) =>
-          new Intl.NumberFormat('pt-BR', {
-            style: 'currency',
-            currency: 'BRL',
-            maximumFractionDigits: 0,
-          }).format(Number(value)),
+    scales: {
+      x: {
+        ticks: { color: tokens.textColor },
+        grid: { color: tokens.gridColor },
+      },
+      y: {
+        beginAtZero: true,
+        ticks: {
+          color: tokens.textColor,
+          callback: (value) =>
+            new Intl.NumberFormat('pt-BR', {
+              style: 'currency',
+              currency: 'BRL',
+              maximumFractionDigits: 0,
+            }).format(Number(value)),
+        },
+        grid: { color: tokens.gridColor },
       },
     },
-  },
-};
+  };
+});
 
 const courtesyChartData = computed<ChartData<'bar'>>(() => {
   const rows = report.value?.byBrand ?? [];
@@ -199,37 +246,52 @@ const courtesyChartData = computed<ChartData<'bar'>>(() => {
       {
         label: 'O.S. Venda (Margem 30%)',
         data: rows.map((b) => b.salesCount),
-        backgroundColor: '#1E293B',
+        backgroundColor: chartThemeTokens.value.salesBar,
         borderRadius: 4,
       },
       {
         label: 'O.S. Cortesia (Margem 0%)',
         data: rows.map((b) => b.courtesyCount),
-        backgroundColor: '#EA580C',
+        backgroundColor: chartThemeTokens.value.courtesyBar,
         borderRadius: 4,
       },
     ],
   };
 });
 
-const courtesyChartOptions: ChartOptions<'bar'> = {
-  responsive: true,
-  maintainAspectRatio: false,
-  plugins: {
-    legend: {
-      position: 'bottom',
-      labels: { boxWidth: 12, usePointStyle: true },
+const courtesyChartOptions = computed<ChartOptions<'bar'>>(() => {
+  const tokens = chartThemeTokens.value;
+  return {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: {
+        position: 'bottom',
+        labels: { boxWidth: 12, usePointStyle: true, color: tokens.legendColor },
+      },
+      tooltip: {
+        backgroundColor: tokens.tooltipBg,
+        titleColor: tokens.tooltipTitle,
+        bodyColor: tokens.tooltipBody,
+        borderColor: tokens.tooltipBorder,
+        borderWidth: 1,
+      },
     },
-  },
-  scales: {
-    x: { stacked: true },
-    y: {
-      stacked: true,
-      beginAtZero: true,
-      ticks: { precision: 0 },
+    scales: {
+      x: {
+        stacked: true,
+        ticks: { color: tokens.textColor },
+        grid: { color: tokens.gridColor },
+      },
+      y: {
+        stacked: true,
+        beginAtZero: true,
+        ticks: { precision: 0, color: tokens.textColor },
+        grid: { color: tokens.gridColor },
+      },
     },
-  },
-};
+  };
+});
 
 const deltaMeta = computed(() => {
   const delta = report.value?.kpis.previousPeriodDeltaPct;
@@ -495,6 +557,7 @@ function formatHoursRemaining(hours: number, isOverdue: boolean): string {
           </div>
           <div v-else class="chart-container">
             <Bar
+              :key="`rev-${themeStore.resolvedTheme}`"
               :data="revenueChartData"
               :options="revenueChartOptions"
               :aria-label="`Grafico de barras comparando Faturamento Bruto e Lucro Liquido ${revenueGrouping === 'brand' ? 'por bandeira' : 'por loja'} com ${revenueSeriesRows.length} itens.`"
@@ -555,6 +618,7 @@ function formatHoursRemaining(hours: number, isOverdue: boolean): string {
           </div>
           <div v-else class="chart-container">
             <Bar
+              :key="`crt-${themeStore.resolvedTheme}`"
               :data="courtesyChartData"
               :options="courtesyChartOptions"
               :aria-label="`Grafico de barras empilhadas comparando quantidade de O.S. de Venda e Cortesia em ${report.byBrand.length} bandeiras.`"

@@ -14,13 +14,20 @@ import {
   type UserListItemDto,
   UserRole,
   evaluatePasswordStrength,
-  formatCpf,
   isValidCpf,
 } from '@potenza/shared';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useDisplay } from 'vuetify';
 import { ROLE_META } from '@/config/navigation';
 import { useUiStore } from '@/stores/ui.store';
+import {
+  applyMaskedInputEvent,
+  applyMaskedPasteEvent,
+  maskCpf,
+  sanitizeCpfInput,
+  validateCpfRule,
+  validateEmailRule,
+} from '@/utils/input-masks';
 
 const props = defineProps<{
   modelValue: boolean;
@@ -133,10 +140,18 @@ function toggleStore(storeId: string): void {
   }
 }
 
-function handleCpfBlur(): void {
-  if (!isEditMode.value && cpf.value.trim().length > 0) {
-    cpf.value = formatCpf(cpf.value);
-  }
+function handleCpfInput(event: Event): void {
+  if (isEditMode.value) return;
+  applyMaskedInputEvent(event, maskCpf, (sanitized) => {
+    cpf.value = sanitized;
+  });
+}
+
+function handleCpfPaste(event: ClipboardEvent): void {
+  if (isEditMode.value) return;
+  applyMaskedPasteEvent(event, maskCpf, (sanitized) => {
+    cpf.value = sanitized;
+  });
 }
 
 function close(): void {
@@ -151,8 +166,10 @@ function handleSubmit(): void {
     return;
   }
 
-  if (!email.value.trim().includes('@')) {
-    localValidationError.value = 'Informe um e-mail corporativo valido.';
+  const normalizedEmail = email.value.trim().toLowerCase();
+  const emailValidation = validateEmailRule(normalizedEmail, true);
+  if (emailValidation !== true) {
+    localValidationError.value = emailValidation;
     return;
   }
 
@@ -163,7 +180,8 @@ function handleSubmit(): void {
   }
 
   if (!isEditMode.value) {
-    if (!isValidCpf(cpf.value)) {
+    const cleanCpf = sanitizeCpfInput(cpf.value);
+    if (!isValidCpf(cleanCpf)) {
       localValidationError.value = 'Informe um CPF valido (11 digitos verificados).';
       return;
     }
@@ -176,8 +194,8 @@ function handleSubmit(): void {
 
     emit('create', {
       fullName: fullName.value.trim(),
-      cpf: cpf.value.trim(),
-      email: email.value.trim(),
+      cpf: cleanCpf,
+      email: normalizedEmail,
       password: password.value,
       role: role.value,
       allStores: props.actorAllStores ? allStores.value : false,
@@ -190,7 +208,7 @@ function handleSubmit(): void {
   if (props.user) {
     emit('update', props.user.id, {
       fullName: fullName.value.trim(),
-      email: email.value.trim(),
+      email: normalizedEmail,
       role: role.value,
       allStores: props.actorAllStores ? allStores.value : false,
       storeIds: allStores.value ? [] : selectedStoreIds.value,
@@ -257,15 +275,22 @@ function handleSubmit(): void {
 
             <v-col cols="12" md="5">
               <v-text-field
-                v-model="cpf"
+                :model-value="cpf"
                 label="CPF"
                 placeholder="000.000.000-00"
+                type="text"
                 inputmode="numeric"
+                maxlength="14"
+                autocomplete="off"
+                validate-on="blur lazy"
+                :rules="isEditMode ? [] : [(v) => validateCpfRule(String(v ?? ''), true)]"
                 :disabled="isEditMode || saving"
                 :hint="isEditMode ? 'CPF protegido apos o cadastro (LGPD)' : ''"
                 persistent-hint
                 required
-                @blur="handleCpfBlur"
+                @input="handleCpfInput"
+                @paste="handleCpfPaste"
+                @update:model-value="if (!isEditMode) cpf = maskCpf(String($event ?? ''));"
               />
             </v-col>
 
@@ -274,8 +299,13 @@ function handleSubmit(): void {
                 v-model="email"
                 label="E-mail corporativo"
                 type="email"
+                inputmode="email"
+                autocomplete="email"
+                validate-on="blur lazy"
+                :rules="[(v) => validateEmailRule(String(v ?? ''), true)]"
                 required
                 :disabled="saving"
+                @blur="email = email.trim().toLowerCase()"
               />
             </v-col>
 

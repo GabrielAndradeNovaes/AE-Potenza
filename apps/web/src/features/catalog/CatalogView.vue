@@ -33,6 +33,16 @@ import {
   updateCatalogServiceStatusApi,
 } from '@/services/catalog.api';
 import { useUiStore } from '@/stores/ui.store';
+import {
+  applyMaskedInputEvent,
+  applyMaskedPasteEvent,
+  formatCurrencyInput,
+  sanitizeCurrencyInput,
+  sanitizeDigitsOnly,
+  sanitizeStoreCodeInput,
+  toCanonicalCurrencyDecimal,
+  validateCurrencyRule,
+} from '@/utils/input-masks';
 
 const queryClient = useQueryClient();
 const uiStore = useUiStore();
@@ -63,7 +73,7 @@ const formCode = ref('');
 const formName = ref('');
 const formCategory = ref<ServiceCategory>(ServiceCategory.GERAL);
 const formPrice = ref('0.00');
-const formMinutes = ref(60);
+const formMinutes = ref('60');
 const formDescription = ref('');
 const formError = ref<string | null>(null);
 
@@ -159,7 +169,7 @@ function openCreateDialog(): void {
   formName.value = '';
   formCategory.value = ServiceCategory.GERAL;
   formPrice.value = '0.00';
-  formMinutes.value = 60;
+  formMinutes.value = '60';
   formDescription.value = '';
   formError.value = null;
   dialogOpen.value = true;
@@ -171,7 +181,7 @@ function openEditDialog(item: ServiceCatalogItemDto): void {
   formName.value = item.name;
   formCategory.value = item.category;
   formPrice.value = item.defaultPrice;
-  formMinutes.value = item.estimatedMinutes;
+  formMinutes.value = String(item.estimatedMinutes);
   formDescription.value = item.description ?? '';
   formError.value = null;
   dialogOpen.value = true;
@@ -179,13 +189,20 @@ function openEditDialog(item: ServiceCatalogItemDto): void {
 
 function handleSave(): void {
   formError.value = null;
-  const normalizedPrice = formPrice.value.trim().replace(',', '.');
-  if (!/^\d+(?:\.\d{1,2})?$/.test(normalizedPrice)) {
-    formError.value = 'Informe um preco-base decimal valido (ex.: 450.00).';
+  const canonicalPrice = toCanonicalCurrencyDecimal(formPrice.value);
+  if (!canonicalPrice) {
+    formError.value = 'Informe um preco-base decimal valido (>= 0, ate 2 casas, ex.: 450.00).';
     return;
   }
   if (formName.value.trim().length < 3) {
     formError.value = 'Informe o nome do servico (minimo 3 caracteres).';
+    return;
+  }
+
+  const minutesDigits = sanitizeDigitsOnly(formMinutes.value, 4);
+  const parsedMinutes = minutesDigits ? Number(minutesDigits) : 60;
+  if (!Number.isInteger(parsedMinutes) || parsedMinutes < 5 || parsedMinutes > 2880) {
+    formError.value = 'Informe a duracao estimada entre 5 e 2880 minutos.';
     return;
   }
 
@@ -195,8 +212,8 @@ function handleSave(): void {
       payload: {
         name: formName.value.trim(),
         category: formCategory.value,
-        defaultPrice: normalizedPrice,
-        estimatedMinutes: Number(formMinutes.value) || 60,
+        defaultPrice: canonicalPrice,
+        estimatedMinutes: parsedMinutes,
         description: formDescription.value.trim() || null,
       },
     });
@@ -204,11 +221,11 @@ function handleSave(): void {
   }
 
   createMutation.mutate({
-    code: formCode.value.trim() || undefined,
+    code: sanitizeStoreCodeInput(formCode.value, 32) || undefined,
     name: formName.value.trim(),
     category: formCategory.value,
-    defaultPrice: normalizedPrice,
-    estimatedMinutes: Number(formMinutes.value) || 60,
+    defaultPrice: canonicalPrice,
+    estimatedMinutes: parsedMinutes,
     description: formDescription.value.trim() || null,
   });
 }
@@ -538,7 +555,20 @@ function formatMoney(decimal: string): string {
           <v-form id="catalog-form" @submit.prevent="handleSave">
             <v-row dense>
               <v-col v-if="!editingService" cols="12" sm="4">
-                <v-text-field v-model="formCode" label="Codigo (opcional)" placeholder="GER-23" />
+                <v-text-field
+                  :model-value="formCode"
+                  label="Codigo (opcional)"
+                  placeholder="GER-23"
+                  maxlength="32"
+                  @input="
+                    applyMaskedInputEvent(
+                      $event,
+                      (raw) => sanitizeStoreCodeInput(raw, 32),
+                      (v) => (formCode = v),
+                    )
+                  "
+                  @update:model-value="formCode = sanitizeStoreCodeInput(String($event ?? ''), 32)"
+                />
               </v-col>
               <v-col cols="12" :sm="editingService ? 12 : 8">
                 <v-text-field v-model="formName" label="Nome do Servico" required />
@@ -556,20 +586,54 @@ function formatMoney(decimal: string): string {
               </v-col>
               <v-col cols="12" sm="3">
                 <v-text-field
-                  v-model="formPrice"
+                  :model-value="formPrice"
                   label="Preco-Base (R$)"
                   placeholder="450.00"
+                  type="text"
                   inputmode="decimal"
+                  maxlength="13"
+                  validate-on="blur lazy"
+                  :rules="[(v) => validateCurrencyRule(String(v ?? ''), true)]"
                   required
+                  @input="
+                    applyMaskedInputEvent($event, sanitizeCurrencyInput, (v) => (formPrice = v))
+                  "
+                  @paste="
+                    applyMaskedPasteEvent($event, sanitizeCurrencyInput, (v) => (formPrice = v))
+                  "
+                  @update:model-value="formPrice = sanitizeCurrencyInput(String($event ?? ''))"
+                  @blur="formPrice = formatCurrencyInput(formPrice)"
                 />
               </v-col>
               <v-col cols="12" sm="3">
                 <v-text-field
-                  v-model.number="formMinutes"
+                  :model-value="formMinutes"
                   label="Minutos"
-                  type="number"
+                  type="text"
                   inputmode="numeric"
-                  min="5"
+                  maxlength="4"
+                  validate-on="blur lazy"
+                  :rules="[
+                    (v) => {
+                      const n = Number(sanitizeDigitsOnly(String(v ?? ''), 4));
+                      return n >= 5 && n <= 2880 ? true : 'Entre 5 e 2880 min.';
+                    },
+                  ]"
+                  @input="
+                    applyMaskedInputEvent(
+                      $event,
+                      (raw) => sanitizeDigitsOnly(raw, 4),
+                      (v) => (formMinutes = v),
+                    )
+                  "
+                  @paste="
+                    applyMaskedPasteEvent(
+                      $event,
+                      (raw) => sanitizeDigitsOnly(raw, 4),
+                      (v) => (formMinutes = v),
+                    )
+                  "
+                  @update:model-value="formMinutes = sanitizeDigitsOnly(String($event ?? ''), 4)"
                 />
               </v-col>
               <v-col cols="12">

@@ -18,6 +18,17 @@ import { useDisplay } from 'vuetify';
 import { ApiError } from '@/services/api-client';
 import { quickCreateVendorApi } from '@/services/vendors.api';
 import { useUiStore } from '@/stores/ui.store';
+import {
+  applyMaskedInputEvent,
+  applyMaskedPasteEvent,
+  formatCurrencyInput,
+  sanitizeCurrencyInput,
+  sanitizePercentageInput,
+  toCanonicalCurrencyDecimal,
+  toCanonicalPercentageDecimal,
+  validateCurrencyRule,
+  validatePercentageRule,
+} from '@/utils/input-masks';
 
 const props = defineProps<{
   modelValue: boolean;
@@ -112,11 +123,11 @@ const mutation = useMutation({
             commissionMode: commissionMode.value,
             commissionRatePct:
               commissionMode.value === VendorCommissionMode.PERCENT
-                ? commissionRatePct.value.trim().replace(',', '.')
+                ? toCanonicalPercentageDecimal(commissionRatePct.value)
                 : null,
             commissionFixedAmount:
               commissionMode.value === VendorCommissionMode.FIXED_PER_ORDER
-                ? commissionFixedAmount.value.trim().replace(',', '.')
+                ? toCanonicalCurrencyDecimal(commissionFixedAmount.value)
                 : null,
           }
         : {}),
@@ -137,24 +148,24 @@ function handleSubmit(): void {
     localError.value = 'Informe o nome do vendedor (minimo 2 caracteres).';
     return;
   }
-  if (!pixKey.value.trim()) {
-    localError.value = 'Informe a chave Pix do vendedor.';
+  if (pixKey.value.trim().length < 3) {
+    localError.value = 'Informe uma chave Pix valida (minimo 3 caracteres).';
     return;
   }
   if (
     props.isGestor &&
     commissionMode.value === VendorCommissionMode.PERCENT &&
-    !commissionRatePct.value.trim()
+    !toCanonicalPercentageDecimal(commissionRatePct.value)
   ) {
-    localError.value = 'Informe o percentual personalizado (ex.: 6.50).';
+    localError.value = 'Informe um percentual personalizado valido entre 0.00 e 100.00.';
     return;
   }
   if (
     props.isGestor &&
     commissionMode.value === VendorCommissionMode.FIXED_PER_ORDER &&
-    !commissionFixedAmount.value.trim()
+    !toCanonicalCurrencyDecimal(commissionFixedAmount.value)
   ) {
-    localError.value = 'Informe o valor fixo por O.S. (ex.: 120.00).';
+    localError.value = 'Informe um valor fixo valido em reais (>= 0, ex.: 120.00).';
     return;
   }
   mutation.mutate();
@@ -266,11 +277,32 @@ function handleSubmit(): void {
               </v-col>
               <v-col v-if="commissionMode === VendorCommissionMode.PERCENT" cols="12" sm="5">
                 <v-text-field
-                  v-model="commissionRatePct"
+                  :model-value="commissionRatePct"
                   label="Percentual (%)"
                   placeholder="Ex.: 6.50"
+                  type="text"
                   inputmode="decimal"
+                  maxlength="6"
+                  validate-on="blur lazy"
+                  :rules="[(v) => validatePercentageRule(String(v ?? ''), true)]"
                   :disabled="mutation.isPending.value"
+                  @input="
+                    applyMaskedInputEvent(
+                      $event,
+                      sanitizePercentageInput,
+                      (v) => (commissionRatePct = v),
+                    )
+                  "
+                  @paste="
+                    applyMaskedPasteEvent(
+                      $event,
+                      sanitizePercentageInput,
+                      (v) => (commissionRatePct = v),
+                    )
+                  "
+                  @update:model-value="
+                    commissionRatePct = sanitizePercentageInput(String($event ?? ''))
+                  "
                 />
               </v-col>
               <v-col
@@ -279,11 +311,33 @@ function handleSubmit(): void {
                 sm="5"
               >
                 <v-text-field
-                  v-model="commissionFixedAmount"
+                  :model-value="commissionFixedAmount"
                   label="Valor Fixo / O.S. (R$)"
                   placeholder="Ex.: 120.00"
+                  type="text"
                   inputmode="decimal"
+                  maxlength="13"
+                  validate-on="blur lazy"
+                  :rules="[(v) => validateCurrencyRule(String(v ?? ''), true)]"
                   :disabled="mutation.isPending.value"
+                  @input="
+                    applyMaskedInputEvent(
+                      $event,
+                      sanitizeCurrencyInput,
+                      (v) => (commissionFixedAmount = v),
+                    )
+                  "
+                  @paste="
+                    applyMaskedPasteEvent(
+                      $event,
+                      sanitizeCurrencyInput,
+                      (v) => (commissionFixedAmount = v),
+                    )
+                  "
+                  @update:model-value="
+                    commissionFixedAmount = sanitizeCurrencyInput(String($event ?? ''))
+                  "
+                  @blur="commissionFixedAmount = formatCurrencyInput(commissionFixedAmount)"
                 />
               </v-col>
             </template>

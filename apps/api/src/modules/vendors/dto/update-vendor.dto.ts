@@ -7,12 +7,14 @@ import {
   IsOptional,
   IsString,
   IsUUID,
-  Matches,
   MaxLength,
   MinLength,
 } from 'class-validator';
-
-const DECIMAL_REGEX = /^\d+(?:\.\d{1,2})?$/;
+import {
+  IsCpfFormatField,
+  IsValidMoneyDecimal,
+  IsValidPercentDecimal,
+} from '../../../common/validators/domain.validators';
 
 export class UpdateVendorDto {
   @IsOptional()
@@ -24,6 +26,7 @@ export class UpdateVendorDto {
   @IsOptional()
   @IsString()
   @MaxLength(18)
+  @IsCpfFormatField({ allowEmpty: true })
   cpf?: string | null;
 
   @IsOptional()
@@ -45,12 +48,16 @@ export class UpdateVendorDto {
 
   @IsOptional()
   @IsString()
-  @Matches(DECIMAL_REGEX, { message: 'Percentual de comissao invalido (ex.: "6.50").' })
+  @IsValidPercentDecimal({
+    message: 'Percentual de comissao deve estar entre 0.00 e 100.00 (ex.: "6.50").',
+  })
   commissionRatePct?: string | null;
 
   @IsOptional()
   @IsString()
-  @Matches(DECIMAL_REGEX, { message: 'Valor fixo de comissao invalido (ex.: "120.00").' })
+  @IsValidMoneyDecimal({
+    message: 'Valor fixo de comissao deve ser um decimal nao negativo valido (ex.: "120.00").',
+  })
   commissionFixedAmount?: string | null;
 
   @IsOptional()

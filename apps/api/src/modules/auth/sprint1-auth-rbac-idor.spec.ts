@@ -723,5 +723,21 @@ describe('Sprint 1 Integration — Auth Rotation/Reuse, First Access, RBAC & Ant
       .send({ isActive: false })
       .expect(422);
     expect(selfDeactivate.body.code).toBe('USER_CANNOT_DEACTIVATE_SELF');
+
+    // Rejeita CPF com letras/simbolos ja na validacao HTTP (400 RFC 7807)
+    const invalidCpfLetters = await request(app.getHttpServer())
+      .post('/api/v1/users')
+      .set('Authorization', `Bearer ${gestorToken}`)
+      .send({
+        fullName: 'Usuario CPF Invalido',
+        cpf: '123.456.789-ab',
+        email: 'invalido@potenza.com.br',
+        password: 'TempPassword2026',
+        role: UserRole.VENDEDOR,
+        allStores: false,
+        storeIds: [STORE_FIAT_NP],
+      })
+      .expect(400);
+    expect(invalidCpfLetters.body.status).toBe(400);
   });
 });

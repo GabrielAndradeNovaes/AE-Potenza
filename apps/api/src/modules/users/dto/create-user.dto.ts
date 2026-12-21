@@ -12,6 +12,7 @@ import {
   MaxLength,
   MinLength,
 } from 'class-validator';
+import { IsCpfFormatField } from '../../../common/validators/domain.validators';
 
 export class CreateUserDto {
   @IsString()
@@ -23,6 +24,7 @@ export class CreateUserDto {
   @IsString()
   @IsNotEmpty({ message: 'Informe o CPF.' })
   @MaxLength(18)
+  @IsCpfFormatField()
   cpf!: string;
 
   @IsEmail({}, { message: 'Informe um e-mail corporativo valido.' })

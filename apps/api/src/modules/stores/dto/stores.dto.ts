@@ -9,6 +9,11 @@ import {
   MaxLength,
   MinLength,
 } from 'class-validator';
+import {
+  IsCnpjFormatField,
+  IsValidBrPhone,
+  IsValidStateRegistration,
+} from '../../../common/validators/domain.validators';
 
 export class ListStoresQueryDto {
   @IsOptional()
@@ -25,6 +30,9 @@ export class CreateStoreDto {
   @IsString()
   @MinLength(2)
   @MaxLength(24)
+  @Matches(/^[A-Za-z0-9_-]+$/, {
+    message: 'Codigo da bandeira deve conter apenas letras, numeros, "_" ou "-".',
+  })
   newBrandCode?: string;
 
   @IsOptional()
@@ -56,11 +64,13 @@ export class CreateStoreDto {
   @IsOptional()
   @IsString()
   @MaxLength(24)
+  @IsCnpjFormatField()
   cnpj?: string | null;
 
   @IsOptional()
   @IsString()
   @MaxLength(40)
+  @IsValidStateRegistration()
   stateRegistration?: string | null;
 
   @IsOptional()
@@ -71,6 +81,7 @@ export class CreateStoreDto {
   @IsOptional()
   @IsString()
   @MaxLength(32)
+  @IsValidBrPhone()
   phone?: string | null;
 
   @IsOptional()
@@ -94,11 +105,13 @@ export class UpdateStoreDto {
   @IsOptional()
   @IsString()
   @MaxLength(24)
+  @IsCnpjFormatField()
   cnpj?: string | null;
 
   @IsOptional()
   @IsString()
   @MaxLength(40)
+  @IsValidStateRegistration()
   stateRegistration?: string | null;
 
   @IsOptional()
@@ -109,6 +122,7 @@ export class UpdateStoreDto {
   @IsOptional()
   @IsString()
   @MaxLength(32)
+  @IsValidBrPhone()
   phone?: string | null;
 
   @IsOptional()

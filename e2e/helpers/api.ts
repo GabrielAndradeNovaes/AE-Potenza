@@ -3,6 +3,7 @@ import type { APIRequestContext, Page } from '@playwright/test';
 export const E2E_API_URL = process.env.E2E_API_URL ?? 'http://127.0.0.1:3000/api/v1';
 
 export const E2E_ADMIN_CPF = process.env.BOOTSTRAP_ADMIN_CPF ?? '52998224725';
+export const E2E_ADMIN_EMAIL = process.env.BOOTSTRAP_ADMIN_EMAIL ?? 'gestor.e2e@aepotenza.com.br';
 export const E2E_ADMIN_INITIAL_PASSWORD = process.env.BOOTSTRAP_ADMIN_PASSWORD ?? 'Potenza@E2E1';
 export const E2E_ADMIN_NEW_PASSWORD = process.env.E2E_ADMIN_NEW_PASSWORD ?? 'Potenza@2026!';
 

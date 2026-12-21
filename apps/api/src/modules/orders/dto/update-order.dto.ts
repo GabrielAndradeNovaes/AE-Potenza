@@ -15,6 +15,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { CreateOrderItemDto } from './create-order.dto';
+import { IsValidBrPhone } from '../../../common/validators/domain.validators';
 
 export class UpdateOrderDto {
   @Type(() => Number)
@@ -65,6 +66,7 @@ export class UpdateOrderDto {
   @IsOptional()
   @IsString()
   @MaxLength(24)
+  @IsValidBrPhone()
   customerPhone?: string | null;
 
   @IsOptional()

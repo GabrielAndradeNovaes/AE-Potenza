@@ -16,6 +16,7 @@ import {
   MinLength,
   ValidateNested,
 } from 'class-validator';
+import { IsValidBrPhone, IsValidMoneyDecimal } from '../../../common/validators/domain.validators';
 
 export class CreateOrderItemDto {
   @IsUUID(undefined, { message: 'Informe um serviceId valido.' })
@@ -30,8 +31,8 @@ export class CreateOrderItemDto {
 
   @IsOptional()
   @IsString()
-  @Matches(/^\d+(?:\.\d{1,2})?$/, {
-    message: 'unitPrice deve ser um valor decimal valido (ex.: 450.00).',
+  @IsValidMoneyDecimal({
+    message: 'unitPrice deve ser um valor decimal nao negativo valido (ex.: 450.00).',
   })
   unitPrice?: string;
 }
@@ -82,6 +83,7 @@ export class CreateOrderDto {
   @IsOptional()
   @IsString()
   @MaxLength(24)
+  @IsValidBrPhone()
   customerPhone?: string | null;
 
   @IsString()

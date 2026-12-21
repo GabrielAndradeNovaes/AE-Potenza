@@ -40,11 +40,24 @@ import { lookupVendorsApi } from '@/services/vendors.api';
 import { useAuthStore } from '@/stores/auth.store';
 import { ALL_SCOPE_VALUE, useScopeStore } from '@/stores/scope.store';
 import { useUiStore } from '@/stores/ui.store';
+import {
+  applyMaskedInputEvent,
+  applyMaskedPasteEvent,
+  formatCurrencyInput,
+  maskPhone,
+  sanitizeCurrencyInput,
+  sanitizeDigitsOnly,
+  sanitizePlateOrChassisInput,
+  sanitizeReferenceCodeInput,
+  toCanonicalCurrencyDecimal,
+  validateCurrencyRule,
+  validatePhoneRule,
+} from '@/utils/input-masks';
 import QuickVendorDialog from './QuickVendorDialog.vue';
 
 interface DraftOrderItem {
   service: ServiceCatalogItemDto;
-  quantity: number;
+  quantity: string;
   unitPrice: string;
 }
 
@@ -222,9 +235,10 @@ const isUrgentPreview = computed(() =>
 const totalGrossCents = computed(() => {
   let sum = 0;
   for (const item of draftItems.value) {
-    const normalized = item.unitPrice.trim().replace(',', '.');
-    if (/^\d+(?:\.\d{1,2})?$/.test(normalized)) {
-      sum += parseDecimalToCents(normalized) * Math.max(1, item.quantity);
+    const canonical = toCanonicalCurrencyDecimal(item.unitPrice);
+    if (canonical) {
+      const qty = Math.max(1, Number(sanitizeDigitsOnly(item.quantity, 2)) || 1);
+      sum += parseDecimalToCents(canonical) * qty;
     }
   }
   return sum;
@@ -241,11 +255,12 @@ function addSelectedService(): void {
 
   const existing = draftItems.value.find((d) => d.service.id === service.id);
   if (existing) {
-    existing.quantity += 1;
+    const current = Math.max(1, Number(sanitizeDigitsOnly(existing.quantity, 2)) || 1);
+    existing.quantity = String(Math.min(99, current + 1));
   } else {
     draftItems.value.push({
       service,
-      quantity: 1,
+      quantity: '1',
       unitPrice: service.defaultPrice,
     });
   }
@@ -258,24 +273,28 @@ function removeDraftItem(index: number): void {
 
 const createMutation = useMutation({
   mutationFn: () => {
-    const items = draftItems.value.map((d) => ({
-      serviceId: d.service.id,
-      quantity: Math.max(1, Number(d.quantity) || 1),
-      unitPrice: formatCentsToDecimal(parseDecimalToCents(d.unitPrice.trim().replace(',', '.'))),
-    }));
+    const items = draftItems.value.map((d) => {
+      const canonical = toCanonicalCurrencyDecimal(d.unitPrice) ?? '0.00';
+      const parsedQty = Math.min(99, Math.max(1, Number(sanitizeDigitsOnly(d.quantity, 2)) || 1));
+      return {
+        serviceId: d.service.id,
+        quantity: parsedQty,
+        unitPrice: formatCentsToDecimal(parseDecimalToCents(canonical)),
+      };
+    });
 
     return createOrderApi(
       {
         storeId: storeId.value,
         orderType: orderType.value,
-        externalOrderRef: externalOrderRef.value.trim() || null,
-        rcReference: rcReference.value.trim() || null,
+        externalOrderRef: sanitizeReferenceCodeInput(externalOrderRef.value, 64).trim() || null,
+        rcReference: sanitizeReferenceCodeInput(rcReference.value, 64).trim() || null,
         vehicleModel: vehicleModel.value.trim(),
-        vehiclePlate: vehiclePlate.value.trim() || null,
-        vehicleChassis: vehicleChassis.value.trim() || null,
+        vehiclePlate: sanitizePlateOrChassisInput(vehiclePlate.value, 16) || null,
+        vehicleChassis: sanitizePlateOrChassisInput(vehicleChassis.value, 32) || null,
         vehicleColor: vehicleColor.value.trim() || null,
         customerName: customerName.value.trim() || null,
-        customerPhone: customerPhone.value.trim() || null,
+        customerPhone: customerPhone.value.trim() ? maskPhone(customerPhone.value) : null,
         serviceDate: serviceDate.value,
         serviceTime: serviceTime.value || '08:00',
         deliveryDate: deliveryDate.value,
@@ -318,10 +337,19 @@ function handleSubmit(): void {
     formError.value = 'Adicione ao menos um servico do catalogo oficial.';
     return;
   }
+  const phoneValidation = validatePhoneRule(customerPhone.value, false);
+  if (phoneValidation !== true) {
+    formError.value = phoneValidation;
+    return;
+  }
   for (const item of draftItems.value) {
-    const normalized = item.unitPrice.trim().replace(',', '.');
-    if (!/^\d+(?:\.\d{1,2})?$/.test(normalized)) {
-      formError.value = `Preco invalido no servico "${item.service.name}". Use formato decimal (ex.: 450.00).`;
+    const qty = Number(sanitizeDigitsOnly(item.quantity, 2));
+    if (!Number.isInteger(qty) || qty < 1 || qty > 99) {
+      formError.value = `Quantidade invalida no servico "${item.service.name}" (informe de 1 a 99).`;
+      return;
+    }
+    if (!toCanonicalCurrencyDecimal(item.unitPrice)) {
+      formError.value = `Preco invalido no servico "${item.service.name}". Use formato decimal >= 0 (ex.: 450.00).`;
       return;
     }
   }
@@ -500,29 +528,97 @@ function handleSubmit(): void {
                 />
               </v-col>
               <v-col cols="12" sm="3">
-                <v-text-field v-model="vehiclePlate" label="Placa" placeholder="ABC1D23" />
+                <v-text-field
+                  :model-value="vehiclePlate"
+                  label="Placa"
+                  placeholder="ABC1D23"
+                  maxlength="16"
+                  @input="
+                    applyMaskedInputEvent(
+                      $event,
+                      (raw) => sanitizePlateOrChassisInput(raw, 16),
+                      (v) => (vehiclePlate = v),
+                    )
+                  "
+                  @update:model-value="
+                    vehiclePlate = sanitizePlateOrChassisInput(String($event ?? ''), 16)
+                  "
+                />
               </v-col>
               <v-col cols="12" sm="3">
-                <v-text-field v-model="vehicleChassis" label="Chassi (ou ultimos 8)" />
+                <v-text-field
+                  :model-value="vehicleChassis"
+                  label="Chassi (ou ultimos 8)"
+                  maxlength="32"
+                  @input="
+                    applyMaskedInputEvent(
+                      $event,
+                      (raw) => sanitizePlateOrChassisInput(raw, 32),
+                      (v) => (vehicleChassis = v),
+                    )
+                  "
+                  @update:model-value="
+                    vehicleChassis = sanitizePlateOrChassisInput(String($event ?? ''), 32)
+                  "
+                />
               </v-col>
               <v-col cols="12" sm="4">
-                <v-text-field v-model="externalOrderRef" label="Pedido / O.S. Concessionaria" />
+                <v-text-field
+                  :model-value="externalOrderRef"
+                  label="Pedido / O.S. Concessionaria"
+                  maxlength="64"
+                  @input="
+                    applyMaskedInputEvent(
+                      $event,
+                      (raw) => sanitizeReferenceCodeInput(raw, 64),
+                      (v) => (externalOrderRef = v),
+                    )
+                  "
+                  @update:model-value="
+                    externalOrderRef = sanitizeReferenceCodeInput(String($event ?? ''), 64)
+                  "
+                />
               </v-col>
               <v-col cols="12" sm="4">
-                <v-text-field v-model="rcReference" label="Numero da RC" inputmode="numeric" />
+                <v-text-field
+                  :model-value="rcReference"
+                  label="Numero da RC"
+                  maxlength="64"
+                  @input="
+                    applyMaskedInputEvent(
+                      $event,
+                      (raw) => sanitizeReferenceCodeInput(raw, 64),
+                      (v) => (rcReference = v),
+                    )
+                  "
+                  @update:model-value="
+                    rcReference = sanitizeReferenceCodeInput(String($event ?? ''), 64)
+                  "
+                />
               </v-col>
               <v-col cols="12" sm="4">
-                <v-text-field v-model="vehicleColor" label="Cor" />
+                <v-text-field v-model="vehicleColor" label="Cor" maxlength="40" />
               </v-col>
               <v-col cols="12" sm="7">
-                <v-text-field v-model="customerName" label="Nome do Cliente (opcional)" />
+                <v-text-field
+                  v-model="customerName"
+                  label="Nome do Cliente (opcional)"
+                  maxlength="120"
+                />
               </v-col>
               <v-col cols="12" sm="5">
                 <v-text-field
-                  v-model="customerPhone"
+                  :model-value="customerPhone"
                   label="Telefone Cliente (opcional)"
-                  type="tel"
+                  type="text"
                   inputmode="tel"
+                  maxlength="15"
+                  placeholder="(21) 99999-8888"
+                  validate-on="blur lazy"
+                  :rules="[(v) => validatePhoneRule(String(v ?? ''), false)]"
+                  @input="applyMaskedInputEvent($event, maskPhone, (v) => (customerPhone = v))"
+                  @paste="applyMaskedPasteEvent($event, maskPhone, (v) => (customerPhone = v))"
+                  @update:model-value="customerPhone = maskPhone(String($event ?? ''))"
                 />
               </v-col>
             </v-row>
@@ -614,24 +710,63 @@ function handleSubmit(): void {
                 </div>
 
                 <v-text-field
-                  v-model.number="item.quantity"
+                  :model-value="item.quantity"
                   label="Qtd"
-                  type="number"
+                  type="text"
                   inputmode="numeric"
-                  min="1"
-                  max="99"
+                  maxlength="2"
                   density="compact"
                   hide-details
                   style="max-width: 80px"
+                  @input="
+                    applyMaskedInputEvent(
+                      $event,
+                      (raw) => sanitizeDigitsOnly(raw, 2),
+                      (v) => (item.quantity = v),
+                    )
+                  "
+                  @paste="
+                    applyMaskedPasteEvent(
+                      $event,
+                      (raw) => sanitizeDigitsOnly(raw, 2),
+                      (v) => (item.quantity = v),
+                    )
+                  "
+                  @update:model-value="item.quantity = sanitizeDigitsOnly(String($event ?? ''), 2)"
+                  @blur="
+                    item.quantity = String(
+                      Math.min(99, Math.max(1, Number(sanitizeDigitsOnly(item.quantity, 2)) || 1)),
+                    )
+                  "
                 />
 
                 <v-text-field
-                  v-model="item.unitPrice"
+                  :model-value="item.unitPrice"
                   label="Valor Unit. (R$)"
+                  type="text"
                   inputmode="decimal"
+                  maxlength="13"
                   density="compact"
-                  hide-details
-                  style="max-width: 140px"
+                  validate-on="blur lazy"
+                  :rules="[(v) => validateCurrencyRule(String(v ?? ''), true)]"
+                  hide-details="auto"
+                  style="max-width: 150px"
+                  @input="
+                    applyMaskedInputEvent(
+                      $event,
+                      sanitizeCurrencyInput,
+                      (v) => (item.unitPrice = v),
+                    )
+                  "
+                  @paste="
+                    applyMaskedPasteEvent(
+                      $event,
+                      sanitizeCurrencyInput,
+                      (v) => (item.unitPrice = v),
+                    )
+                  "
+                  @update:model-value="item.unitPrice = sanitizeCurrencyInput(String($event ?? ''))"
+                  @blur="item.unitPrice = formatCurrencyInput(item.unitPrice)"
                 />
 
                 <v-btn

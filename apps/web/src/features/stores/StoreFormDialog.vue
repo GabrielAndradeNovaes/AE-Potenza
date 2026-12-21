@@ -11,12 +11,23 @@ import {
   type CreateStorePayload,
   type StoreSummaryDto,
   type UpdateStorePayload,
-  formatCnpj,
   isValidCnpj,
 } from '@potenza/shared';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useDisplay } from 'vuetify';
 import { useUiStore } from '@/stores/ui.store';
+import {
+  applyMaskedInputEvent,
+  applyMaskedPasteEvent,
+  maskCnpj,
+  maskPhone,
+  sanitizeCnpjInput,
+  sanitizeStateRegistrationInput,
+  sanitizeStoreCodeInput,
+  validateCnpjRule,
+  validatePhoneRule,
+  validateStateRegistrationRule,
+} from '@/utils/input-masks';
 
 const props = defineProps<{
   modelValue: boolean;
@@ -80,10 +91,10 @@ watch(
       code.value = target.code;
       name.value = target.name;
       legalName.value = target.legalName ?? '';
-      cnpj.value = target.cnpjFormatted ?? (target.cnpj ? formatCnpj(target.cnpj) : '');
+      cnpj.value = target.cnpjFormatted ?? (target.cnpj ? maskCnpj(target.cnpj) : '');
       stateRegistration.value = target.stateRegistration ?? '';
       address.value = target.address ?? '';
-      phone.value = target.phone ?? '';
+      phone.value = target.phone ? maskPhone(target.phone) : '';
       managerName.value = target.managerName ?? '';
     } else {
       createNewBrand.value = false;
@@ -103,13 +114,6 @@ watch(
   { immediate: true },
 );
 
-function handleCnpjBlur(): void {
-  const digits = cnpj.value.replace(/\D/g, '');
-  if (digits.length === 14) {
-    cnpj.value = formatCnpj(digits);
-  }
-}
-
 function handleSubmit(): void {
   localError.value = null;
 
@@ -118,26 +122,42 @@ function handleSubmit(): void {
     return;
   }
 
-  const trimmedCnpj = cnpj.value.trim();
-  if (trimmedCnpj.length > 0 && !isValidCnpj(trimmedCnpj)) {
+  const cleanCnpj = sanitizeCnpjInput(cnpj.value);
+  if (cleanCnpj.length > 0 && !isValidCnpj(cleanCnpj)) {
     localError.value = 'CNPJ invalido. Verifique os 14 digitos (validacao Modulo 11).';
     return;
   }
+
+  const ieValidation = validateStateRegistrationRule(stateRegistration.value);
+  if (ieValidation !== true) {
+    localError.value = ieValidation;
+    return;
+  }
+
+  const phoneValidation = validatePhoneRule(phone.value, false);
+  if (phoneValidation !== true) {
+    localError.value = phoneValidation;
+    return;
+  }
+
+  const normalizedIe = stateRegistration.value.trim().toUpperCase() || null;
+  const normalizedPhone = phone.value.trim() ? maskPhone(phone.value) : null;
 
   if (props.store) {
     emit('update', props.store.id, {
       name: name.value.trim(),
       legalName: legalName.value.trim() || null,
-      cnpj: trimmedCnpj || null,
-      stateRegistration: stateRegistration.value.trim() || null,
+      cnpj: cleanCnpj || null,
+      stateRegistration: normalizedIe,
       address: address.value.trim() || null,
-      phone: phone.value.trim() || null,
+      phone: normalizedPhone,
       managerName: managerName.value.trim() || null,
     });
     return;
   }
 
-  if (code.value.trim().length < 2) {
+  const normalizedCode = sanitizeStoreCodeInput(code.value, 32);
+  if (normalizedCode.length < 2) {
     localError.value = 'Informe o codigo da loja (ex.: FIAT_NP).';
     return;
   }
@@ -147,9 +167,10 @@ function handleSubmit(): void {
     return;
   }
 
+  const normalizedBrandCode = sanitizeStoreCodeInput(newBrandCode.value, 24);
   if (
     createNewBrand.value &&
-    (newBrandCode.value.trim().length < 2 || newBrandName.value.trim().length < 2)
+    (normalizedBrandCode.length < 2 || newBrandName.value.trim().length < 2)
   ) {
     localError.value = 'Informe codigo e nome da nova bandeira.';
     return;
@@ -158,17 +179,17 @@ function handleSubmit(): void {
   emit('create', {
     ...(createNewBrand.value
       ? {
-          newBrandCode: newBrandCode.value.trim().toUpperCase(),
+          newBrandCode: normalizedBrandCode,
           newBrandName: newBrandName.value.trim(),
         }
       : { brandId: brandId.value }),
-    code: code.value.trim().toUpperCase(),
+    code: normalizedCode,
     name: name.value.trim(),
     legalName: legalName.value.trim() || null,
-    cnpj: trimmedCnpj || null,
-    stateRegistration: stateRegistration.value.trim() || null,
+    cnpj: cleanCnpj || null,
+    stateRegistration: normalizedIe,
     address: address.value.trim() || null,
-    phone: phone.value.trim() || null,
+    phone: normalizedPhone,
     managerName: managerName.value.trim() || null,
   });
 }
@@ -237,11 +258,22 @@ function handleSubmit(): void {
               <template v-if="createNewBrand">
                 <v-col cols="12" sm="4">
                   <v-text-field
-                    v-model="newBrandCode"
+                    :model-value="newBrandCode"
                     label="Codigo da Bandeira"
                     placeholder="Ex.: BYD"
+                    maxlength="24"
                     required
                     :disabled="saving"
+                    @input="
+                      applyMaskedInputEvent(
+                        $event,
+                        (raw) => sanitizeStoreCodeInput(raw, 24),
+                        (v) => (newBrandCode = v),
+                      )
+                    "
+                    @update:model-value="
+                      newBrandCode = sanitizeStoreCodeInput(String($event ?? ''), 24)
+                    "
                   />
                 </v-col>
                 <v-col cols="12" sm="8">
@@ -266,11 +298,20 @@ function handleSubmit(): void {
 
               <v-col cols="12" sm="4">
                 <v-text-field
-                  v-model="code"
+                  :model-value="code"
                   label="Codigo da Loja"
                   placeholder="Ex.: FIAT_BARRA"
+                  maxlength="32"
                   required
                   :disabled="saving"
+                  @input="
+                    applyMaskedInputEvent(
+                      $event,
+                      (raw) => sanitizeStoreCodeInput(raw, 32),
+                      (v) => (code = v),
+                    )
+                  "
+                  @update:model-value="code = sanitizeStoreCodeInput(String($event ?? ''), 32)"
                 />
               </v-col>
               <v-col cols="12" sm="8">
@@ -310,22 +351,49 @@ function handleSubmit(): void {
 
             <v-col cols="12" sm="6">
               <v-text-field
-                v-model="cnpj"
+                :model-value="cnpj"
                 label="CNPJ"
                 placeholder="00.000.000/0001-00"
+                type="text"
                 inputmode="numeric"
+                maxlength="18"
+                validate-on="blur lazy"
+                :rules="[(v) => validateCnpjRule(String(v ?? ''), false)]"
                 hint="Validado automaticamente pelo algoritmo Modulo 11"
                 persistent-hint
                 :disabled="saving"
-                @blur="handleCnpjBlur"
+                @input="applyMaskedInputEvent($event, maskCnpj, (v) => (cnpj = v))"
+                @paste="applyMaskedPasteEvent($event, maskCnpj, (v) => (cnpj = v))"
+                @update:model-value="cnpj = maskCnpj(String($event ?? ''))"
               />
             </v-col>
             <v-col cols="12" sm="6">
               <v-text-field
-                v-model="stateRegistration"
+                :model-value="stateRegistration"
                 label="Inscricao Estadual (IE)"
                 placeholder="Ex.: 79.123.456 ou ISENTO"
+                type="text"
+                maxlength="25"
+                validate-on="blur lazy"
+                :rules="[(v) => validateStateRegistrationRule(String(v ?? ''))]"
                 :disabled="saving"
+                @input="
+                  applyMaskedInputEvent(
+                    $event,
+                    sanitizeStateRegistrationInput,
+                    (v) => (stateRegistration = v),
+                  )
+                "
+                @paste="
+                  applyMaskedPasteEvent(
+                    $event,
+                    sanitizeStateRegistrationInput,
+                    (v) => (stateRegistration = v),
+                  )
+                "
+                @update:model-value="
+                  stateRegistration = sanitizeStateRegistrationInput(String($event ?? ''))
+                "
               />
             </v-col>
 
@@ -348,12 +416,18 @@ function handleSubmit(): void {
             </v-col>
             <v-col cols="12" sm="6">
               <v-text-field
-                v-model="phone"
+                :model-value="phone"
                 label="Telefone / Contato Fiscal"
-                type="tel"
+                type="text"
                 inputmode="tel"
+                maxlength="15"
                 placeholder="(21) 3333-4444"
+                validate-on="blur lazy"
+                :rules="[(v) => validatePhoneRule(String(v ?? ''), false)]"
                 :disabled="saving"
+                @input="applyMaskedInputEvent($event, maskPhone, (v) => (phone = v))"
+                @paste="applyMaskedPasteEvent($event, maskPhone, (v) => (phone = v))"
+                @update:model-value="phone = maskPhone(String($event ?? ''))"
               />
             </v-col>
           </v-row>

@@ -1284,4 +1284,26 @@ describe('Sprint 2 Integration — Catalog, Vendors/CSV, Orders Split, Payload S
     expect(pdfRes.headers['content-type']).toContain('application/pdf');
     expect(pdfRes.body.subarray(0, 5).toString('utf8')).toBe('%PDF-');
   });
+
+  it('rejects malformed prices, letters and negative numbers on catalog services with HTTP 400', async () => {
+    for (const invalidPrice of ['abc', '12e5', '-100.00', '450.999', 'NaN']) {
+      const res = await request(app.getHttpServer())
+        .post('/api/v1/catalog/services')
+        .set('Authorization', `Bearer ${gestorToken}`)
+        .send({
+          name: 'Servico Preco Invalido',
+          category: ServiceCategory.GERAL,
+          defaultPrice: invalidPrice,
+        })
+        .expect(400);
+      expect(res.body.status).toBe(400);
+    }
+
+    const patchBadPrice = await request(app.getHttpServer())
+      .patch(`/api/v1/catalog/services/${SVC_GERAL_ID}`)
+      .set('Authorization', `Bearer ${gestorToken}`)
+      .send({ defaultPrice: 'preco-invalido' })
+      .expect(400);
+    expect(patchBadPrice.body.status).toBe(400);
+  });
 });

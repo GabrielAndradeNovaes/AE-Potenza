@@ -20,6 +20,17 @@ import {
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useDisplay } from 'vuetify';
 import { useUiStore } from '@/stores/ui.store';
+import {
+  applyMaskedInputEvent,
+  applyMaskedPasteEvent,
+  formatCurrencyInput,
+  sanitizeCurrencyInput,
+  sanitizePercentageInput,
+  toCanonicalCurrencyDecimal,
+  toCanonicalPercentageDecimal,
+  validateCurrencyRule,
+  validatePercentageRule,
+} from '@/utils/input-masks';
 
 const props = defineProps<{
   modelValue: boolean;
@@ -153,8 +164,8 @@ function handleSubmit(): void {
     localError.value = 'Informe o nome do vendedor (minimo 2 caracteres).';
     return;
   }
-  if (!pixKey.value.trim()) {
-    localError.value = 'Informe a chave Pix do vendedor.';
+  if (pixKey.value.trim().length < 3) {
+    localError.value = 'Informe uma chave Pix valida (minimo 3 caracteres).';
     return;
   }
   if (!allStores.value && selectedStoreIds.value.length === 0) {
@@ -162,20 +173,16 @@ function handleSubmit(): void {
     return;
   }
 
-  const normalizedRate = commissionRatePct.value.trim().replace(',', '.');
-  const normalizedFixed = commissionFixedAmount.value.trim().replace(',', '.');
+  const canonicalRate = toCanonicalPercentageDecimal(commissionRatePct.value);
+  const canonicalFixed = toCanonicalCurrencyDecimal(commissionFixedAmount.value);
 
-  if (commissionMode.value === VendorCommissionMode.PERCENT) {
-    if (!/^\d+(?:\.\d{1,2})?$/.test(normalizedRate) || Number(normalizedRate) > 100) {
-      localError.value = 'Informe um percentual personalizado valido entre 0.00 e 100.00.';
-      return;
-    }
+  if (commissionMode.value === VendorCommissionMode.PERCENT && !canonicalRate) {
+    localError.value = 'Informe um percentual personalizado valido entre 0.00 e 100.00.';
+    return;
   }
-  if (commissionMode.value === VendorCommissionMode.FIXED_PER_ORDER) {
-    if (!/^\d+(?:\.\d{1,2})?$/.test(normalizedFixed)) {
-      localError.value = 'Informe um valor fixo valido em reais (ex.: 120.00).';
-      return;
-    }
+  if (commissionMode.value === VendorCommissionMode.FIXED_PER_ORDER && !canonicalFixed) {
+    localError.value = 'Informe um valor fixo valido em reais (>= 0, ex.: 120.00).';
+    return;
   }
 
   const basePayload = {
@@ -184,10 +191,9 @@ function handleSubmit(): void {
     pixKeyType: pixKeyType.value,
     pixKey: pixKey.value.trim(),
     commissionMode: commissionMode.value,
-    commissionRatePct:
-      commissionMode.value === VendorCommissionMode.PERCENT ? normalizedRate : null,
+    commissionRatePct: commissionMode.value === VendorCommissionMode.PERCENT ? canonicalRate : null,
     commissionFixedAmount:
-      commissionMode.value === VendorCommissionMode.FIXED_PER_ORDER ? normalizedFixed : null,
+      commissionMode.value === VendorCommissionMode.FIXED_PER_ORDER ? canonicalFixed : null,
     allStores: props.actorAllStores ? allStores.value : false,
     storeIds: allStores.value ? [] : selectedStoreIds.value,
   };
@@ -302,26 +308,69 @@ function handleSubmit(): void {
             </v-col>
             <v-col v-if="commissionMode === VendorCommissionMode.PERCENT" cols="12" sm="5">
               <v-text-field
-                v-model="commissionRatePct"
+                :model-value="commissionRatePct"
                 label="Percentual Personalizado (%)"
                 placeholder="Ex.: 6.50"
+                type="text"
                 inputmode="decimal"
+                maxlength="6"
+                validate-on="blur lazy"
+                :rules="[(v) => validatePercentageRule(String(v ?? ''), true)]"
                 hint="Aplicado sobre valor bruto em vendas (0% em cortesia)"
                 persistent-hint
                 required
                 :disabled="saving"
+                @input="
+                  applyMaskedInputEvent(
+                    $event,
+                    sanitizePercentageInput,
+                    (v) => (commissionRatePct = v),
+                  )
+                "
+                @paste="
+                  applyMaskedPasteEvent(
+                    $event,
+                    sanitizePercentageInput,
+                    (v) => (commissionRatePct = v),
+                  )
+                "
+                @update:model-value="
+                  commissionRatePct = sanitizePercentageInput(String($event ?? ''))
+                "
               />
             </v-col>
             <v-col v-if="commissionMode === VendorCommissionMode.FIXED_PER_ORDER" cols="12" sm="5">
               <v-text-field
-                v-model="commissionFixedAmount"
+                :model-value="commissionFixedAmount"
                 label="Valor Fixo por O.S. (R$)"
                 placeholder="Ex.: 120.00"
+                type="text"
                 inputmode="decimal"
+                maxlength="13"
+                validate-on="blur lazy"
+                :rules="[(v) => validateCurrencyRule(String(v ?? ''), true)]"
                 hint="Valor fixo por O.S. concluida de venda (0 em cortesia)"
                 persistent-hint
                 required
                 :disabled="saving"
+                @input="
+                  applyMaskedInputEvent(
+                    $event,
+                    sanitizeCurrencyInput,
+                    (v) => (commissionFixedAmount = v),
+                  )
+                "
+                @paste="
+                  applyMaskedPasteEvent(
+                    $event,
+                    sanitizeCurrencyInput,
+                    (v) => (commissionFixedAmount = v),
+                  )
+                "
+                @update:model-value="
+                  commissionFixedAmount = sanitizeCurrencyInput(String($event ?? ''))
+                "
+                @blur="commissionFixedAmount = formatCurrencyInput(commissionFixedAmount)"
               />
             </v-col>
           </v-row>

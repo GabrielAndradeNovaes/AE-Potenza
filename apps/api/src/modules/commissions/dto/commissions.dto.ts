@@ -18,20 +18,20 @@ import {
   MAX_PAGE_LIMIT,
   MIN_CANCELLATION_REASON_LENGTH,
 } from '@potenza/shared';
+import { IsValidPercentDecimal } from '../../../common/validators/domain.validators';
 
 const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
-const PERCENT_DECIMAL_REGEX = /^\d{1,3}(?:\.\d{1,2})?$/;
 
 export class UpdateCommissionSettingsDto {
   @IsString()
-  @Matches(PERCENT_DECIMAL_REGEX, {
-    message: 'acPercentage deve ser um percentual valido (ex.: "5.00").',
+  @IsValidPercentDecimal({
+    message: 'acPercentage deve ser um percentual valido entre 0.00 e 100.00 (ex.: "5.00").',
   })
   acPercentage!: string;
 
   @IsString()
-  @Matches(PERCENT_DECIMAL_REGEX, {
-    message: 'veicPercentage deve ser um percentual valido (ex.: "2.00").',
+  @IsValidPercentDecimal({
+    message: 'veicPercentage deve ser um percentual valido entre 0.00 e 100.00 (ex.: "2.00").',
   })
   veicPercentage!: string;
 

@@ -47,6 +47,13 @@ import {
 import { useAuthStore } from '@/stores/auth.store';
 import { useScopeStore } from '@/stores/scope.store';
 import { useUiStore } from '@/stores/ui.store';
+import {
+  applyMaskedInputEvent,
+  applyMaskedPasteEvent,
+  sanitizePercentageInput,
+  toCanonicalPercentageDecimal,
+  validatePercentageRule,
+} from '@/utils/input-masks';
 
 type ViewMode = 'preview' | 'batches';
 type PeriodPreset = 'month' | 'first-half' | 'second-half' | 'custom';
@@ -268,10 +275,10 @@ const createBatchMutation = useMutation({
 });
 
 const updateSettingsMutation = useMutation({
-  mutationFn: () =>
+  mutationFn: (payload: { acPercentage: string; veicPercentage: string }) =>
     updateCommissionSettingsApi({
-      acPercentage: settingsAcPct.value.trim(),
-      veicPercentage: settingsVeicPct.value.trim(),
+      acPercentage: payload.acPercentage,
+      veicPercentage: payload.veicPercentage,
       courtesyAppliesCommission: false,
     }),
   onSuccess: async () => {
@@ -291,6 +298,21 @@ const updateSettingsMutation = useMutation({
       err instanceof ApiError ? err.detail : 'Nao foi possivel atualizar os parametros.';
   },
 });
+
+function handleSaveCommissionSettings(): void {
+  settingsError.value = null;
+  const acCanonical = toCanonicalPercentageDecimal(settingsAcPct.value);
+  const veicCanonical = toCanonicalPercentageDecimal(settingsVeicPct.value);
+  if (!acCanonical || !veicCanonical) {
+    settingsError.value =
+      'Informe percentuais validos entre 0.00 e 100.00 (ate 2 casas decimais) para AC e Veiculos.';
+    return;
+  }
+  updateSettingsMutation.mutate({
+    acPercentage: acCanonical,
+    veicPercentage: veicCanonical,
+  });
+}
 
 const markPaidMutation = useMutation({
   mutationFn: () =>
@@ -1089,24 +1111,46 @@ const previewErrorMessage = computed(() => {
           {{ settingsError }}
         </v-alert>
 
-        <v-form @submit.prevent="updateSettingsMutation.mutate()">
+        <v-form @submit.prevent="handleSaveCommissionSettings">
           <v-text-field
-            v-model="settingsAcPct"
+            :model-value="settingsAcPct"
             label="% Vendedor AC (sobre valor bruto)"
+            type="text"
             inputmode="decimal"
-            hint="Exemplo: 5.00"
+            maxlength="6"
+            validate-on="blur lazy"
+            :rules="[(v) => validatePercentageRule(String(v ?? ''), true)]"
+            hint="Exemplo: 5.00 (intervalo 0 a 100)"
             persistent-hint
             required
             class="mb-3"
+            @input="
+              applyMaskedInputEvent($event, sanitizePercentageInput, (v) => (settingsAcPct = v))
+            "
+            @paste="
+              applyMaskedPasteEvent($event, sanitizePercentageInput, (v) => (settingsAcPct = v))
+            "
+            @update:model-value="settingsAcPct = sanitizePercentageInput(String($event ?? ''))"
           />
           <v-text-field
-            v-model="settingsVeicPct"
+            :model-value="settingsVeicPct"
             label="% Vendedor Veiculos (sobre valor bruto)"
+            type="text"
             inputmode="decimal"
-            hint="Exemplo: 2.00"
+            maxlength="6"
+            validate-on="blur lazy"
+            :rules="[(v) => validatePercentageRule(String(v ?? ''), true)]"
+            hint="Exemplo: 2.00 (intervalo 0 a 100)"
             persistent-hint
             required
             class="mb-3"
+            @input="
+              applyMaskedInputEvent($event, sanitizePercentageInput, (v) => (settingsVeicPct = v))
+            "
+            @paste="
+              applyMaskedPasteEvent($event, sanitizePercentageInput, (v) => (settingsVeicPct = v))
+            "
+            @update:model-value="settingsVeicPct = sanitizePercentageInput(String($event ?? ''))"
           />
           <v-alert type="info" variant="tonal" density="compact" class="mb-4">
             Politica vigente: O.S. do tipo <strong>CORTESIA</strong> possuem comissao zerada (0%).

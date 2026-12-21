@@ -6,12 +6,12 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
-  Matches,
   Max,
   MaxLength,
   Min,
   MinLength,
 } from 'class-validator';
+import { IsValidMoneyDecimal } from '../../../common/validators/domain.validators';
 
 export class CreateCatalogServiceDto {
   @IsOptional()
@@ -34,8 +34,8 @@ export class CreateCatalogServiceDto {
   category!: ServiceCategory;
 
   @IsString()
-  @Matches(/^\d+(?:\.\d{1,2})?$/, {
-    message: 'Informe o preco-base em formato decimal valido (ex.: 450.00).',
+  @IsValidMoneyDecimal({
+    message: 'Informe o preco-base em formato decimal nao negativo valido (ex.: 450.00).',
   })
   defaultPrice!: string;
 

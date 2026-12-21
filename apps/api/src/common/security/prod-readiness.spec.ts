@@ -3,7 +3,13 @@ import type { ConfigService } from '@nestjs/config';
 import type { HealthCheckService } from '@nestjs/terminus';
 import { Prisma } from '@prisma/client';
 import { describe, expect, it, vi } from 'vitest';
-import { type EnvConfig, validateEnv } from '../../config/env.schema';
+import { assertNotProductionEnv } from '../../../prisma/seed-demo';
+import {
+  type EnvConfig,
+  resolveListenHost,
+  resolveListenPort,
+  validateEnv,
+} from '../../config/env.schema';
 import { HealthController } from '../../modules/health/health.controller';
 import { HousekeepingService } from '../../modules/maintenance/housekeeping.service';
 import type { PrismaService } from '../../prisma/prisma.service';
@@ -44,12 +50,40 @@ function createMockHost() {
 
 describe('Production Readiness — Fail-Fast Env, RFC 7807 Prisma Sanitization, Health & Housekeeping', () => {
   describe('EnvSchema Fail-Fast em NODE_ENV=production', () => {
-    it('aceita configuracao de producao valida e forte', () => {
+    it('aceita configuracao de producao valida e forte e resolve dual-stack IPv6 (::) por padrao', () => {
       const parsed = validateEnv(VALID_PROD_ENV);
       expect(parsed.NODE_ENV).toBe('production');
       expect(parsed.CORS_ORIGINS).toBe('https://servicos.aepotenza.com.br');
       expect(parsed.HOUSEKEEPING_ENABLED).toBe(true);
       expect(parsed.HOUSEKEEPING_INTERVAL_HOURS).toBe(6);
+      expect(resolveListenHost(parsed)).toBe('::');
+      expect(resolveListenPort(parsed)).toBe(3000);
+
+      // Explicit HOST ou API_HOST sobrescreve o default dual-stack
+      expect(resolveListenHost(validateEnv({ ...VALID_PROD_ENV, HOST: '0.0.0.0' }))).toBe(
+        '0.0.0.0',
+      );
+      expect(resolveListenHost(validateEnv({ ...VALID_PROD_ENV, API_HOST: '127.0.0.1' }))).toBe(
+        '127.0.0.1',
+      );
+
+      // Railway PORT funciona como fallback quando API_PORT nao esta definido
+      expect(resolveListenPort(validateEnv({ ...VALID_PROD_ENV, PORT: '8080' }))).toBe(8080);
+      expect(
+        resolveListenPort(validateEnv({ ...VALID_PROD_ENV, PORT: '8080', API_PORT: '3100' })),
+      ).toBe(3100);
+
+      // Em dev/test o default continua 0.0.0.0
+      expect(resolveListenHost(validateEnv({ NODE_ENV: 'development' }))).toBe('0.0.0.0');
+    });
+
+    it('protege seed-demo em NODE_ENV=production e exige opt-in explicito ALLOW_DEMO_SEED=true apenas em homologacao', () => {
+      expect(() => assertNotProductionEnv('production')).toThrow(/BLOQUEADO POR SEGURANCA/i);
+      expect(() => assertNotProductionEnv('production', 'false')).toThrow(
+        /BLOQUEADO POR SEGURANCA/i,
+      );
+      expect(() => assertNotProductionEnv('production', 'true')).not.toThrow();
+      expect(() => assertNotProductionEnv('development')).not.toThrow();
     });
 
     it('recusa boot em producao com JWT_ACCESS_SECRET placeholder, ausente ou curto', () => {

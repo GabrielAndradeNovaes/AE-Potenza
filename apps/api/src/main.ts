@@ -7,7 +7,7 @@ import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module';
 import { ProblemDetailsFilter } from './common/filters/problem-details.filter';
 import { applyApiHttpSecurity } from './common/security/http-security';
-import type { EnvConfig } from './config/env.schema';
+import { type EnvConfig, resolveListenHost, resolveListenPort } from './config/env.schema';
 import { RedisIoAdapter } from './modules/notifications/redis-io.adapter';
 
 async function bootstrap(): Promise<void> {
@@ -20,8 +20,15 @@ async function bootstrap(): Promise<void> {
   const nodeEnv = config.get('NODE_ENV', { infer: true });
   const isProduction = nodeEnv === 'production';
   const globalPrefix = config.get('API_GLOBAL_PREFIX', { infer: true });
-  const port = config.get('API_PORT', { infer: true });
-  const host = config.get('API_HOST', { infer: true });
+  const port = resolveListenPort({
+    API_PORT: config.get('API_PORT', { infer: true }),
+    PORT: config.get('PORT', { infer: true }),
+  });
+  const host = resolveListenHost({
+    NODE_ENV: nodeEnv,
+    HOST: config.get('HOST', { infer: true }),
+    API_HOST: config.get('API_HOST', { infer: true }),
+  });
   const corsOrigins = config
     .get('CORS_ORIGINS', { infer: true })
     .split(',')
@@ -68,7 +75,8 @@ async function bootstrap(): Promise<void> {
   app.enableShutdownHooks();
 
   await app.listen(port, host);
-  logger.log(`AE Potenza API executando em http://${host}:${port}/${globalPrefix}/v1`);
+  const formattedHost = host.includes(':') ? `[${host}]` : host;
+  logger.log(`AE Potenza API executando em http://${formattedHost}:${port}/${globalPrefix}/v1`);
 }
 
 void bootstrap();

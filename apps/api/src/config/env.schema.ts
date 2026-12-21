@@ -30,11 +30,26 @@ function containsPlaceholder(value: string): boolean {
   return PLACEHOLDER_PATTERNS.some((pattern) => normalized.includes(pattern));
 }
 
+const optionalTrimmedString = z.preprocess((val) => {
+  if (typeof val === 'string') {
+    const trimmed = val.trim();
+    return trimmed.length > 0 ? trimmed : undefined;
+  }
+  return val;
+}, z.string().min(1).optional());
+
+const optionalPortNumber = z.preprocess((val) => {
+  if (val === '' || val === null || val === undefined) return undefined;
+  return val;
+}, z.coerce.number().int().min(1).max(65535).optional());
+
 export const EnvSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-    API_PORT: z.coerce.number().int().min(1).max(65535).default(3000),
-    API_HOST: z.string().default('0.0.0.0'),
+    PORT: optionalPortNumber,
+    API_PORT: optionalPortNumber,
+    HOST: optionalTrimmedString,
+    API_HOST: optionalTrimmedString,
     API_GLOBAL_PREFIX: z.string().default('api'),
     CORS_ORIGINS: z.string().default('http://localhost:5173'),
     LOG_LEVEL: z
@@ -139,6 +154,28 @@ export const EnvSchema = z
   });
 
 export type EnvConfig = z.infer<typeof EnvSchema>;
+
+/**
+ * Resolve a porta HTTP da API:
+ * - Prioriza API_PORT explicito;
+ * - Faz fallback para PORT (injetado automaticamente pelo Railway/Cloud Run);
+ * - Padrao final 3000.
+ */
+export function resolveListenPort(env: Pick<EnvConfig, 'API_PORT' | 'PORT'>): number {
+  return env.API_PORT ?? env.PORT ?? 3000;
+}
+
+/**
+ * Resolve o host de escuta da API:
+ * - Prioriza HOST explicito, depois API_HOST explicito;
+ * - Em producao, usa '::' (dual-stack IPv6 + IPv4-mapped) para suportar rede privada IPv6 do Railway (`*.railway.internal`);
+ * - Em desenvolvimento/teste, usa '0.0.0.0'.
+ */
+export function resolveListenHost(env: Pick<EnvConfig, 'NODE_ENV' | 'HOST' | 'API_HOST'>): string {
+  if (env.HOST) return env.HOST;
+  if (env.API_HOST) return env.API_HOST;
+  return env.NODE_ENV === 'production' ? '::' : '0.0.0.0';
+}
 
 export function validateEnv(raw: Record<string, unknown>): EnvConfig {
   const parsed = EnvSchema.safeParse(raw);

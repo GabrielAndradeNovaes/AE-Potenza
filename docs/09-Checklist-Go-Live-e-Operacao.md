@@ -56,6 +56,17 @@ Para total soberania de dados (LGPD) e previsibilidade de custos para o Grupo AE
 - **Especificação mínima**: 4 vCPU, 8 GB RAM, 100 GB SSD NVMe, Ubuntu 24.04 LTS, firewall UFW liberando apenas `80/tcp`, `443/tcp` e SSH restrito por chave/VPN.
 - **Containers**: Docker Engine + Docker Compose v2 executando `postgres:16-alpine`, `redis:7-alpine`, `potenza-api` e `potenza-web` em rede bridge interna (sem expor portas `5432` ou `6379` para a internet).
 
+### Opção C — Railway (PaaS com Rede Privada IPv6)
+- **Serviço API (`infra/Dockerfile.api`)**:
+  - Escuta automaticamente em `HOST=::` (dual-stack IPv6 + IPv4) em `NODE_ENV=production` e aceita `PORT` (ou `API_PORT`, padrão `3000`), respondendo na rede privada `*.railway.internal`.
+  - **Pre-deploy Command**: `pnpm --filter @potenza/api prisma:migrate:deploy`.
+  - **Seeds via `railway ssh` / `railway run`**:
+    - Oficial: `pnpm --filter @potenza/api prisma:seed` e `pnpm --filter @potenza/api prisma:bootstrap-admin`.
+    - Homologação/Demo (somente fora de produção real): `ALLOW_DEMO_SEED=true pnpm --filter @potenza/api prisma:seed:demo` (ou `NODE_ENV=development pnpm --filter @potenza/api prisma:seed:demo`).
+- **Serviço Web (`infra/Dockerfile.web`)**:
+  - Container não-root (UID 101, porta `8080` ou `${PORT}`) com template Nginx dinâmico (`/etc/nginx/templates/default.conf.template`).
+  - Definir `API_UPSTREAM=<servico-api>.railway.internal:3000` (e opcionalmente `NGINX_DNS_RESOLVER=[fd12::10]`, já padrão) para proxy reverso dinâmico same-origin de `/api/` e `/socket.io/` (WebSockets + cookies `HttpOnly; Secure` no Safari iOS/Android).
+
 ---
 
 ## 3. Reverse Proxy Nginx + HTTPS (TLS 1.2/1.3) + WebSocket Upgrade

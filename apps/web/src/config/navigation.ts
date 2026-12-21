@@ -24,7 +24,6 @@ export interface NavItemConfig {
   icon: string;
   roles: UserRole[];
   section: 'operacao' | 'gestao';
-  sprintTag?: string;
 }
 
 export const NAV_ITEMS: NavItemConfig[] = [
@@ -131,7 +130,6 @@ export const NAV_ITEMS: NavItemConfig[] = [
     icon: mdiHistory,
     roles: [UserRole.GESTOR],
     section: 'gestao',
-    sprintTag: 'Sprint 5',
   },
 ];
 

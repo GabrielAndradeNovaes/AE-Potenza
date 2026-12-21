@@ -11,3 +11,4 @@ export * from './contracts/auth-users';
 export * from './contracts/sprint2';
 export * from './contracts/sprint3';
 export * from './contracts/sprint4';
+export * from './contracts/audit';

@@ -224,7 +224,8 @@ Todas as respostas `4xx`/`5xx` seguem **RFC 7807**, sem vazar stack trace ou nom
 | `GET` | `/api/v1/reports/dashboard` | `GESTOR` + `StoreScopeGuard` | Dashboard Executivo 100% agregado no PostgreSQL (KPIs excluindo `CANCELADO`, `CORTESIA` = 0% lucro, delta vs. período anterior, séries `byBrand`/`byStore`, `topServices`, `topSellers`, `pendingApprovals` e `criticalSlaOrders`). |
 | `GET` | `/api/v1/orders/export/csv` | `GESTOR`, `VENDEDOR`, `CONSULTOR` + `StoreScopeGuard` | Exportação CSV filtrada por escopo e perfil (protegida contra Formula Injection e Payload Stripping). |
 | `GET` | `/api/v1/orders/export/pdf` | `GESTOR`, `VENDEDOR` + `StoreScopeGuard` | Exportação PDF **A4 Paisagem** com RC, CNPJ e Pix respeitando Payload Stripping (`INSTALADOR`/`CONSULTOR` bloqueados com `403`). |
-| `GET` | `/api/v1/audit/logs` | `GESTOR` + `StoreScopeGuard` | Consulta paginada da trilha imutável de auditoria por loja, entidade, ator e período. |
+| `GET` | `/api/v1/audit` | `GESTOR` + `StoreScopeGuard` | Consulta paginada server-side (`page`, `pageSize <= 100`, `createdAt DESC`) da trilha imutável de auditoria com filtros combináveis (`brandId`, `storeId`, `entity`, `action`, `category`, `actorRole`, `startDate`, `endDate` em `America/Sao_Paulo`, `search`), defesa Anti-IDOR (Regional restrito a `storeId IN allowedStoreIds`, bloqueando `storeId`/`brandId` fora do escopo com `403 STORE_SCOPE_FORBIDDEN`) e sanitização recursiva LGPD de `beforeJson`/`afterJson`/`metadataJson`. |
+| `GET` | `/api/v1/audit/export/csv` | `GESTOR` + `StoreScopeGuard` | Exportação da auditoria filtrada em CSV (UTF-8 BOM, separador `;`, proteção anti-CSV Formula Injection, sanitização recursiva LGPD, teto Anti-OOM de `5.000` linhas retornando `422 AUDIT_CSV_EXPORT_LIMIT_EXCEEDED` se exceder e header `Cache-Control: no-store`). |
 
 ---
 

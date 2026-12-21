@@ -653,6 +653,9 @@ model AuditLog {
   actor User?  @relation(fields: [actorId], references: [id], onDelete: Restrict)
   store Store? @relation(fields: [storeId], references: [id], onDelete: Restrict)
 
+  @@index([createdAt(sort: Desc)])
+  @@index([entity, createdAt(sort: Desc)])
+  @@index([action, createdAt(sort: Desc)])
   @@index([entity, entityId, createdAt(sort: Desc)])
   @@index([storeId, createdAt(sort: Desc)])
   @@index([actorId, createdAt(sort: Desc)])

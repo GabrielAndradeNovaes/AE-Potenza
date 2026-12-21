@@ -1,6 +1,7 @@
 import { ServiceCategory, UserRole } from '@potenza/shared';
 import { createRouter, createWebHistory } from 'vue-router';
 import ApprovalsView from '@/features/approvals/ApprovalsView.vue';
+import AuditLogsView from '@/features/audit/AuditLogsView.vue';
 import FirstAccessView from '@/features/auth/FirstAccessView.vue';
 import LoginView from '@/features/auth/LoginView.vue';
 import BoardView from '@/features/board/BoardView.vue';
@@ -8,7 +9,6 @@ import CatalogView from '@/features/catalog/CatalogView.vue';
 import CommissionsView from '@/features/commissions/CommissionsView.vue';
 import DashboardView from '@/features/dashboard/DashboardView.vue';
 import HomeView from '@/features/home/HomeView.vue';
-import UpcomingModuleView from '@/features/home/UpcomingModuleView.vue';
 import OrderCreateView from '@/features/orders/OrderCreateView.vue';
 import OrdersListView from '@/features/orders/OrdersListView.vue';
 import StoresView from '@/features/stores/StoresView.vue';
@@ -26,7 +26,6 @@ declare module 'vue-router' {
     allowPasswordChangeRequired?: boolean;
     layout?: 'app' | 'auth';
     roles?: UserRole[];
-    sprint?: string;
     category?: ServiceCategory;
   }
 }
@@ -202,13 +201,12 @@ export const router = createRouter({
     {
       path: '/audit',
       name: 'audit',
-      component: UpcomingModuleView,
+      component: AuditLogsView,
       meta: {
         title: 'Trilha de Auditoria Imutavel',
         requiresAuth: true,
         layout: 'app',
         roles: [UserRole.GESTOR],
-        sprint: 'Sprint 5',
       },
     },
     {

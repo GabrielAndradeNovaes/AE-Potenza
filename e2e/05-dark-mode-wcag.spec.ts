@@ -89,6 +89,25 @@ test.describe('05 — Tema Escuro Corporativo (potenzaDark), Persistencia via Co
     await expect(page.locator('.v-btn--loading')).toHaveCount(0);
     await expectZeroSeriousA11yViolations(page, 'Patio Kanban — Tema Escuro Desktop');
 
+    // 6b. Trilha de Auditoria Imutavel + Drawer de Inspecao no Escuro (Desktop)
+    await page.goto('/audit');
+    await expect(
+      page.getByRole('heading', { name: /Trilha de Auditoria Imutavel/i }),
+    ).toBeVisible();
+    await expect(page.locator('.v-btn--loading')).toHaveCount(0);
+    await expectZeroSeriousA11yViolations(page, 'Trilha de Auditoria — Tema Escuro Desktop');
+
+    const inspectBtnDark = page.getByRole('button', { name: /Inspecionar evento/i }).first();
+    await expect(inspectBtnDark).toBeVisible({ timeout: 10_000 });
+    await inspectBtnDark.click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: /Inspecao de Evento de Auditoria/i }),
+    ).toBeVisible();
+    await expectZeroSeriousA11yViolations(page, 'Drawer Inspecao Auditoria — Tema Escuro Desktop');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toBeHidden();
+
     // 7. Mobile (390x844) no Escuro: Dashboard + Patio Kanban + zero overflow + WCAG AA
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/dashboard');
@@ -112,7 +131,20 @@ test.describe('05 — Tema Escuro Corporativo (potenzaDark), Persistencia via Co
       .toBe(true);
     await expectZeroSeriousA11yViolations(page, 'Patio Kanban Mobile 390x844 — Tema Escuro');
 
-    // 8. Alterna de volta para Tema Claro pela Topbar e confirma cookie/meta atualizados
+    // 7b. Trilha de Auditoria Mobile (390x844) no Escuro: cards + zero overflow + WCAG AA
+    await page.goto('/audit');
+    await expect(
+      page.getByRole('heading', { name: /Trilha de Auditoria Imutavel/i }),
+    ).toBeVisible();
+    await expect(page.locator('.v-btn--loading')).toHaveCount(0);
+    await expect
+      .poll(() =>
+        page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
+      )
+      .toBe(true);
+    await expectZeroSeriousA11yViolations(page, 'Trilha de Auditoria Mobile 390x844 — Tema Escuro');
+
+    // 8. Alterna de volta para Tema Claro pela Topbar e confirma cookie/meta atualizados + WCAG AA na Auditoria em Tema Claro
     await page.getByTestId('theme-toggle-btn').click();
     await expect
       .poll(() =>
@@ -128,5 +160,18 @@ test.describe('05 — Tema Escuro Corporativo (potenzaDark), Persistencia via Co
         hasVuetifyLight: true,
       });
     await expectZeroBrowserStorage(page);
+    await expectZeroSeriousA11yViolations(page, 'Trilha de Auditoria Mobile 390x844 — Tema Claro');
+
+    // Desktop Tema Claro na Trilha de Auditoria + Drawer de Inspecao
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(
+      page.getByRole('heading', { name: /Trilha de Auditoria Imutavel/i }),
+    ).toBeVisible();
+    await expectZeroSeriousA11yViolations(page, 'Trilha de Auditoria — Tema Claro Desktop');
+    const inspectBtnLight = page.getByRole('button', { name: /Inspecionar evento/i }).first();
+    await inspectBtnLight.click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await expectZeroSeriousA11yViolations(page, 'Drawer Inspecao Auditoria — Tema Claro Desktop');
+    await page.keyboard.press('Escape');
   });
 });

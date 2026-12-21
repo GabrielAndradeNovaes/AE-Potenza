@@ -301,9 +301,6 @@ async function handleVoluntaryPasswordChange(): Promise<void> {
                 {{ realtimeStore.pendingApprovalsCount }}
               </v-chip>
             </template>
-            <template v-else-if="item.sprintTag" #append>
-              <span class="nav-sprint-tag">{{ item.sprintTag }}</span>
-            </template>
           </v-list-item>
         </v-list>
 
@@ -324,9 +321,6 @@ async function handleVoluntaryPasswordChange(): Promise<void> {
               <v-list-item-title class="text-body-2 font-weight-medium">
                 {{ item.title }}
               </v-list-item-title>
-              <template v-if="item.sprintTag" #append>
-                <span class="nav-sprint-tag">{{ item.sprintTag }}</span>
-              </template>
             </v-list-item>
           </v-list>
         </template>
@@ -815,15 +809,5 @@ async function handleVoluntaryPasswordChange(): Promise<void> {
   background-color: #0f172a;
   color: #f8fafc;
   border-bottom: 1px solid #1e293b;
-}
-
-.nav-sprint-tag {
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.03em;
-  color: #94a3b8;
-  border: 1px solid #334155;
-  padding: 1px 6px;
-  border-radius: 9999px;
 }
 </style>

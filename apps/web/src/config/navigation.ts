@@ -26,6 +26,17 @@ export interface NavItemConfig {
   section: 'operacao' | 'gestao';
 }
 
+/**
+ * Resolve a rota inicial (Home) segura conforme o perfil RBAC autenticado.
+ * Garante que perfis nao-GESTOR jamais sejam direcionados para /dashboard.
+ */
+export function getHomeRouteForRole(role?: UserRole | null): string {
+  if (role === UserRole.GESTOR) {
+    return '/dashboard';
+  }
+  return '/';
+}
+
 export const NAV_ITEMS: NavItemConfig[] = [
   {
     id: 'dashboard',

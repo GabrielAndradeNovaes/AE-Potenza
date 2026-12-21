@@ -20,10 +20,10 @@ import {
 import { UserRole } from '@potenza/shared';
 import { useQueryClient } from '@tanstack/vue-query';
 import { computed, onUnmounted, ref, watch } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
+import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { useDisplay } from 'vuetify';
 import { useMobileResilience } from '@/composables/useMobileResilience';
-import { NAV_ITEMS, ROLE_META } from '@/config/navigation';
+import { NAV_ITEMS, ROLE_META, getHomeRouteForRole } from '@/config/navigation';
 import { ApiError } from '@/services/api-client';
 import { useAuthStore } from '@/stores/auth.store';
 import { useRealtimeStore } from '@/stores/realtime.store';
@@ -60,7 +60,14 @@ const { isOnline, pwaUpdateAvailable, pwaUpdating, applyPwaUpdate, dismissPwaUpd
   useMobileResilience();
 
 const isGestor = computed(() => authStore.user?.role === UserRole.GESTOR);
+const homeRoute = computed(() => getHomeRouteForRole(authStore.user?.role));
 const mobileScopeSheetOpen = ref(false);
+
+function handleBrandNavigate(): void {
+  if (!lgAndUp.value) {
+    uiStore.setMobileDrawer(false);
+  }
+}
 
 const passwordDialogOpen = ref(false);
 const currentPassword = ref('');
@@ -261,14 +268,24 @@ async function handleVoluntaryPasswordChange(): Promise<void> {
       class="potenza-drawer-scroll"
       aria-label="Navegacao principal AE Potenza"
     >
-      <div class="pa-5 d-flex align-center ga-3">
-        <v-avatar color="primary" size="36" rounded="md">
-          <v-icon :icon="mdiCarWrench" color="white" size="20" aria-hidden="true" />
-        </v-avatar>
-        <div class="min-w-0">
-          <div class="text-subtitle-1 font-weight-bold text-white">AE Potenza</div>
-          <div class="text-caption text-grey-lighten-1">Gestao de Servicos</div>
-        </div>
+      <div class="pa-3">
+        <RouterLink
+          :to="homeRoute"
+          class="potenza-brand-link d-flex align-center ga-3 pa-2 rounded-lg"
+          data-testid="sidebar-brand-home-link"
+          @click="handleBrandNavigate"
+        >
+          <v-avatar color="primary" size="36" rounded="md" aria-hidden="true">
+            <v-icon :icon="mdiCarWrench" color="white" size="20" aria-hidden="true" />
+          </v-avatar>
+          <div class="min-w-0">
+            <div class="text-subtitle-1 font-weight-bold text-white leading-tight">AE Potenza</div>
+            <div class="text-caption text-grey-lighten-1 leading-tight" aria-hidden="true">
+              Gestao de Servicos
+            </div>
+          </div>
+          <span class="sr-only"> — Voltar para a pagina inicial</span>
+        </RouterLink>
       </div>
 
       <v-divider class="border-opacity-25" />
@@ -411,8 +428,17 @@ async function handleVoluntaryPasswordChange(): Promise<void> {
       />
 
       <div class="d-flex align-center ga-2 ml-1 ml-lg-4 min-w-0">
-        <span class="text-subtitle-1 font-weight-bold potenza-topbar-title text-truncate">
-          {{ mdAndUp ? 'AE Potenza' : mobilePageTitle }}
+        <RouterLink
+          v-if="mdAndUp"
+          :to="homeRoute"
+          class="potenza-topbar-brand-link text-subtitle-1 font-weight-bold text-truncate"
+          data-testid="topbar-brand-home-link"
+        >
+          AE Potenza
+          <span class="sr-only"> — Voltar para a pagina inicial</span>
+        </RouterLink>
+        <span v-else class="text-subtitle-1 font-weight-bold potenza-topbar-title text-truncate">
+          {{ mobilePageTitle }}
         </span>
       </div>
 
@@ -761,6 +787,44 @@ async function handleVoluntaryPasswordChange(): Promise<void> {
 <style scoped>
 .potenza-app-bar {
   padding-top: env(safe-area-inset-top, 0px);
+}
+
+.potenza-brand-link {
+  text-decoration: none;
+  cursor: pointer;
+  min-height: 52px;
+  transition: background-color 0.15s ease;
+}
+
+.potenza-brand-link:hover {
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+.potenza-brand-link:focus-visible {
+  outline: 2px solid var(--potenza-accent);
+  outline-offset: 2px;
+}
+
+.potenza-topbar-brand-link {
+  color: var(--potenza-text-primary);
+  text-decoration: none;
+  cursor: pointer;
+  padding: 4px 8px;
+  margin-left: -8px;
+  border-radius: 6px;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.potenza-topbar-brand-link:hover {
+  color: var(--potenza-accent-text);
+  background-color: var(--potenza-surface-subtle);
+}
+
+.potenza-topbar-brand-link:focus-visible {
+  outline: 2px solid var(--potenza-accent);
+  outline-offset: 2px;
 }
 
 .scope-select {

@@ -220,11 +220,17 @@ test.describe('04 — Mobile App-like PWA UX, BottomNav RBAC, Seguranca e WCAG (
     await page.waitForURL('**/orders/new', { timeout: 15_000 });
     await expectNoHorizontalOverflow(page, 'Vendedor Agendar Android 360x800');
 
+    // Clique na logo AE Potenza dentro do drawer mobile deve levar VENDEDOR para Home ('/', nunca /dashboard) e fechar o drawer
     await bottomNav.getByRole('button', { name: /^Menu$/i }).click();
-    await page
-      .locator('nav[aria-label="Navegacao principal AE Potenza"]')
-      .getByText(/Sair do sistema/i)
-      .click();
+    const vendorDrawer = page.locator('nav[aria-label="Navegacao principal AE Potenza"]');
+    await vendorDrawer.getByTestId('sidebar-brand-home-link').click();
+    await page.waitForURL((url) => url.pathname === '/', { timeout: 15_000 });
+    await expect
+      .poll(() => page.evaluate(() => document.body.classList.contains('potenza-scroll-locked')))
+      .toBe(false);
+
+    await bottomNav.getByRole('button', { name: /^Menu$/i }).click();
+    await vendorDrawer.getByText(/Sair do sistema/i).click();
     await page.waitForURL('**/login', { timeout: 15_000 });
 
     // 2. INSTALADOR em Android 360x800 (zero menus financeiros)

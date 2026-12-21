@@ -2,8 +2,10 @@
 import {
   mdiAlertCircleOutline,
   mdiBellAlertOutline,
+  mdiCalendarRange,
   mdiCashMultiple,
   mdiChartBar,
+  mdiCheck,
   mdiCheckCircleOutline,
   mdiClockAlertOutline,
   mdiGiftOutline,
@@ -15,11 +17,7 @@ import {
   mdiTrendingDown,
   mdiTrendingUp,
 } from '@mdi/js';
-import {
-  formatCentsToBrl,
-  getCurrentMonthRangeInSaoPaulo,
-  parseDecimalToCents,
-} from '@potenza/shared';
+import { formatCentsToBrl, parseDecimalToCents } from '@potenza/shared';
 import { useQuery } from '@tanstack/vue-query';
 import {
   BarElement,
@@ -32,7 +30,7 @@ import {
   Title,
   Tooltip,
 } from 'chart.js';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { Bar } from 'vue-chartjs';
 import WebPushBanner from '@/features/notifications/WebPushBanner.vue';
 import OrderDetailDrawer from '@/features/orders/OrderDetailDrawer.vue';
@@ -41,47 +39,99 @@ import { ApiError } from '@/services/api-client';
 import { getDashboardReportApi } from '@/services/reports.api';
 import { useScopeStore } from '@/stores/scope.store';
 import { useThemeStore } from '@/stores/theme.store';
+import {
+  type DashboardPeriodPreset,
+  getDefaultCustomDateRange,
+  getPresetDateRange,
+  validateDashboardDateRange,
+} from './dashboard-period';
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend);
 
-type PeriodPreset = 'month' | 'first-half' | 'second-half' | 'custom';
 type RevenueGrouping = 'brand' | 'store';
+
+const PERIOD_PRESETS: Array<{ value: DashboardPeriodPreset; label: string }> = [
+  { value: 'month', label: 'Mes Atual' },
+  { value: 'first-half', label: '1a Quinz.' },
+  { value: 'second-half', label: '2a Quinz.' },
+  { value: 'custom', label: 'Personalizado' },
+];
 
 const scopeStore = useScopeStore();
 const themeStore = useThemeStore();
 
-const initialMonth = getCurrentMonthRangeInSaoPaulo();
-const periodPreset = ref<PeriodPreset>('month');
-const startDate = ref(initialMonth.startDate);
-const endDate = ref(initialMonth.endDate);
+const initialMonth = getPresetDateRange('month');
+const periodPreset = ref<DashboardPeriodPreset>('month');
+const draftStartDate = ref(initialMonth.startDate);
+const draftEndDate = ref(initialMonth.endDate);
+const appliedStartDate = ref(initialMonth.startDate);
+const appliedEndDate = ref(initialMonth.endDate);
 const revenueGrouping = ref<RevenueGrouping>('brand');
 const showRevenueTable = ref(false);
 const showCourtesyTable = ref(false);
 const drawerOrderId = ref<string | null>(null);
 
-function applyPeriodPreset(preset: PeriodPreset): void {
+const dateRangeValidation = computed(() =>
+  validateDashboardDateRange(draftStartDate.value, draftEndDate.value),
+);
+
+function selectPeriodPreset(preset: DashboardPeriodPreset): void {
   periodPreset.value = preset;
-  if (preset === 'custom') return;
-  const month = getCurrentMonthRangeInSaoPaulo();
-  const ym = month.startDate.slice(0, 7);
-  if (preset === 'month') {
-    startDate.value = month.startDate;
-    endDate.value = month.endDate;
-  } else if (preset === 'first-half') {
-    startDate.value = `${ym}-01`;
-    endDate.value = `${ym}-15`;
-  } else {
-    startDate.value = `${ym}-16`;
-    endDate.value = month.endDate;
+  if (preset === 'custom') {
+    if (!dateRangeValidation.value.valid) {
+      const fallback = getDefaultCustomDateRange();
+      draftStartDate.value = fallback.startDate;
+      draftEndDate.value = fallback.endDate;
+      appliedStartDate.value = fallback.startDate;
+      appliedEndDate.value = fallback.endDate;
+    }
+    return;
+  }
+
+  const range = getPresetDateRange(preset);
+  draftStartDate.value = range.startDate;
+  draftEndDate.value = range.endDate;
+  appliedStartDate.value = range.startDate;
+  appliedEndDate.value = range.endDate;
+}
+
+// No modo Personalizado, aplica automaticamente assim que o intervalo for valido
+// (sem disparar requisicoes invalidas 400/422 durante digitacao parcial ou data invertida).
+watch([draftStartDate, draftEndDate], ([nextStart, nextEnd]) => {
+  if (periodPreset.value !== 'custom') {
+    return;
+  }
+  const check = validateDashboardDateRange(nextStart, nextEnd);
+  if (check.valid) {
+    appliedStartDate.value = nextStart.trim();
+    appliedEndDate.value = nextEnd.trim();
+  }
+});
+
+function applyCustomDateRange(): void {
+  if (!dateRangeValidation.value.valid) {
+    return;
+  }
+  const nextStart = draftStartDate.value.trim();
+  const nextEnd = draftEndDate.value.trim();
+  const changed = appliedStartDate.value !== nextStart || appliedEndDate.value !== nextEnd;
+  appliedStartDate.value = nextStart;
+  appliedEndDate.value = nextEnd;
+  if (!changed) {
+    void refetch();
   }
 }
 
 const queryFilters = computed(() => ({
-  startDate: startDate.value,
-  endDate: endDate.value,
+  startDate: appliedStartDate.value,
+  endDate: appliedEndDate.value,
   brandId: scopeStore.activeBrandIdFilter,
   storeId: scopeStore.activeStoreIdFilter,
 }));
+
+const isAppliedRangeValid = computed(
+  () => validateDashboardDateRange(appliedStartDate.value, appliedEndDate.value).valid,
+);
 
 const {
   data: report,
@@ -93,6 +143,7 @@ const {
 } = useQuery({
   queryKey: ['reports', 'dashboard', queryFilters],
   queryFn: () => getDashboardReportApi(queryFilters.value),
+  enabled: isAppliedRangeValid,
 });
 
 function formatMoney(val: string | undefined): string {
@@ -345,42 +396,95 @@ function formatHoursRemaining(hours: number, isOverdue: boolean): string {
     <!-- Filtros rapidos de periodo -->
     <v-card class="pa-3 pa-sm-4 mb-5">
       <div class="d-flex flex-wrap align-center justify-space-between ga-3">
-        <v-btn-toggle
-          :model-value="periodPreset"
-          mandatory
-          color="primary"
-          variant="outlined"
-          density="comfortable"
-          class="flex-wrap period-preset-toggle"
+        <div
+          class="d-flex flex-wrap align-center ga-2"
+          role="group"
           aria-label="Selecionar periodo rapido do dashboard"
-          @update:model-value="applyPeriodPreset($event as PeriodPreset)"
         >
-          <v-btn value="month" size="small" class="text-none">Mes Atual</v-btn>
-          <v-btn value="first-half" size="small" class="text-none">1a Quinz.</v-btn>
-          <v-btn value="second-half" size="small" class="text-none">2a Quinz.</v-btn>
-          <v-btn value="custom" size="small" class="text-none">Custom</v-btn>
-        </v-btn-toggle>
-
-        <div class="d-flex flex-wrap align-center ga-2 flex-grow-1 justify-md-end">
-          <v-text-field
-            v-model="startDate"
-            type="date"
-            label="Inicio"
-            density="compact"
-            hide-details
-            style="min-width: 135px; max-width: 180px; flex: 1 1 135px"
-            @update:model-value="periodPreset = 'custom'"
-          />
-          <v-text-field
-            v-model="endDate"
-            type="date"
-            label="Fim"
-            density="compact"
-            hide-details
-            style="min-width: 135px; max-width: 180px; flex: 1 1 135px"
-            @update:model-value="periodPreset = 'custom'"
-          />
+          <v-btn
+            v-for="preset in PERIOD_PRESETS"
+            :key="preset.value"
+            size="small"
+            :variant="periodPreset === preset.value ? 'flat' : 'outlined'"
+            :color="periodPreset === preset.value ? 'primary' : 'secondary'"
+            :aria-pressed="periodPreset === preset.value"
+            :data-testid="`dashboard-preset-${preset.value}`"
+            class="text-none potenza-touch-target"
+            @click="selectPeriodPreset(preset.value)"
+          >
+            {{ preset.label }}
+          </v-btn>
         </div>
+
+        <div
+          class="d-inline-flex align-center ga-2 text-caption text-medium-emphasis tabular-nums"
+          data-testid="dashboard-active-period-label"
+        >
+          <v-icon :icon="mdiCalendarRange" size="16" aria-hidden="true" />
+          <span>
+            {{ formatIsoDateBr(appliedStartDate) }} a {{ formatIsoDateBr(appliedEndDate) }}
+          </span>
+        </div>
+      </div>
+
+      <!-- Painel dedicado do intervalo Personalizado -->
+      <div
+        v-if="periodPreset === 'custom'"
+        class="mt-3 pt-3 border-t"
+        data-testid="dashboard-custom-range-panel"
+      >
+        <v-row dense align="center">
+          <v-col cols="12" sm="5" md="4">
+            <v-text-field
+              v-model="draftStartDate"
+              type="date"
+              label="Data Inicial"
+              density="compact"
+              variant="outlined"
+              hide-details
+              :error="!dateRangeValidation.valid"
+              data-testid="dashboard-start-date"
+            />
+          </v-col>
+          <v-col cols="12" sm="5" md="4">
+            <v-text-field
+              v-model="draftEndDate"
+              type="date"
+              label="Data Final"
+              density="compact"
+              variant="outlined"
+              hide-details
+              :error="!dateRangeValidation.valid"
+              data-testid="dashboard-end-date"
+            />
+          </v-col>
+          <v-col cols="12" sm="2" md="4" class="d-flex justify-sm-start">
+            <v-btn
+              color="primary"
+              :prepend-icon="mdiCheck"
+              :disabled="!dateRangeValidation.valid"
+              :loading="isFetching"
+              class="potenza-touch-target text-none w-100 w-sm-auto"
+              data-testid="dashboard-custom-apply-btn"
+              @click="applyCustomDateRange"
+            >
+              Aplicar
+            </v-btn>
+          </v-col>
+        </v-row>
+
+        <v-alert
+          v-if="!dateRangeValidation.valid && dateRangeValidation.error"
+          type="warning"
+          variant="tonal"
+          density="compact"
+          :icon="mdiAlertCircleOutline"
+          class="mt-3"
+          role="alert"
+          data-testid="dashboard-date-error"
+        >
+          {{ dateRangeValidation.error }}
+        </v-alert>
       </div>
     </v-card>
 
@@ -829,9 +933,5 @@ function formatHoursRemaining(hours: number, isOverdue: boolean): string {
   .chart-container {
     height: 290px;
   }
-}
-
-.period-preset-toggle {
-  height: auto !important;
 }
 </style>

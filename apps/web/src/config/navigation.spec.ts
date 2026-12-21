@@ -1,6 +1,6 @@
 import { UserRole } from '@potenza/shared';
 import { describe, expect, it } from 'vitest';
-import { NAV_ITEMS } from './navigation';
+import { NAV_ITEMS, getHomeRouteForRole } from './navigation';
 
 describe('Sidebar navigation RBAC filtering', () => {
   it('restricts Dashboard, Stores, Users, Commissions, Vendors, Catalog and Audit exclusively to GESTOR', () => {
@@ -38,5 +38,14 @@ describe('Sidebar navigation RBAC filtering', () => {
     expect(consultantItems).toContain('board-insulfilm');
     expect(consultantItems).not.toContain('users');
     expect(consultantItems).not.toContain('commissions');
+  });
+
+  it('resolves safe RBAC home route for every profile without redirecting non-GESTOR to /dashboard', () => {
+    expect(getHomeRouteForRole(UserRole.GESTOR)).toBe('/dashboard');
+    expect(getHomeRouteForRole(UserRole.VENDEDOR)).toBe('/');
+    expect(getHomeRouteForRole(UserRole.INSTALADOR)).toBe('/');
+    expect(getHomeRouteForRole(UserRole.CONSULTOR)).toBe('/');
+    expect(getHomeRouteForRole(null)).toBe('/');
+    expect(getHomeRouteForRole(undefined)).toBe('/');
   });
 });

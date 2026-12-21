@@ -1437,4 +1437,70 @@ describe('Sprint 4 Integration — Executive Dashboard & Commissions/Pix', () =>
     expect(actions).toContain(AuditAction.COMMISSION_ENTRY_PAID);
     expect(actions).toContain(AuditAction.COMMISSION_ENTRY_REVERSED);
   });
+
+  it('supports custom single-day dashboard range (startDate === endDate), zero-base delta without NaN and rejects inverted range with 422', async () => {
+    const { orders } = harness.getState();
+    orders.push({
+      id: randomUUID(),
+      orderNumber: 4001,
+      storeId: STORE_FIAT_NP_ID,
+      serviceCategory: ServiceCategory.GERAL,
+      orderType: OrderType.VENDA,
+      status: OrderStatus.CONCLUIDO,
+      vehicleModel: 'Fiat Fastback Custom 1d',
+      vehiclePlate: 'DDD4D44',
+      serviceDate: new Date('2026-12-10T00:00:00.000Z'),
+      serviceTime: '08:00',
+      deliveryDate: new Date('2026-12-10T00:00:00.000Z'),
+      deliveryTime: '14:00',
+      isUrgent: false,
+      grossAmount: '1000.00',
+      rcAmount: '700.00',
+      marginAmount: '300.00',
+      vendorAcId: null,
+      vendorAcNameSnapshot: null,
+      vendorAcPixTypeSnapshot: null,
+      vendorAcPixKeySnapshot: null,
+      vendorVeicId: null,
+      vendorVeicNameSnapshot: null,
+      vendorVeicPixTypeSnapshot: null,
+      vendorVeicPixKeySnapshot: null,
+      createdAt: new Date('2026-12-10T11:00:00.000Z'),
+    });
+
+    const gestorToken = tokenFor(USER_GESTOR_GLOBAL_ID, UserRole.GESTOR);
+
+    // 1. Intervalo customizado de 1 unico dia com movimento (2026-12-10 -> dia anterior 2026-12-09 sem movimento)
+    const singleDayRes = await request(app.getHttpServer())
+      .get('/api/v1/reports/dashboard?startDate=2026-12-10&endDate=2026-12-10')
+      .set('Authorization', `Bearer ${gestorToken}`);
+
+    expect(singleDayRes.status).toBe(200);
+    expect(singleDayRes.body.period).toEqual({
+      startDate: '2026-12-10',
+      endDate: '2026-12-10',
+      previousStartDate: '2026-12-09',
+      previousEndDate: '2026-12-09',
+    });
+    expect(singleDayRes.body.kpis.grossRevenue).toBe('1000.00');
+    expect(Number.isNaN(singleDayRes.body.kpis.previousPeriodDeltaPct)).toBe(false);
+    expect(singleDayRes.body.kpis.previousPeriodDeltaPct).toBe(100);
+
+    // 2. Intervalo customizado de 1 dia sem movimento atual nem anterior -> previousPeriodDeltaPct = null (sem divisao por zero)
+    const emptyDayRes = await request(app.getHttpServer())
+      .get('/api/v1/reports/dashboard?startDate=2025-01-05&endDate=2025-01-05')
+      .set('Authorization', `Bearer ${gestorToken}`);
+
+    expect(emptyDayRes.status).toBe(200);
+    expect(emptyDayRes.body.kpis.grossRevenue).toBe('0.00');
+    expect(emptyDayRes.body.kpis.previousPeriodDeltaPct).toBeNull();
+
+    // 3. Intervalo invertido (startDate > endDate) -> 422 REPORT_INVALID_DATE_RANGE
+    const invertedRes = await request(app.getHttpServer())
+      .get('/api/v1/reports/dashboard?startDate=2026-12-20&endDate=2026-12-10')
+      .set('Authorization', `Bearer ${gestorToken}`);
+
+    expect(invertedRes.status).toBe(422);
+    expect(invertedRes.body.code).toBe('REPORT_INVALID_DATE_RANGE');
+  });
 });

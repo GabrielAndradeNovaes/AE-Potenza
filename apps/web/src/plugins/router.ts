@@ -1,5 +1,6 @@
 import { ServiceCategory, UserRole } from '@potenza/shared';
 import { createRouter, createWebHistory } from 'vue-router';
+import { getHomeRouteForRole } from '@/config/navigation';
 import ApprovalsView from '@/features/approvals/ApprovalsView.vue';
 import AuditLogsView from '@/features/audit/AuditLogsView.vue';
 import FirstAccessView from '@/features/auth/FirstAccessView.vue';
@@ -226,7 +227,7 @@ router.beforeEach(async (to) => {
     document.title = `${to.meta.title} · AE Potenza`;
   }
 
-  const defaultRouteForUser = authStore.user?.role === UserRole.GESTOR ? '/dashboard' : '/';
+  const defaultRouteForUser = getHomeRouteForRole(authStore.user?.role);
 
   if (to.meta.public) {
     if (authStore.isAuthenticated) {

@@ -65,6 +65,56 @@ test.describe('05 — Tema Escuro Corporativo (potenzaDark), Persistencia via Co
     await expect(page.getByRole('heading', { name: /Dashboard Executivo/i })).toBeVisible();
     await expectZeroSeriousA11yViolations(page, 'Dashboard Executivo — Tema Escuro Desktop');
 
+    // 3b. Valida filtro Personalizado no Dashboard: mantem ativo, bloqueia data invertida sem chamar API, aplica periodo customizado valido
+    const invalidDashboardRequests: string[] = [];
+    const dashboardReqListener = (req: { url(): string }) => {
+      if (!req.url().includes('/reports/dashboard')) return;
+      const parsed = new URL(req.url());
+      const reqStart = parsed.searchParams.get('startDate') ?? '';
+      const reqEnd = parsed.searchParams.get('endDate') ?? '';
+      if (!reqStart || !reqEnd || reqStart > reqEnd) {
+        invalidDashboardRequests.push(req.url());
+      }
+    };
+    page.on('request', dashboardReqListener);
+
+    const customPresetBtn = page.getByTestId('dashboard-preset-custom');
+    await customPresetBtn.click();
+    await expect(customPresetBtn).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('dashboard-custom-range-panel')).toBeVisible();
+
+    const startInput = page.getByTestId('dashboard-start-date').locator('input');
+    const endInput = page.getByTestId('dashboard-end-date').locator('input');
+
+    // Intervalo invertido -> exibe alerta inline WCAG AA e NAO dispara requisicao invalida
+    await startInput.fill('2026-12-25');
+    await endInput.fill('2026-12-10');
+    await expect(page.getByTestId('dashboard-date-error')).toBeVisible();
+    await expect(page.getByTestId('dashboard-custom-apply-btn')).toBeDisabled();
+    expect(invalidDashboardRequests).toEqual([]);
+    await expectZeroSeriousA11yViolations(
+      page,
+      'Dashboard Filtro Personalizado Erro — Tema Escuro',
+    );
+
+    // Intervalo customizado valido de 1 dia (startDate === endDate) -> dispara GET /reports/dashboard?startDate=2026-12-15&endDate=2026-12-15
+    const customResponsePromise = page.waitForResponse(
+      (res) =>
+        res.url().includes('/reports/dashboard') &&
+        res.url().includes('startDate=2026-12-15') &&
+        res.url().includes('endDate=2026-12-15') &&
+        res.status() === 200,
+    );
+    await startInput.fill('2026-12-15');
+    await endInput.fill('2026-12-15');
+    await customResponsePromise;
+    await expect(customPresetBtn).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('dashboard-date-error')).toBeHidden();
+    await expect(page.getByTestId('dashboard-active-period-label')).toContainText(
+      '15/12/2026 a 15/12/2026',
+    );
+    page.off('request', dashboardReqListener);
+
     // 4. Inbox de Aprovacoes no Escuro
     await page.goto('/approvals');
     await expect(page.getByRole('heading', { name: /Aprovacoes/i })).toBeVisible();
@@ -108,11 +158,13 @@ test.describe('05 — Tema Escuro Corporativo (potenzaDark), Persistencia via Co
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toBeHidden();
 
-    // 7. Mobile (390x844) no Escuro: Dashboard + Patio Kanban + zero overflow + WCAG AA
+    // 7. Mobile (390x844) no Escuro: Dashboard (com Personalizado aberto) + Patio Kanban + zero overflow + WCAG AA
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/dashboard');
     await expectDarkModeActive(page);
     await expect(page.getByRole('heading', { name: /Dashboard Executivo/i })).toBeVisible();
+    await page.getByTestId('dashboard-preset-custom').click();
+    await expect(page.getByTestId('dashboard-custom-range-panel')).toBeVisible();
     await expect(page.locator('.v-btn--loading')).toHaveCount(0);
     await expect
       .poll(() =>
@@ -173,5 +225,15 @@ test.describe('05 — Tema Escuro Corporativo (potenzaDark), Persistencia via Co
     await expect(page.getByRole('dialog')).toBeVisible();
     await expectZeroSeriousA11yViolations(page, 'Drawer Inspecao Auditoria — Tema Claro Desktop');
     await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toBeHidden();
+
+    // 9. Clique na logo/nome AE Potenza (Sidebar Desktop e Topbar) retorna para a Home do GESTOR (/dashboard)
+    await page.getByTestId('sidebar-brand-home-link').click();
+    await page.waitForURL('**/dashboard', { timeout: 15_000 });
+    await expect(page.getByRole('heading', { name: /Dashboard Executivo/i })).toBeVisible();
+
+    await page.goto('/audit');
+    await page.getByTestId('topbar-brand-home-link').click();
+    await page.waitForURL('**/dashboard', { timeout: 15_000 });
   });
 });

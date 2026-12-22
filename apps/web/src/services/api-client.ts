@@ -17,7 +17,7 @@ export class ApiError extends Error {
     this.name = 'ApiError';
     this.status = problem.status ?? fallbackStatus;
     this.code = problem.code ?? 'HTTP_ERROR';
-    this.title = problem.title ?? 'Erro na requisicao';
+    this.title = problem.title ?? 'Erro na requisição';
     this.detail = detail;
     this.correlationId = problem.correlationId;
     this.errors = problem.errors;

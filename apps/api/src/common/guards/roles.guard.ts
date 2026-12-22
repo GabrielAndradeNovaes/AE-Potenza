@@ -35,8 +35,8 @@ export class RolesGuard implements CanActivate {
       throw new DomainException({
         status: HttpStatus.FORBIDDEN,
         code: 'AUTH_INSUFFICIENT_ROLE',
-        title: 'Permissao insuficiente',
-        detail: 'Seu perfil de acesso nao tem autorizacao para executar esta operacao.',
+        title: 'Permissão insuficiente',
+        detail: 'Seu perfil de acesso não tem autorização para executar esta operação.',
       });
     }
 

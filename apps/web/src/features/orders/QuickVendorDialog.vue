@@ -69,9 +69,9 @@ const commissionFixedAmount = ref('');
 const localError = ref<string | null>(null);
 
 const roleOptions = [
-  { title: 'AC (Acessorios)', value: VendorRoleType.AC },
-  { title: 'VEIC (Veiculos)', value: VendorRoleType.VEIC },
-  { title: 'AMBOS (AC e Veiculos)', value: VendorRoleType.AMBOS },
+  { title: 'AC (Acessórios)', value: VendorRoleType.AC },
+  { title: 'VEIC (Veículos)', value: VendorRoleType.VEIC },
+  { title: 'AMBOS (AC e Veículos)', value: VendorRoleType.AMBOS },
 ];
 
 const pixTypeOptions = [
@@ -79,11 +79,11 @@ const pixTypeOptions = [
   { title: 'CNPJ', value: PixKeyType.CNPJ },
   { title: 'E-mail', value: PixKeyType.EMAIL },
   { title: 'Telefone', value: PixKeyType.PHONE },
-  { title: 'Chave Aleatoria (EVP)', value: PixKeyType.EVP },
+  { title: 'Chave Aleatória', value: PixKeyType.EVP },
 ];
 
 const commissionModeOptions = [
-  { title: 'Padrao da Empresa', value: VendorCommissionMode.DEFAULT },
+  { title: 'Padrão da Empresa', value: VendorCommissionMode.DEFAULT },
   { title: 'Percentual Personalizado (%)', value: VendorCommissionMode.PERCENT },
   { title: 'Valor Fixo por O.S. (R$)', value: VendorCommissionMode.FIXED_PER_ORDER },
 ];
@@ -138,18 +138,18 @@ const mutation = useMutation({
   },
   onError: (err: unknown) => {
     localError.value =
-      err instanceof ApiError ? err.detail : 'Nao foi possivel cadastrar o vendedor agora.';
+      err instanceof ApiError ? err.detail : 'Não foi possível cadastrar o vendedor agora.';
   },
 });
 
 function handleSubmit(): void {
   localError.value = null;
   if (name.value.trim().length < 2) {
-    localError.value = 'Informe o nome do vendedor (minimo 2 caracteres).';
+    localError.value = 'Informe o nome do vendedor (mínimo 2 caracteres).';
     return;
   }
   if (pixKey.value.trim().length < 3) {
-    localError.value = 'Informe uma chave Pix valida (minimo 3 caracteres).';
+    localError.value = 'Informe uma chave Pix válida (mínimo 3 caracteres).';
     return;
   }
   if (
@@ -157,7 +157,7 @@ function handleSubmit(): void {
     commissionMode.value === VendorCommissionMode.PERCENT &&
     !toCanonicalPercentageDecimal(commissionRatePct.value)
   ) {
-    localError.value = 'Informe um percentual personalizado valido entre 0.00 e 100.00.';
+    localError.value = 'Informe um percentual personalizado válido entre 0,00 e 100,00.';
     return;
   }
   if (
@@ -165,7 +165,7 @@ function handleSubmit(): void {
     commissionMode.value === VendorCommissionMode.FIXED_PER_ORDER &&
     !toCanonicalCurrencyDecimal(commissionFixedAmount.value)
   ) {
-    localError.value = 'Informe um valor fixo valido em reais (>= 0, ex.: 120.00).';
+    localError.value = 'Informe um valor fixo válido em reais (ex.: 120.00).';
     return;
   }
   mutation.mutate();
@@ -192,7 +192,7 @@ function handleSubmit(): void {
               Cadastrar Vendedor na Hora
             </h2>
             <p class="text-caption text-medium-emphasis mb-0">
-              Vinculado a <strong>{{ storeName || 'loja selecionada' }}</strong> e selecionado
+              Vinculado à <strong>{{ storeName || 'loja selecionada' }}</strong> e selecionado
               automaticamente na O.S.
             </p>
           </div>
@@ -250,7 +250,7 @@ function handleSubmit(): void {
               <v-text-field
                 v-model="pixKey"
                 label="Chave Pix"
-                placeholder="CPF, e-mail, telefone ou EVP"
+                placeholder="CPF, e-mail, telefone ou chave aleatória"
                 :inputmode="
                   pixKeyType === PixKeyType.CPF || pixKeyType === PixKeyType.CNPJ
                     ? 'numeric'
@@ -271,7 +271,7 @@ function handleSubmit(): void {
                 <v-select
                   v-model="commissionMode"
                   :items="commissionModeOptions"
-                  label="Regra de Comissao (opcional)"
+                  label="Regra de Comissão (opcional)"
                   :disabled="mutation.isPending.value"
                 />
               </v-col>

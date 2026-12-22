@@ -63,28 +63,34 @@ const canShowInstallButton = computed(
 
 const activateButtonLabel = computed(() =>
   isVendedor.value
-    ? 'Ativar Alertas Push (Aprovacoes & Carro Pronto)'
-    : 'Ativar Alertas Push (< 36h)',
+    ? 'Ativar Notificações (Aprovações e Carro Pronto)'
+    : 'Ativar Notificações (< 36h)',
 );
 
 const bannerTitle = computed(() =>
-  isVendedor.value ? 'Alertas Push (Aprovacoes & Carro Pronto)' : 'Notificacoes Web Push (PWA)',
+  isVendedor.value
+    ? 'Notificações de Aprovações e Entrega'
+    : 'Notificações no Celular e Computador',
 );
 
 const statusLabel = computed(() => {
-  if (isInsecureContext.value) return 'Acesso via HTTPS obrigatorio para Web Push no celular';
-  if (iosNeedsHomeScreen.value) return 'Safari iOS requer instalacao na Tela de Inicio';
-  if (!supported.value) return 'Navegador sem suporte a Web Push';
-  if (!vapidEnabled.value) return 'Chaves VAPID nao configuradas no servidor';
-  if (permissionDenied.value) return 'Permissao bloqueada nas configuracoes do navegador';
+  if (isInsecureContext.value) {
+    return 'Conexão segura (HTTPS) necessária para ativar notificações no celular';
+  }
+  if (iosNeedsHomeScreen.value) {
+    return 'No iPhone ou iPad, adicione o aplicativo à Tela de Início para receber alertas';
+  }
+  if (!supported.value) return 'Este navegador não oferece suporte a notificações';
+  if (!vapidEnabled.value) return 'Notificações indisponíveis neste ambiente no momento';
+  if (permissionDenied.value) return 'Permissão bloqueada nas configurações do navegador';
   if (subscribed.value) {
     return isVendedor.value
-      ? 'Alertas Push (Aprovacoes & Carro Pronto) ativos neste dispositivo'
-      : 'Alertas Push (< 36h) ativos neste dispositivo';
+      ? 'Notificações de aprovações e carro pronto ativas neste dispositivo'
+      : 'Notificações de prazo urgente (< 36h) ativas neste dispositivo';
   }
   return isVendedor.value
-    ? 'Receba aviso no celular ou PC quando o gestor decidir prazos < 36h ou a oficina concluir o veiculo'
-    : 'Ative alertas Push para aprovar prazos < 36h mesmo com a tela bloqueada';
+    ? 'Receba aviso no celular ou computador quando o gestor decidir prazos < 36h ou a oficina concluir o veículo'
+    : 'Ative as notificações para aprovar prazos < 36h mesmo com a tela bloqueada';
 });
 
 function detectStandalone(): boolean {
@@ -112,7 +118,7 @@ function handleBeforeInstallPrompt(event: Event): void {
 function handleAppInstalled(): void {
   deferredInstallPrompt.value = null;
   isStandalone.value = true;
-  uiStore.notify('App AE Potenza instalado na tela inicial com sucesso.', 'success');
+  uiStore.notify('Aplicativo AE Potenza instalado na tela inicial com sucesso.', 'success');
 }
 
 async function installApp(): Promise<void> {
@@ -125,7 +131,7 @@ async function installApp(): Promise<void> {
       deferredInstallPrompt.value = null;
     }
   } catch {
-    uiStore.notify('Nao foi possivel iniciar a instalacao do aplicativo.', 'warning');
+    uiStore.notify('Não foi possível iniciar a instalação do aplicativo.', 'warning');
   } finally {
     installLoading.value = false;
   }
@@ -141,7 +147,7 @@ async function waitForServiceWorkerReady(timeoutMs = 8000): Promise<ServiceWorke
     const timer = window.setTimeout(() => {
       reject(
         new Error(
-          'Service Worker PWA ainda nao esta ativo. Recarregue a pagina (F5) e tente novamente.',
+          'O recurso de notificações ainda está sendo carregado. Recarregue a página e tente novamente.',
         ),
       );
     }, timeoutMs);
@@ -153,7 +159,11 @@ async function waitForServiceWorkerReady(timeoutMs = 8000): Promise<ServiceWorke
       },
       (err: unknown) => {
         window.clearTimeout(timer);
-        reject(err instanceof Error ? err : new Error('Service Worker indisponivel.'));
+        reject(
+          err instanceof Error
+            ? err
+            : new Error('Recurso de notificações indisponível neste navegador.'),
+        );
       },
     );
   });
@@ -220,7 +230,7 @@ async function enablePush(): Promise<void> {
     const permission = await Notification.requestPermission();
     permissionDenied.value = permission === 'denied';
     if (permission !== 'granted') {
-      uiStore.notify('Permissao de notificacao nao concedida pelo navegador.', 'warning');
+      uiStore.notify('Permissão de notificações não concedida pelo navegador.', 'warning');
       return;
     }
 
@@ -239,7 +249,7 @@ async function enablePush(): Promise<void> {
     const p256dh = json.keys?.p256dh;
     const auth = json.keys?.auth;
     if (!json.endpoint || !p256dh || !auth) {
-      throw new Error('Subscription incompleta retornada pelo navegador.');
+      throw new Error('Não foi possível concluir o cadastro deste dispositivo para notificações.');
     }
 
     await registerPushSubscriptionApi({
@@ -252,8 +262,8 @@ async function enablePush(): Promise<void> {
     subscribed.value = true;
     uiStore.notify(
       isVendedor.value
-        ? 'Alertas Push (Aprovacoes & Carro Pronto) ativados com sucesso neste dispositivo.'
-        : 'Alertas Push (< 36h) ativados com sucesso neste dispositivo.',
+        ? 'Notificações de aprovações e carro pronto ativadas com sucesso neste dispositivo.'
+        : 'Notificações de prazo urgente (< 36h) ativadas com sucesso neste dispositivo.',
       'success',
     );
   } catch (err: unknown) {
@@ -262,7 +272,7 @@ async function enablePush(): Promise<void> {
         ? err.detail
         : err instanceof Error
           ? err.message
-          : 'Nao foi possivel ativar alertas Push.',
+          : 'Não foi possível ativar as notificações neste dispositivo.',
       'error',
     );
   } finally {
@@ -282,10 +292,12 @@ async function disablePush(): Promise<void> {
       await removePushSubscriptionApi();
     }
     subscribed.value = false;
-    uiStore.notify('Alertas Push desativados neste dispositivo.', 'info');
+    uiStore.notify('Notificações desativadas neste dispositivo.', 'info');
   } catch (err: unknown) {
     uiStore.notify(
-      err instanceof ApiError ? err.detail : 'Nao foi possivel desativar alertas Push.',
+      err instanceof ApiError
+        ? err.detail
+        : 'Não foi possível desativar as notificações neste dispositivo.',
       'error',
     );
   } finally {
@@ -298,7 +310,7 @@ async function sendTest(): Promise<void> {
   try {
     const res = await sendTestPushApi();
     if (!res.enabled) {
-      uiStore.notify('VAPID nao configurado no ambiente do servidor.', 'warning');
+      uiStore.notify('Serviço de notificações não habilitado neste ambiente.', 'warning');
       return;
     }
     if (res.subscriptionsFound === 0) {
@@ -308,18 +320,18 @@ async function sendTest(): Promise<void> {
     if (res.sentCount > 0) {
       const failedSuffix = res.failedCount > 0 ? ` (${res.failedCount} falha(s))` : '';
       uiStore.notify(
-        `Push de teste enviado para ${res.sentCount} de ${res.subscriptionsFound} dispositivo(s)${failedSuffix}.`,
+        `Notificação de teste enviada para ${res.sentCount} de ${res.subscriptionsFound} dispositivo(s)${failedSuffix}.`,
         res.failedCount > 0 ? 'warning' : 'success',
       );
     } else {
       uiStore.notify(
-        `Falha ao entregar o teste nos ${res.subscriptionsFound} dispositivo(s) registrado(s).`,
+        `Falha ao entregar a notificação de teste nos ${res.subscriptionsFound} dispositivo(s) registrado(s).`,
         'error',
       );
     }
   } catch (err: unknown) {
     uiStore.notify(
-      err instanceof ApiError ? err.detail : 'Falha ao enviar Push de teste.',
+      err instanceof ApiError ? err.detail : 'Falha ao enviar notificação de teste.',
       'error',
     );
   } finally {
@@ -389,7 +401,7 @@ onUnmounted(() => {
           size="small"
           :icon="collapsed ? mdiChevronDown : mdiChevronUp"
           :aria-label="
-            collapsed ? 'Expandir controles de alerta Push' : 'Recolher controles de alerta Push'
+            collapsed ? 'Expandir controles de notificações' : 'Recolher controles de notificações'
           "
           class="potenza-touch-target"
           @click="collapsed = !collapsed"
@@ -406,7 +418,7 @@ onUnmounted(() => {
             class="potenza-touch-target text-none"
             @click="installApp"
           >
-            Instalar App
+            Instalar Aplicativo
           </v-btn>
 
           <template
@@ -439,7 +451,7 @@ onUnmounted(() => {
                 class="potenza-touch-target text-none"
                 @click="sendTest"
               >
-                Enviar Push de Teste
+                Enviar Teste
               </v-btn>
               <v-btn
                 variant="text"
@@ -458,7 +470,7 @@ onUnmounted(() => {
       </div>
     </div>
 
-    <!-- Aviso de contexto inseguro (ex.: celular via HTTP 192.168.x.x) -->
+    <!-- Aviso de conexao segura necessaria no celular -->
     <v-alert
       v-if="(!compact || !collapsed) && isInsecureContext"
       type="warning"
@@ -468,34 +480,33 @@ onUnmounted(() => {
       class="mt-3"
       role="status"
     >
-      <strong>Conexao HTTPS obrigatoria no celular:</strong> navegadores mobile bloqueiam Web Push e
-      instalacao PWA em enderecos HTTP de rede local (como <code>http://192.168.x.x</code>). Acesse
-      a plataforma por um endereco <strong>HTTPS</strong> (ex.: dominio de producao ou tunel HTTPS).
+      <strong>Conexão segura obrigatória no celular:</strong> para ativar notificações e instalar o
+      aplicativo no celular, acesse o sistema pelo endereço seguro (<strong>HTTPS</strong>).
     </v-alert>
 
-    <!-- Guia objetivo de 3 passos para Safari iOS 16.4+ fora da Tela de Inicio -->
+    <!-- Guia objetivo de 3 passos para Safari iOS fora da Tela de Inicio -->
     <div
       v-else-if="(!compact || !collapsed) && iosNeedsHomeScreen"
       class="ios-install-card mt-3 pa-3 rounded"
       role="region"
-      aria-label="Instrucoes de instalacao PWA no iPhone e iPad"
+      aria-label="Instruções para instalar o aplicativo no iPhone e iPad"
     >
       <div class="text-caption font-weight-bold mb-2">
-        Como ativar alertas Push no iPhone / iPad (iOS 16.4+):
+        Como ativar notificações no iPhone / iPad:
       </div>
       <ol class="ios-steps-list text-caption mb-0">
         <li>
           <v-icon :icon="mdiExportVariant" size="15" class="mr-1" aria-hidden="true" />
-          Toque no icone <strong>Compartilhar</strong> na barra do Safari;
+          Toque no ícone <strong>Compartilhar</strong> na barra do Safari;
         </li>
         <li>
           <v-icon :icon="mdiPlusBoxOutline" size="15" class="mr-1" aria-hidden="true" />
-          Selecione <strong>Adicionar a Tela de Inicio</strong>;
+          Selecione <strong>Adicionar à Tela de Início</strong>;
         </li>
         <li>
           <v-icon :icon="mdiCellphoneArrowDown" size="15" class="mr-1" aria-hidden="true" />
-          Abra o app pelo icone <strong>AE Potenza</strong> criado na tela inicial e toque em
-          <strong>{{ activateButtonLabel }}</strong>.
+          Abra o aplicativo instalado pelo ícone <strong>AE Potenza</strong> na tela inicial e toque
+          em <strong>{{ activateButtonLabel }}</strong>.
         </li>
       </ol>
     </div>

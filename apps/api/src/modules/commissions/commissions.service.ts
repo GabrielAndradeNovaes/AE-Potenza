@@ -85,12 +85,18 @@ function normalizeRatePercent(raw: string, fieldName: string): string {
     const bps = parsePercentToBasisPoints(raw);
     return formatCentsToDecimal(bps);
   } catch {
+    const label =
+      fieldName === 'acPercentage'
+        ? 'Percentual AC'
+        : fieldName === 'veicPercentage'
+          ? 'Percentual Veic'
+          : 'Percentual';
     throw new DomainException({
       status: HttpStatus.UNPROCESSABLE_ENTITY,
       code: 'COMMISSION_INVALID_RATE',
-      title: 'Percentual de comissao invalido',
-      detail: `O campo ${fieldName} deve estar entre 0.00 e 100.00.`,
-      errors: [{ field: fieldName, message: 'Informe um percentual entre 0.00 e 100.00.' }],
+      title: 'Percentual de comissão inválido',
+      detail: `O campo ${label} deve estar entre 0,00% e 100,00%.`,
+      errors: [{ field: fieldName, message: 'Informe um percentual entre 0,00% e 100,00%.' }],
     });
   }
 }
@@ -270,7 +276,7 @@ function mapEntryToDto(entry: EntryWithRelations): CommissionEntryDto {
         VendorCommissionMode.DEFAULT,
       commissionRatePct: toNullableMoney(eo.commissionRateSnapshot),
       commissionFixedAmount: toNullableMoney(eo.commissionFixedAmountSnapshot),
-      ruleLabel: eo.ruleLabelSnapshot || `${toMoney(eo.ratePercentSnapshot)}% (Padrao)`,
+      ruleLabel: eo.ruleLabelSnapshot || `${toMoney(eo.ratePercentSnapshot)}% (Padrão)`,
       commissionAmount: toMoney(eo.commissionAmount),
     };
   });
@@ -292,7 +298,7 @@ function mapEntryToDto(entry: EntryWithRelations): CommissionEntryDto {
       VendorCommissionMode.DEFAULT,
     commissionRatePct: toNullableMoney(entry.commissionRateSnapshot),
     commissionFixedAmount: toNullableMoney(entry.commissionFixedAmountSnapshot),
-    ruleLabel: entry.ruleLabelSnapshot || 'Padrao',
+    ruleLabel: entry.ruleLabelSnapshot || 'Padrão',
     commissionAmount: toMoney(entry.commissionAmount),
     payoutStatus: entry.payoutStatus as CommissionPayoutStatus,
     paidAt: entry.paidAt ? entry.paidAt.toISOString() : null,
@@ -397,9 +403,9 @@ export class CommissionsService {
       throw new DomainException({
         status: HttpStatus.FORBIDDEN,
         code: 'STORE_SCOPE_FORBIDDEN',
-        title: 'Configuracao global restrita',
+        title: 'Configuração global restrita',
         detail:
-          'Somente um Gestor Global (todas as concessionarias) pode alterar os parametros padrao de comissao da rede.',
+          'Somente um Gestor Global (todas as concessionárias) pode alterar os parâmetros padrão de comissão da rede.',
       });
     }
 
@@ -546,9 +552,9 @@ export class CommissionsService {
           throw new DomainException({
             status: HttpStatus.CONFLICT,
             code: 'IDEMPOTENCY_CONFLICT',
-            title: 'Conflito de chave de idempotencia',
+            title: 'Solicitação já processada',
             detail:
-              'A mesma Idempotency-Key ja foi utilizada anteriormente com parametros de lote diferentes.',
+              'Esta solicitação já foi enviada anteriormente com parâmetros de fechamento diferentes.',
           });
         }
         return existingKey.responseBody as unknown as CommissionBatchDetailDto;
@@ -568,9 +574,9 @@ export class CommissionsService {
           throw new DomainException({
             status: HttpStatus.UNPROCESSABLE_ENTITY,
             code: 'COMMISSION_NO_ELIGIBLE_ORDERS',
-            title: 'Nenhuma O.S. elegivel para fechamento',
+            title: 'Nenhuma O.S. elegível para fechamento',
             detail:
-              'Nao existem ordens CONCLUIDAS do tipo VENDA com vendedores pendentes de fechamento neste periodo e escopo.',
+              'Não existem ordens concluídas do tipo Venda com vendedores pendentes de fechamento neste período e unidade.',
           });
         }
 
@@ -621,7 +627,7 @@ export class CommissionsService {
               commissionModeSnapshot: bucket.commissionMode,
               commissionRateSnapshot: bucket.commissionRatePct,
               commissionFixedAmountSnapshot: bucket.commissionFixedAmount,
-              ruleLabelSnapshot: entryRuleLabel || 'Padrao',
+              ruleLabelSnapshot: entryRuleLabel || 'Padrão',
               vendorNameSnapshot: bucket.vendorName,
               pixKeyTypeSnapshot: bucket.pixKeyType,
               pixKeySnapshot: bucket.pixKey,
@@ -709,8 +715,8 @@ export class CommissionsService {
         throw new DomainException({
           status: HttpStatus.CONFLICT,
           code: 'COMMISSION_ORDER_ALREADY_CLOSED',
-          title: 'Ordem ja vinculada a um fechamento',
-          detail: 'Uma ou mais ordens deste periodo ja foram incluidas em outro lote de comissao.',
+          title: 'Ordem já vinculada a um fechamento',
+          detail: 'Uma ou mais ordens deste período já foram incluídas em outro lote de comissão.',
         });
       }
       throw err;
@@ -830,8 +836,8 @@ export class CommissionsService {
       throw new DomainException({
         status: HttpStatus.NOT_FOUND,
         code: 'COMMISSION_BATCH_NOT_FOUND',
-        title: 'Lote de comissao nao encontrado',
-        detail: 'Nenhum lote de fechamento de comissoes foi encontrado com este identificador.',
+        title: 'Lote de comissão não encontrado',
+        detail: 'Nenhum lote de fechamento de comissões foi encontrado com este identificador.',
       });
     }
 
@@ -857,8 +863,8 @@ export class CommissionsService {
       throw new DomainException({
         status: HttpStatus.NOT_FOUND,
         code: 'COMMISSION_ENTRY_NOT_FOUND',
-        title: 'Lancamento nao encontrado',
-        detail: 'Nenhum lancamento de comissao foi encontrado com este identificador.',
+        title: 'Lançamento não encontrado',
+        detail: 'Nenhum lançamento de comissão foi encontrado com este identificador.',
       });
     }
 
@@ -868,8 +874,8 @@ export class CommissionsService {
       throw new DomainException({
         status: HttpStatus.UNPROCESSABLE_ENTITY,
         code: 'COMMISSION_ENTRY_NOT_PENDING',
-        title: 'Repasse nao esta pendente',
-        detail: 'Somente lancamentos com status PENDENTE podem ser marcados como PAGO.',
+        title: 'Repasse não está pendente',
+        detail: 'Somente lançamentos com status Pendente podem ser marcados como Pago.',
       });
     }
 
@@ -956,8 +962,8 @@ export class CommissionsService {
       throw new DomainException({
         status: HttpStatus.NOT_FOUND,
         code: 'COMMISSION_ENTRY_NOT_FOUND',
-        title: 'Lancamento nao encontrado',
-        detail: 'Nenhum lancamento de comissao foi encontrado com este identificador.',
+        title: 'Lançamento não encontrado',
+        detail: 'Nenhum lançamento de comissão foi encontrado com este identificador.',
       });
     }
 
@@ -967,8 +973,8 @@ export class CommissionsService {
       throw new DomainException({
         status: HttpStatus.UNPROCESSABLE_ENTITY,
         code: 'COMMISSION_ENTRY_NOT_PAID',
-        title: 'Repasse nao esta pago',
-        detail: 'Somente lancamentos com status PAGO podem ser estornados para PENDENTE.',
+        title: 'Repasse não está pago',
+        detail: 'Somente lançamentos com status Pago podem ser estornados para Pendente.',
       });
     }
 
@@ -1110,8 +1116,8 @@ export class CommissionsService {
       throw new DomainException({
         status: HttpStatus.NOT_FOUND,
         code: 'COMMISSION_BATCH_NOT_FOUND',
-        title: 'Lote de comissao nao encontrado',
-        detail: 'Nenhum lote de fechamento de comissoes foi encontrado com este identificador.',
+        title: 'Lote de comissão não encontrado',
+        detail: 'Nenhum lote de fechamento de comissões foi encontrado com este identificador.',
       });
     }
 
@@ -1220,7 +1226,7 @@ export class CommissionsService {
           pixKey: entry.pixKeySnapshot,
           orderGrossAmount: grossDec,
           orderRcAmount: rcDec,
-          ruleLabel: eo.ruleLabelSnapshot || `${toMoney(eo.ratePercentSnapshot)}% (Padrao)`,
+          ruleLabel: eo.ruleLabelSnapshot || `${toMoney(eo.ratePercentSnapshot)}% (Padrão)`,
           commissionAmount: toMoney(eo.commissionAmount),
         });
       }
@@ -1239,7 +1245,7 @@ export class CommissionsService {
         storesSummary: Array.from(entryStoreLabels.values()).join(' · ') || '-',
         ordersCount: entry.ordersCount,
         rcReferencesSummary: rcSummary,
-        ruleLabel: entry.ruleLabelSnapshot || 'Padrao',
+        ruleLabel: entry.ruleLabelSnapshot || 'Padrão',
         pixKeyType: entry.pixKeyTypeSnapshot,
         pixKey: entry.pixKeySnapshot,
         grossBaseAmount: toMoney(entry.grossBaseAmount),
@@ -1286,8 +1292,8 @@ export class CommissionsService {
       throw new DomainException({
         status: HttpStatus.UNPROCESSABLE_ENTITY,
         code: 'COMMISSION_INVALID_DATE_RANGE',
-        title: 'Periodo invalido',
-        detail: 'A data final (endDate) deve ser igual ou posterior a data inicial (startDate).',
+        title: 'Período inválido',
+        detail: 'A data final deve ser igual ou posterior à data inicial.',
       });
     }
   }
@@ -1297,8 +1303,8 @@ export class CommissionsService {
       throw new DomainException({
         status: HttpStatus.FORBIDDEN,
         code: 'STORE_SCOPE_FORBIDDEN',
-        title: 'Acesso negado a concessionaria',
-        detail: 'Voce nao possui permissao para gerenciar comissoes desta concessionaria.',
+        title: 'Acesso negado à concessionária',
+        detail: 'Você não possui permissão para gerenciar comissões desta concessionária.',
       });
     }
   }
@@ -1309,8 +1315,8 @@ export class CommissionsService {
       throw new DomainException({
         status: HttpStatus.FORBIDDEN,
         code: 'STORE_SCOPE_FORBIDDEN',
-        title: 'Acesso negado ao lote de comissoes',
-        detail: 'Este lote pertence a concessionarias fora do seu escopo.',
+        title: 'Acesso negado ao lote de comissões',
+        detail: 'Este lote pertence a concessionárias fora da sua permissão.',
       });
     }
     const storeIds = new Set<string>();
@@ -1325,8 +1331,8 @@ export class CommissionsService {
         throw new DomainException({
           status: HttpStatus.FORBIDDEN,
           code: 'STORE_SCOPE_FORBIDDEN',
-          title: 'Acesso negado ao lote de comissoes',
-          detail: 'Este lote contempla ordens de concessionarias fora do seu escopo.',
+          title: 'Acesso negado ao lote de comissões',
+          detail: 'Este lote contempla ordens de concessionárias fora da sua permissão.',
         });
       }
     }
@@ -1348,8 +1354,8 @@ export class CommissionsService {
         throw new DomainException({
           status: HttpStatus.FORBIDDEN,
           code: 'STORE_SCOPE_FORBIDDEN',
-          title: 'Acesso negado ao lancamento de comissao',
-          detail: 'Este lancamento contempla concessionaria fora do seu escopo.',
+          title: 'Acesso negado ao lançamento de comissão',
+          detail: 'Este lançamento contempla concessionária fora da sua permissão.',
         });
       }
     }

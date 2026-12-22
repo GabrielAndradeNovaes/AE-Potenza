@@ -49,14 +49,14 @@ export class UpdateVendorDto {
   @IsOptional()
   @IsString()
   @IsValidPercentDecimal({
-    message: 'Percentual de comissao deve estar entre 0.00 e 100.00 (ex.: "6.50").',
+    message: 'O percentual de comissão deve estar entre 0,00% e 100,00% (ex.: 6,50).',
   })
   commissionRatePct?: string | null;
 
   @IsOptional()
   @IsString()
   @IsValidMoneyDecimal({
-    message: 'Valor fixo de comissao deve ser um decimal nao negativo valido (ex.: "120.00").',
+    message: 'O valor fixo de comissão deve ser um valor válido (ex.: 120,00).',
   })
   commissionFixedAmount?: string | null;
 

@@ -133,8 +133,8 @@ function clearMobileFilters(): void {
 
 const headers = [
   { title: 'Loja / Bandeira', key: 'storeName', sortable: false },
-  { title: 'Veiculo & Chassi / O.S.', key: 'orderNumber', sortable: true },
-  { title: 'Servico(s)', key: 'items', sortable: false },
+  { title: 'Veículo & Chassi / O.S.', key: 'orderNumber', sortable: true },
+  { title: 'Serviço(s)', key: 'items', sortable: false },
   { title: 'Entrega', key: 'deliveryDate', sortable: true },
   { title: 'Tipo', key: 'orderType', sortable: false },
   { title: 'Valor', key: 'grossAmount', sortable: true, align: 'end' as const },
@@ -209,10 +209,10 @@ async function handleExportCsv(): Promise<void> {
   exportingCsv.value = true;
   try {
     await exportOrdersCsvApi(queryParams.value);
-    uiStore.notify('Relatorio CSV gerado com sucesso.', 'success');
+    uiStore.notify('Relatório CSV gerado com sucesso.', 'success');
   } catch (err: unknown) {
     uiStore.notify(
-      err instanceof ApiError ? err.detail : 'Erro ao exportar relatorio CSV.',
+      err instanceof ApiError ? err.detail : 'Erro ao exportar relatório CSV.',
       'error',
     );
   } finally {
@@ -224,10 +224,10 @@ async function handleExportPdf(): Promise<void> {
   exportingPdf.value = true;
   try {
     await exportOrdersPdfApi(queryParams.value);
-    uiStore.notify('Relatorio PDF A4 Paisagem gerado com sucesso.', 'success');
+    uiStore.notify('Relatório PDF gerado com sucesso.', 'success');
   } catch (err: unknown) {
     uiStore.notify(
-      err instanceof ApiError ? err.detail : 'Erro ao exportar relatorio PDF.',
+      err instanceof ApiError ? err.detail : 'Erro ao exportar relatório PDF.',
       'error',
     );
   } finally {
@@ -245,9 +245,9 @@ function formatMoney(val: string | undefined): string {
   <section aria-labelledby="orders-heading">
     <div class="d-flex flex-wrap align-center justify-space-between ga-4 mb-5">
       <div>
-        <h1 id="orders-heading" class="text-h5 font-weight-bold mb-1">Ordens de Servico</h1>
+        <h1 id="orders-heading" class="text-h5 font-weight-bold mb-1">Ordens de Serviço</h1>
         <p class="text-body-2 text-medium-emphasis mb-0">
-          Acompanhamento operacional e financeiro filtrado pelo seu escopo de concessionarias.
+          Acompanhamento operacional e financeiro das suas concessionárias.
         </p>
       </div>
 
@@ -270,7 +270,7 @@ function formatMoney(val: string | undefined): string {
           class="potenza-touch-target text-none"
           @click="handleExportPdf"
         >
-          Emitir Relatorio Oficial (PDF)
+          Emitir Relatório Oficial (PDF)
         </v-btn>
         <v-btn
           to="/orders/new"
@@ -297,7 +297,7 @@ function formatMoney(val: string | undefined): string {
             </strong>
           </div>
           <span class="text-medium-emphasis tabular-nums">
-            CNPJ: <strong>{{ activeSingleStore.cnpjFormatted || 'Nao cadastrado' }}</strong>
+            CNPJ: <strong>{{ activeSingleStore.cnpjFormatted || 'Não cadastrado' }}</strong>
           </span>
           <span
             v-if="activeSingleStore.stateRegistration"
@@ -331,7 +331,7 @@ function formatMoney(val: string | undefined): string {
           <div class="d-flex align-center justify-space-between mb-2">
             <div class="d-flex align-center ga-2">
               <v-icon :icon="mdiCashMultiple" size="18" color="secondary" aria-hidden="true" />
-              <span class="text-subtitle-2 font-weight-bold">Operacoes de Venda</span>
+              <span class="text-subtitle-2 font-weight-bold">Operações de Venda</span>
             </div>
             <v-chip
               size="x-small"
@@ -357,7 +357,7 @@ function formatMoney(val: string | undefined): string {
               </div>
             </div>
             <div v-if="isGestor && data.summary.sales?.netProfit !== undefined">
-              <div class="text-caption text-medium-emphasis">Lucro Liquido (30%)</div>
+              <div class="text-caption text-medium-emphasis">Lucro Líquido (30%)</div>
               <div class="text-subtitle-1 font-weight-bold text-success tabular-nums">
                 {{ formatMoney(data.summary.sales.netProfit) }}
               </div>
@@ -371,7 +371,7 @@ function formatMoney(val: string | undefined): string {
           <div class="d-flex align-center justify-space-between mb-2">
             <div class="d-flex align-center ga-2">
               <v-icon :icon="mdiGiftOutline" size="18" color="primary-accent" aria-hidden="true" />
-              <span class="text-subtitle-2 font-weight-bold">Operacoes de Cortesia</span>
+              <span class="text-subtitle-2 font-weight-bold">Operações de Cortesia</span>
             </div>
             <v-chip
               size="x-small"
@@ -397,7 +397,7 @@ function formatMoney(val: string | undefined): string {
               </div>
             </div>
             <div v-if="isGestor">
-              <div class="text-caption text-medium-emphasis">Margem Liquida</div>
+              <div class="text-caption text-medium-emphasis">Margem Líquida</div>
               <div class="text-subtitle-1 font-weight-semibold text-medium-emphasis tabular-nums">
                 0,0% (R$ 0,00)
               </div>
@@ -413,7 +413,7 @@ function formatMoney(val: string | undefined): string {
         <v-col cols="12" md="4">
           <v-text-field
             v-model="search"
-            label="Buscar O.S., RC, veiculo, placa/chassi ou vendedor"
+            label="Buscar O.S., RC, veículo, placa/chassi ou vendedor"
             :prepend-inner-icon="mdiMagnify"
             density="compact"
             hide-details
@@ -496,7 +496,7 @@ function formatMoney(val: string | undefined): string {
     <div v-else class="d-flex align-center ga-2 mb-4">
       <v-text-field
         v-model="search"
-        label="Buscar O.S., veiculo ou placa"
+        label="Buscar O.S., veículo ou placa"
         :prepend-inner-icon="mdiMagnify"
         density="compact"
         hide-details
@@ -531,7 +531,7 @@ function formatMoney(val: string | undefined): string {
       class="mb-4"
       role="alert"
     >
-      {{ error instanceof ApiError ? error.detail : 'Erro ao carregar Ordens de Servico.' }}
+      {{ error instanceof ApiError ? error.detail : 'Erro ao carregar Ordens de Serviço.' }}
     </v-alert>
 
     <!-- MOBILE (< 960px): Lista estruturada de cards escaneaveis -->
@@ -542,7 +542,7 @@ function formatMoney(val: string | undefined): string {
         v-if="!isLoading && (data?.data.length ?? 0) === 0"
         class="potenza-card pa-8 text-center text-body-2 text-medium-emphasis"
       >
-        Nenhuma Ordem de Servico encontrada para os filtros aplicados.
+        Nenhuma Ordem de Serviço encontrada para os filtros aplicados.
       </div>
 
       <div v-else class="d-flex flex-column ga-3">
@@ -565,7 +565,7 @@ function formatMoney(val: string | undefined): string {
                 :icon="mdiCallSplit"
                 size="14"
                 color="info"
-                aria-label="O.S. vinculada por split"
+                aria-label="O.S. vinculada em filas separadas"
               />
               <v-chip size="x-small" variant="outlined" color="secondary">
                 {{ item.storeName }}
@@ -640,8 +640,8 @@ function formatMoney(val: string | undefined): string {
         :loading="isLoading"
         hover
         density="comfortable"
-        items-per-page-text="Por pagina"
-        no-data-text="Nenhuma Ordem de Servico encontrada para os filtros aplicados."
+        items-per-page-text="Por página"
+        no-data-text="Nenhuma Ordem de Serviço encontrada para os filtros aplicados."
         class="orders-table"
         @update:options="handleTableOptions"
         @click:row="handleRowClick"
@@ -662,14 +662,14 @@ function formatMoney(val: string | undefined): string {
               :icon="mdiCallSplit"
               size="14"
               color="info"
-              aria-label="O.S. vinculada por split"
+              aria-label="O.S. vinculada em filas separadas"
             />
           </div>
           <div class="text-caption text-medium-emphasis tabular-nums">
             {{
               [item.vehiclePlate, item.vehicleChassis, item.externalOrderRef, item.rcReference]
                 .filter(Boolean)
-                .join(' · ') || 'Sem referencia adicional'
+                .join(' · ') || 'Sem referência adicional'
             }}
           </div>
         </template>
@@ -679,7 +679,7 @@ function formatMoney(val: string | undefined): string {
             {{ item.items[0]?.serviceName ?? '-' }}
           </div>
           <div v-if="item.items.length > 1" class="text-caption text-medium-emphasis tabular-nums">
-            +{{ item.items.length - 1 }} servico(s)
+            +{{ item.items.length - 1 }} serviço(s)
           </div>
         </template>
 
@@ -734,7 +734,7 @@ function formatMoney(val: string | undefined): string {
       <v-card class="potenza-bottom-sheet-card potenza-drawer-scroll">
         <div class="d-flex align-center justify-space-between px-5 py-4 border-b">
           <h2 id="orders-mobile-filters-title" class="text-subtitle-1 font-weight-bold mb-0">
-            Filtrar Ordens de Servico
+            Filtrar Ordens de Serviço
           </h2>
           <v-btn
             :icon="mdiClose"

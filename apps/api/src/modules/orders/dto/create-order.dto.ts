@@ -19,7 +19,7 @@ import {
 import { IsValidBrPhone, IsValidMoneyDecimal } from '../../../common/validators/domain.validators';
 
 export class CreateOrderItemDto {
-  @IsUUID(undefined, { message: 'Informe um serviceId valido.' })
+  @IsUUID(undefined, { message: 'Selecione um serviço válido.' })
   serviceId!: string;
 
   @IsOptional()
@@ -32,16 +32,16 @@ export class CreateOrderItemDto {
   @IsOptional()
   @IsString()
   @IsValidMoneyDecimal({
-    message: 'unitPrice deve ser um valor decimal nao negativo valido (ex.: 450.00).',
+    message: 'Informe um valor unitário válido (ex.: 450,00).',
   })
   unitPrice?: string;
 }
 
 export class CreateOrderDto {
-  @IsUUID(undefined, { message: 'Selecione uma concessionaria valida.' })
+  @IsUUID(undefined, { message: 'Selecione uma concessionária válida.' })
   storeId!: string;
 
-  @IsEnum(OrderType, { message: 'Tipo de O.S. invalido (VENDA ou CORTESIA).' })
+  @IsEnum(OrderType, { message: 'Tipo de O.S. inválido (Venda ou Cortesia).' })
   orderType!: OrderType;
 
   @IsOptional()
@@ -55,7 +55,7 @@ export class CreateOrderDto {
   rcReference?: string | null;
 
   @IsString()
-  @IsNotEmpty({ message: 'Informe o modelo do veiculo.' })
+  @IsNotEmpty({ message: 'Informe o modelo do veículo.' })
   @MinLength(2)
   @MaxLength(100)
   vehicleModel!: string;
@@ -87,20 +87,20 @@ export class CreateOrderDto {
   customerPhone?: string | null;
 
   @IsString()
-  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'serviceDate deve estar no formato YYYY-MM-DD.' })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'Informe uma data de serviço válida.' })
   serviceDate!: string;
 
   @IsOptional()
   @IsString()
-  @Matches(/^([01]\d|2[0-3]):([0-5]\d)$/, { message: 'serviceTime deve estar no formato HH:mm.' })
+  @Matches(/^([01]\d|2[0-3]):([0-5]\d)$/, { message: 'Informe um horário de serviço válido.' })
   serviceTime?: string;
 
   @IsString()
-  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'deliveryDate deve estar no formato YYYY-MM-DD.' })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'Informe uma data de entrega válida.' })
   deliveryDate!: string;
 
   @IsString()
-  @Matches(/^([01]\d|2[0-3]):([0-5]\d)$/, { message: 'deliveryTime deve estar no formato HH:mm.' })
+  @Matches(/^([01]\d|2[0-3]):([0-5]\d)$/, { message: 'Informe um horário de entrega válido.' })
   deliveryTime!: string;
 
   @IsOptional()
@@ -109,11 +109,11 @@ export class CreateOrderDto {
   urgencyReason?: string | null;
 
   @IsOptional()
-  @IsUUID(undefined, { message: 'sellerAcId deve ser um UUID valido.' })
+  @IsUUID(undefined, { message: 'Selecione um vendedor AC válido.' })
   sellerAcId?: string | null;
 
   @IsOptional()
-  @IsUUID(undefined, { message: 'sellerVeicId deve ser um UUID valido.' })
+  @IsUUID(undefined, { message: 'Selecione um vendedor de veículo válido.' })
   sellerVeicId?: string | null;
 
   @IsOptional()
@@ -122,7 +122,7 @@ export class CreateOrderDto {
   commercialNotes?: string | null;
 
   @IsArray()
-  @ArrayMinSize(1, { message: 'Selecione ao menos um servico para a O.S.' })
+  @ArrayMinSize(1, { message: 'Selecione ao menos um serviço para a O.S.' })
   @ValidateNested({ each: true })
   @Type(() => CreateOrderItemDto)
   items!: CreateOrderItemDto[];

@@ -124,8 +124,8 @@ export class OrdersService {
       throw new DomainException({
         status: HttpStatus.FORBIDDEN,
         code: 'STORE_SCOPE_FORBIDDEN',
-        title: 'Acesso negado a concessionaria',
-        detail: 'Voce nao possui permissao para abrir O.S. nesta concessionaria.',
+        title: 'Acesso negado à concessionária',
+        detail: 'Você não possui permissão para abrir O.S. nesta concessionária.',
       });
     }
 
@@ -149,9 +149,8 @@ export class OrdersService {
           throw new DomainException({
             status: HttpStatus.CONFLICT,
             code: 'IDEMPOTENCY_CONFLICT',
-            title: 'Conflito de chave de idempotencia',
-            detail:
-              'A mesma Idempotency-Key ja foi utilizada anteriormente com um payload diferente.',
+            title: 'Solicitação já processada',
+            detail: 'Esta solicitação já foi enviada anteriormente com dados diferentes.',
           });
         }
         return existingKey.responseBody as unknown as CreateOrderResponseDto;
@@ -166,8 +165,8 @@ export class OrdersService {
       throw new DomainException({
         status: HttpStatus.UNPROCESSABLE_ENTITY,
         code: 'ORDER_INVALID_STORE',
-        title: 'Concessionaria invalida',
-        detail: 'A concessionaria informada nao existe ou esta inativa.',
+        title: 'Concessionária inválida',
+        detail: 'A concessionária informada não existe ou está inativa.',
       });
     }
 
@@ -190,12 +189,12 @@ export class OrdersService {
       throw new DomainException({
         status: HttpStatus.UNPROCESSABLE_ENTITY,
         code: 'ORDER_URGENCY_JUSTIFICATION_REQUIRED',
-        title: 'Justificativa de urgencia obrigatoria',
-        detail: `Agendamentos com entrega em menos de 36 horas exigem justificativa de urgencia com no minimo ${MIN_JUSTIFICATION_LENGTH} caracteres.`,
+        title: 'Justificativa de urgência obrigatória',
+        detail: `Agendamentos com entrega em menos de 36 horas exigem justificativa de urgência com no mínimo ${MIN_JUSTIFICATION_LENGTH} caracteres.`,
         errors: [
           {
             field: 'urgencyReason',
-            message: `Informe a justificativa de urgencia (minimo ${MIN_JUSTIFICATION_LENGTH} caracteres).`,
+            message: `Informe a justificativa de urgência (mínimo ${MIN_JUSTIFICATION_LENGTH} caracteres).`,
           },
         ],
       });
@@ -583,13 +582,13 @@ export class OrdersService {
         throw new DomainException({
           status: HttpStatus.FORBIDDEN,
           code: 'ORDER_EDIT_FORBIDDEN_IN_STATUS',
-          title: 'Edicao nao permitida neste status',
+          title: 'Edição não permitida neste status',
           detail:
             existing.status === OrderStatus.AGUARDANDO_APROVACAO
-              ? 'Enquanto aguarda aprovacao do gestor, a O.S. fica somente leitura. Se precisar corrigir, cancele logicamente com motivo e abra uma nova.'
+              ? 'Enquanto aguarda aprovação do gestor, a O.S. fica somente leitura. Se precisar corrigir, cancele com motivo e abra uma nova.'
               : existing.status === OrderStatus.EM_EXECUCAO
-                ? 'Nao e permitido editar uma O.S. que ja esta em execucao na oficina.'
-                : 'Nao e possivel editar uma O.S. concluida ou cancelada.',
+                ? 'Não é permitido editar uma O.S. que já está em execução na oficina.'
+                : 'Não é possível editar uma O.S. concluída ou cancelada.',
         });
       }
     } else if (
@@ -600,7 +599,7 @@ export class OrdersService {
         status: HttpStatus.UNPROCESSABLE_ENTITY,
         code: 'ORDER_FINAL_STATUS_IMMUTABLE',
         title: 'O.S. em estado final',
-        detail: 'Ordens concluidas ou canceladas nao podem ser editadas.',
+        detail: 'Ordens concluídas ou canceladas não podem ser editadas.',
       });
     }
 
@@ -608,9 +607,9 @@ export class OrdersService {
       throw new DomainException({
         status: HttpStatus.CONFLICT,
         code: 'ORDER_VERSION_CONFLICT',
-        title: 'Conflito de concorrencia otimista',
+        title: 'Conflito de atualização',
         detail:
-          'Esta O.S. foi atualizada por outro usuario. Recarregue os dados antes de salvar novamente.',
+          'Esta O.S. foi atualizada por outro usuário. Os dados precisam ser recarregados antes de salvar novamente.',
       });
     }
 
@@ -656,12 +655,12 @@ export class OrdersService {
       throw new DomainException({
         status: HttpStatus.UNPROCESSABLE_ENTITY,
         code: 'ORDER_URGENCY_JUSTIFICATION_REQUIRED',
-        title: 'Justificativa de urgencia obrigatoria',
-        detail: `Alterar a entrega para menos de 36 horas exige justificativa de urgencia com no minimo ${MIN_JUSTIFICATION_LENGTH} caracteres e nova aprovacao do Gestor.`,
+        title: 'Justificativa de urgência obrigatória',
+        detail: `Alterar a entrega para menos de 36 horas exige justificativa de urgência com no mínimo ${MIN_JUSTIFICATION_LENGTH} caracteres e nova aprovação do Gestor.`,
         errors: [
           {
             field: 'urgencyReason',
-            message: `Informe a justificativa de urgencia (minimo ${MIN_JUSTIFICATION_LENGTH} caracteres).`,
+            message: `Informe a justificativa de urgência (mínimo ${MIN_JUSTIFICATION_LENGTH} caracteres).`,
           },
         ],
       });
@@ -677,8 +676,8 @@ export class OrdersService {
         throw new DomainException({
           status: HttpStatus.UNPROCESSABLE_ENTITY,
           code: 'ORDER_CATEGORY_MISMATCH',
-          title: 'Categoria de servico incompativel',
-          detail: `Todos os itens editados devem pertencer a fila operacional ${existing.serviceCategory}.`,
+          title: 'Categoria de serviço incompatível',
+          detail: `Todos os itens editados devem pertencer à fila operacional ${existing.serviceCategory}.`,
         });
       }
       nextGrossCents = preparedItems.reduce((sum, item) => sum + item.totalPriceCents, 0);
@@ -782,8 +781,8 @@ export class OrdersService {
         throw new DomainException({
           status: HttpStatus.CONFLICT,
           code: 'ORDER_VERSION_CONFLICT',
-          title: 'Conflito de concorrencia otimista',
-          detail: 'Esta O.S. foi alterada simultaneamente por outro usuario.',
+          title: 'Conflito de atualização',
+          detail: 'Esta O.S. foi alterada simultaneamente por outro usuário.',
         });
       }
 
@@ -1063,8 +1062,8 @@ export class OrdersService {
       throw new DomainException({
         status: HttpStatus.UNPROCESSABLE_ENTITY,
         code: 'ORDER_INVALID_STATUS_TRANSITION',
-        title: 'Transicao de status invalida',
-        detail: `Nao e permitido transitar uma O.S. de ${current} para ${target}.`,
+        title: 'Transição de status inválida',
+        detail: `Não é permitido alterar o status desta O.S. de ${current} para ${target}.`,
       });
     }
 
@@ -1081,8 +1080,8 @@ export class OrdersService {
         throw new DomainException({
           status: HttpStatus.BAD_REQUEST,
           code: 'ORDER_REOPEN_REASON_REQUIRED',
-          title: 'Motivo de reabertura obrigatorio',
-          detail: `Informe um motivo com no minimo ${MIN_CANCELLATION_REASON_LENGTH} caracteres para reabrir a O.S.`,
+          title: 'Motivo de reabertura obrigatório',
+          detail: `Informe um motivo com no mínimo ${MIN_CANCELLATION_REASON_LENGTH} caracteres para reabrir a O.S.`,
         });
       }
     }
@@ -1091,8 +1090,8 @@ export class OrdersService {
       throw new DomainException({
         status: HttpStatus.CONFLICT,
         code: 'ORDER_VERSION_CONFLICT',
-        title: 'Conflito de concorrencia otimista',
-        detail: 'Esta O.S. ja foi movimentada por outro operador. Recarregue o quadro.',
+        title: 'Conflito de atualização',
+        detail: 'Esta O.S. já foi movimentada por outro operador. Recarregue o quadro.',
       });
     }
 
@@ -1117,7 +1116,7 @@ export class OrdersService {
         throw new DomainException({
           status: HttpStatus.CONFLICT,
           code: 'ORDER_VERSION_CONFLICT',
-          title: 'Conflito de concorrencia otimista',
+          title: 'Conflito de atualização',
           detail: 'Esta O.S. foi alterada simultaneamente por outro operador.',
         });
       }
@@ -1194,7 +1193,7 @@ export class OrdersService {
         status: HttpStatus.FORBIDDEN,
         code: 'ORDER_CANCEL_FORBIDDEN',
         title: 'Cancelamento restrito ao Gestor',
-        detail: 'Vendedores podem cancelar apenas O.S. que ainda estao em AGUARDANDO_APROVACAO.',
+        detail: 'Vendedores podem cancelar apenas O.S. que ainda estão aguardando aprovação.',
       });
     }
 
@@ -1202,8 +1201,8 @@ export class OrdersService {
       throw new DomainException({
         status: HttpStatus.UNPROCESSABLE_ENTITY,
         code: 'ORDER_ALREADY_CANCELED',
-        title: 'O.S. ja cancelada',
-        detail: 'Esta Ordem de Servico ja se encontra cancelada.',
+        title: 'O.S. já cancelada',
+        detail: 'Esta Ordem de Serviço já se encontra cancelada.',
       });
     }
 
@@ -1211,8 +1210,8 @@ export class OrdersService {
       throw new DomainException({
         status: HttpStatus.UNPROCESSABLE_ENTITY,
         code: 'ORDER_CANNOT_CANCEL_COMPLETED',
-        title: 'Cancelamento nao permitido',
-        detail: 'Nao e possivel cancelar uma Ordem de Servico ja concluida.',
+        title: 'Cancelamento não permitido',
+        detail: 'Não é possível cancelar uma Ordem de Serviço já concluída.',
       });
     }
 
@@ -1220,8 +1219,8 @@ export class OrdersService {
       throw new DomainException({
         status: HttpStatus.CONFLICT,
         code: 'ORDER_VERSION_CONFLICT',
-        title: 'Conflito de concorrencia otimista',
-        detail: 'Esta O.S. foi atualizada por outro usuario. Atualize a tela e tente novamente.',
+        title: 'Conflito de atualização',
+        detail: 'Esta O.S. foi atualizada por outro usuário. Atualize a tela e tente novamente.',
       });
     }
 
@@ -1244,8 +1243,8 @@ export class OrdersService {
         throw new DomainException({
           status: HttpStatus.CONFLICT,
           code: 'ORDER_VERSION_CONFLICT',
-          title: 'Conflito de concorrencia otimista',
-          detail: 'Esta O.S. foi modificada simultaneamente por outro usuario.',
+          title: 'Conflito de atualização',
+          detail: 'Esta O.S. foi modificada simultaneamente por outro usuário.',
         });
       }
 
@@ -1394,7 +1393,7 @@ export class OrdersService {
           status: HttpStatus.UNPROCESSABLE_ENTITY,
           code: 'ORDER_PDF_EXPORT_LIMIT_EXCEEDED',
           title: 'Limite de registros para PDF excedido',
-          detail: `O filtro selecionado retorna ${matchingCount} ordens (limite maximo para PDF: ${MAX_PDF_EXPORT_ROWS}). Refine o periodo/loja ou utilize a exportacao CSV.`,
+          detail: `O filtro selecionado retorna ${matchingCount} ordens (limite máximo para PDF: ${MAX_PDF_EXPORT_ROWS}). Refine o período ou a loja, ou utilize a exportação CSV.`,
         });
       }
     }
@@ -1658,8 +1657,8 @@ export class OrdersService {
       throw new DomainException({
         status: HttpStatus.NOT_FOUND,
         code: 'ORDER_NOT_FOUND',
-        title: 'Ordem de Servico nao encontrada',
-        detail: 'A Ordem de Servico informada nao foi encontrada.',
+        title: 'Ordem de Serviço não encontrada',
+        detail: 'A Ordem de Serviço informada não foi encontrada.',
       });
     }
     return order;
@@ -1670,8 +1669,8 @@ export class OrdersService {
       throw new DomainException({
         status: HttpStatus.FORBIDDEN,
         code: 'STORE_SCOPE_FORBIDDEN',
-        title: 'Acesso negado a concessionaria',
-        detail: 'Esta Ordem de Servico pertence a uma concessionaria fora do seu escopo.',
+        title: 'Acesso negado à concessionária',
+        detail: 'Esta Ordem de Serviço pertence a uma concessionária fora da sua permissão.',
       });
     }
   }
@@ -1687,18 +1686,18 @@ export class OrdersService {
       const code = result.errorCode ?? 'ORDER_INVALID_SCHEDULE';
       const messages: Record<string, string> = {
         ORDER_PAST_SERVICE_DATE:
-          'Nao e permitido agendar servico em data anterior a data atual (America/Sao_Paulo).',
+          'Não é permitido agendar serviço em data anterior à data atual (horário de Brasília).',
         ORDER_DELIVERY_BEFORE_SERVICE:
-          'A data/hora de entrega deve ser igual ou posterior a data/hora do servico.',
-        ORDER_DELIVERY_TIME_BEFORE_0800: 'O horario de entrega nao pode ser anterior as 08:00.',
-        ORDER_INVALID_DATE_FORMAT: 'Formato de data invalido (use YYYY-MM-DD).',
-        ORDER_INVALID_TIME_FORMAT: 'Formato de horario invalido (use HH:mm).',
+          'A data e hora de entrega devem ser iguais ou posteriores à data e hora do serviço.',
+        ORDER_DELIVERY_TIME_BEFORE_0800: 'O horário de entrega não pode ser anterior às 08:00.',
+        ORDER_INVALID_DATE_FORMAT: 'Formato de data inválido.',
+        ORDER_INVALID_TIME_FORMAT: 'Formato de horário inválido.',
       };
       throw new DomainException({
         status: HttpStatus.UNPROCESSABLE_ENTITY,
         code,
-        title: 'Data ou horario invalido',
-        detail: messages[code] ?? 'Agendamento invalido.',
+        title: 'Data ou horário inválido',
+        detail: messages[code] ?? 'Agendamento inválido.',
       });
     }
     return result;
@@ -1722,8 +1721,8 @@ export class OrdersService {
         throw new DomainException({
           status: HttpStatus.UNPROCESSABLE_ENTITY,
           code: 'ORDER_INVALID_SERVICE_ITEM',
-          title: 'Servico invalido ou inativo',
-          detail: 'Um ou mais servicos selecionados nao estao disponiveis no catalogo ativo.',
+          title: 'Serviço inválido ou inativo',
+          detail: 'Um ou mais serviços selecionados não estão disponíveis no catálogo ativo.',
         });
       }
       const quantity = item.quantity ?? 1;
@@ -1762,8 +1761,8 @@ export class OrdersService {
       throw new DomainException({
         status: HttpStatus.UNPROCESSABLE_ENTITY,
         code: 'ORDER_INVALID_VENDOR',
-        title: 'Vendedor invalido ou inativo',
-        detail: `O vendedor ${roleSlot} selecionado nao esta ativo no cadastro.`,
+        title: 'Vendedor inválido ou inativo',
+        detail: `O vendedor ${roleSlot} selecionado não está ativo no cadastro.`,
       });
     }
 
@@ -1776,8 +1775,8 @@ export class OrdersService {
       throw new DomainException({
         status: HttpStatus.UNPROCESSABLE_ENTITY,
         code: 'ORDER_INCOMPATIBLE_VENDOR_ROLE',
-        title: 'Categoria de vendedor incompativel',
-        detail: `O vendedor "${vendor.name}" nao esta habilitado para a funcao ${roleSlot}.`,
+        title: 'Categoria de vendedor incompatível',
+        detail: `O vendedor "${vendor.name}" não está habilitado para a função ${roleSlot}.`,
       });
     }
 
@@ -1787,8 +1786,8 @@ export class OrdersService {
       throw new DomainException({
         status: HttpStatus.UNPROCESSABLE_ENTITY,
         code: 'ORDER_VENDOR_STORE_MISMATCH',
-        title: 'Vendedor nao vinculado a concessionaria',
-        detail: `O vendedor "${vendor.name}" nao esta vinculado a concessionaria selecionada.`,
+        title: 'Vendedor não vinculado à concessionária',
+        detail: `O vendedor "${vendor.name}" não está vinculado à concessionária selecionada.`,
       });
     }
 

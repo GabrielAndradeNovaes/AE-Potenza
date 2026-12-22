@@ -121,8 +121,8 @@ export class VendorsService {
       throw new DomainException({
         status: HttpStatus.FORBIDDEN,
         code: 'STORE_SCOPE_FORBIDDEN',
-        title: 'Acesso negado a concessionaria',
-        detail: 'Voce nao possui acesso a concessionaria informada.',
+        title: 'Acesso negado à concessionária',
+        detail: 'Você não possui acesso à concessionária informada.',
       });
     }
 
@@ -169,8 +169,8 @@ export class VendorsService {
       throw new DomainException({
         status: HttpStatus.FORBIDDEN,
         code: 'STORE_SCOPE_FORBIDDEN',
-        title: 'Acesso negado a concessionaria',
-        detail: 'Voce nao possui permissao para cadastrar vendedores nesta concessionaria.',
+        title: 'Acesso negado à concessionária',
+        detail: 'Você não possui permissão para cadastrar vendedores nesta concessionária.',
       });
     }
 
@@ -179,8 +179,8 @@ export class VendorsService {
       throw new DomainException({
         status: HttpStatus.FORBIDDEN,
         code: 'STORE_SCOPE_FORBIDDEN',
-        title: 'Escopo global restrito',
-        detail: 'Vendedores so podem cadastrar novos vendedores vinculados a uma loja autorizada.',
+        title: 'Acesso global restrito',
+        detail: 'Vendedores só podem cadastrar novos vendedores vinculados a uma loja autorizada.',
       });
     }
 
@@ -188,7 +188,7 @@ export class VendorsService {
       throw new DomainException({
         status: HttpStatus.FORBIDDEN,
         code: 'STORE_SCOPE_FORBIDDEN',
-        title: 'Escopo global restrito',
+        title: 'Acesso global restrito',
         detail: 'Apenas Gestor Global pode vincular vendedores a todas as lojas.',
       });
     }
@@ -234,9 +234,9 @@ export class VendorsService {
       throw new DomainException({
         status: HttpStatus.CONFLICT,
         code: 'VENDOR_ALREADY_EXISTS',
-        title: 'Vendedor ja cadastrado nesta loja',
-        detail: `Ja existe um vendedor ativo chamado "${duplicate.name}" vinculado a esta concessionaria para esta categoria.`,
-        errors: [{ field: 'name', message: 'Vendedor ja cadastrado nesta loja.' }],
+        title: 'Vendedor já cadastrado nesta loja',
+        detail: `Já existe um vendedor ativo chamado "${duplicate.name}" vinculado a esta concessionária para esta categoria.`,
+        errors: [{ field: 'name', message: 'Vendedor já cadastrado nesta loja.' }],
       });
     }
 
@@ -309,8 +309,8 @@ export class VendorsService {
       throw new DomainException({
         status: HttpStatus.UNPROCESSABLE_ENTITY,
         code: 'VENDOR_STORES_REQUIRED',
-        title: 'Concessionaria obrigatoria',
-        detail: 'Selecione ao menos uma concessionaria ou habilite acesso a todas as lojas.',
+        title: 'Concessionária obrigatória',
+        detail: 'Selecione ao menos uma concessionária ou habilite o acesso a todas as lojas.',
         errors: [{ field: 'storeIds', message: 'Selecione ao menos uma loja.' }],
       });
     }
@@ -327,9 +327,9 @@ export class VendorsService {
         throw new DomainException({
           status: HttpStatus.CONFLICT,
           code: 'VENDOR_CPF_ALREADY_EXISTS',
-          title: 'CPF ja cadastrado',
-          detail: 'Ja existe um vendedor cadastrado com este CPF.',
-          errors: [{ field: 'cpf', message: 'CPF ja em uso.' }],
+          title: 'CPF já cadastrado',
+          detail: 'Já existe um vendedor cadastrado com este CPF.',
+          errors: [{ field: 'cpf', message: 'CPF já em uso.' }],
         });
       }
     }
@@ -413,8 +413,8 @@ export class VendorsService {
       throw new DomainException({
         status: HttpStatus.UNPROCESSABLE_ENTITY,
         code: 'VENDOR_STORES_REQUIRED',
-        title: 'Concessionaria obrigatoria',
-        detail: 'Selecione ao menos uma concessionaria ou habilite acesso a todas as lojas.',
+        title: 'Concessionária obrigatória',
+        detail: 'Selecione ao menos uma concessionária ou habilite o acesso a todas as lojas.',
       });
     }
 
@@ -432,8 +432,8 @@ export class VendorsService {
         throw new DomainException({
           status: HttpStatus.CONFLICT,
           code: 'VENDOR_CPF_ALREADY_EXISTS',
-          title: 'CPF ja cadastrado',
-          detail: 'Outro vendedor ja utiliza este CPF.',
+          title: 'CPF já cadastrado',
+          detail: 'Outro vendedor já utiliza este CPF.',
         });
       }
     }
@@ -571,7 +571,7 @@ export class VendorsService {
         status: HttpStatus.BAD_REQUEST,
         code: 'VENDOR_CSV_EMPTY',
         title: 'Arquivo CSV vazio',
-        detail: 'Envie um arquivo CSV valido contendo ao menos uma linha de vendedor.',
+        detail: 'Envie um arquivo CSV válido contendo ao menos uma linha de vendedor.',
       });
     }
 
@@ -598,7 +598,7 @@ export class VendorsService {
         status: HttpStatus.BAD_REQUEST,
         code: 'VENDOR_CSV_NO_DATA_ROWS',
         title: 'CSV sem registros',
-        detail: 'O arquivo contem apenas cabecalho, sem linhas de vendedores.',
+        detail: 'O arquivo contém apenas cabeçalho, sem linhas de vendedores.',
       });
     }
 
@@ -607,7 +607,7 @@ export class VendorsService {
         status: HttpStatus.UNPROCESSABLE_ENTITY,
         code: 'VENDOR_CSV_LIMIT_EXCEEDED',
         title: 'Limite de linhas excedido',
-        detail: `O limite por importacao e de ${MAX_CSV_IMPORT_LINES} linhas.`,
+        detail: `O limite por importação é de ${MAX_CSV_IMPORT_LINES} linhas.`,
       });
     }
 
@@ -634,7 +634,7 @@ export class VendorsService {
       if (cells.length < 2) {
         errors.push({
           line,
-          reason: 'Formato invalido: informe "Nome;Chave Pix" ou "Nome;Categoria;Chave Pix;Loja".',
+          reason: 'Formato inválido: informe "Nome;Chave Pix" ou "Nome;Categoria;Chave Pix;Loja".',
         });
         continue;
       }
@@ -650,7 +650,7 @@ export class VendorsService {
       const rawCommValue = isSimplified ? '' : stripLeadingFormulaChars(cells[5] ?? '');
 
       if (rawName.length < 2) {
-        errors.push({ line, reason: 'Nome do vendedor obrigatorio (minimo 2 caracteres).' });
+        errors.push({ line, reason: 'Nome do vendedor obrigatório (mínimo 2 caracteres).' });
         continue;
       }
 
@@ -658,13 +658,13 @@ export class VendorsService {
       if (!roleType) {
         errors.push({
           line,
-          reason: `Categoria invalida "${rawCategory}". Use AC, VEIC ou AMBOS.`,
+          reason: `Categoria inválida "${rawCategory}". Use AC, VEIC ou AMBOS.`,
         });
         continue;
       }
 
       if (!rawPix) {
-        errors.push({ line, reason: 'Chave Pix obrigatoria.' });
+        errors.push({ line, reason: 'Chave Pix obrigatória.' });
         continue;
       }
 
@@ -685,7 +685,7 @@ export class VendorsService {
         } else {
           errors.push({
             line,
-            reason: 'Gestor regional deve informar uma loja valida do seu escopo.',
+            reason: 'Gestor regional deve informar uma loja válida do seu acesso.',
           });
           continue;
         }
@@ -703,7 +703,7 @@ export class VendorsService {
             break;
           }
           if (!actor.allStores && !actor.storeIds.includes(matchedId)) {
-            invalidStoreToken = `${token} (fora do escopo do gestor)`;
+            invalidStoreToken = `${token} (fora da permissão do gestor)`;
             break;
           }
           if (!targetStoreIds.includes(matchedId)) {
@@ -712,7 +712,7 @@ export class VendorsService {
         }
 
         if (invalidStoreToken) {
-          errors.push({ line, reason: `Concessionaria invalida: ${invalidStoreToken}.` });
+          errors.push({ line, reason: `Concessionária inválida: ${invalidStoreToken}.` });
           continue;
         }
       }
@@ -755,14 +755,14 @@ export class VendorsService {
           } else {
             errors.push({
               line,
-              reason: `Modelo de comissao invalido "${rawCommMode}". Use DEFAULT, PERCENT ou FIXED_PER_ORDER.`,
+              reason: `Modelo de comissão inválido "${rawCommMode}". Use Padrão, Percentual ou Fixo.`,
             });
             continue;
           }
         } catch {
           errors.push({
             line,
-            reason: `Valor de comissao invalido "${rawCommValue}" para o modelo ${rawCommMode}.`,
+            reason: `Valor de comissão inválido "${rawCommValue}" para o modelo ${rawCommMode}.`,
           });
           continue;
         }
@@ -813,7 +813,7 @@ export class VendorsService {
         if (existing.allStores || existingIds.some((id) => !actor.storeIds.includes(id))) {
           errors.push({
             line,
-            reason: `Vendedor "${existing.name}" pertence a escopo fora das suas concessionarias.`,
+            reason: `Vendedor "${existing.name}" pertence a concessionárias fora da sua permissão.`,
           });
           continue;
         }
@@ -969,9 +969,9 @@ export class VendorsService {
         throw new DomainException({
           status: HttpStatus.UNPROCESSABLE_ENTITY,
           code: 'VENDOR_COMMISSION_RATE_REQUIRED',
-          title: 'Percentual obrigatorio',
-          detail: 'Informe o percentual de comissao (0.00 a 100.00) para o modelo PERCENT.',
-          errors: [{ field: 'commissionRatePct', message: 'Informe um percentual valido.' }],
+          title: 'Percentual obrigatório',
+          detail: 'Informe o percentual de comissão (0,00% a 100,00%) para o modelo Percentual.',
+          errors: [{ field: 'commissionRatePct', message: 'Informe um percentual válido.' }],
         });
       }
       try {
@@ -985,9 +985,9 @@ export class VendorsService {
         throw new DomainException({
           status: HttpStatus.UNPROCESSABLE_ENTITY,
           code: 'VENDOR_INVALID_COMMISSION_RATE',
-          title: 'Percentual de comissao invalido',
-          detail: 'O percentual personalizado deve estar entre 0.00 e 100.00.',
-          errors: [{ field: 'commissionRatePct', message: 'Percentual entre 0.00 e 100.00.' }],
+          title: 'Percentual de comissão inválido',
+          detail: 'O percentual personalizado deve estar entre 0,00% e 100,00%.',
+          errors: [{ field: 'commissionRatePct', message: 'Percentual entre 0,00% e 100,00%.' }],
         });
       }
     }
@@ -998,9 +998,11 @@ export class VendorsService {
         throw new DomainException({
           status: HttpStatus.UNPROCESSABLE_ENTITY,
           code: 'VENDOR_COMMISSION_FIXED_REQUIRED',
-          title: 'Valor fixo obrigatorio',
-          detail: 'Informe o valor fixo em reais por O.S. para o modelo FIXED_PER_ORDER.',
-          errors: [{ field: 'commissionFixedAmount', message: 'Informe um valor valido >= 0.00.' }],
+          title: 'Valor fixo obrigatório',
+          detail: 'Informe o valor fixo em reais por O.S. para este modelo de comissão.',
+          errors: [
+            { field: 'commissionFixedAmount', message: 'Informe um valor válido (>= 0,00).' },
+          ],
         });
       }
       try {
@@ -1014,9 +1016,9 @@ export class VendorsService {
         throw new DomainException({
           status: HttpStatus.UNPROCESSABLE_ENTITY,
           code: 'VENDOR_INVALID_COMMISSION_FIXED',
-          title: 'Valor fixo de comissao invalido',
-          detail: 'Informe um valor monetario valido (>= 0.00) com ate 2 casas decimais.',
-          errors: [{ field: 'commissionFixedAmount', message: 'Valor monetario invalido.' }],
+          title: 'Valor fixo de comissão inválido',
+          detail: 'Informe um valor monetário válido (>= 0,00) com até 2 casas decimais.',
+          errors: [{ field: 'commissionFixedAmount', message: 'Valor monetário inválido.' }],
         });
       }
     }
@@ -1091,8 +1093,8 @@ export class VendorsService {
       throw new DomainException({
         status: HttpStatus.NOT_FOUND,
         code: 'VENDOR_NOT_FOUND',
-        title: 'Vendedor nao encontrado',
-        detail: 'O vendedor informado nao foi encontrado.',
+        title: 'Vendedor não encontrado',
+        detail: 'O vendedor informado não foi encontrado.',
       });
     }
     return vendor;
@@ -1106,9 +1108,9 @@ export class VendorsService {
       throw new DomainException({
         status: HttpStatus.UNPROCESSABLE_ENTITY,
         code: 'VENDOR_INVALID_CPF',
-        title: 'CPF invalido',
-        detail: 'Informe um CPF valido ou deixe o campo em branco.',
-        errors: [{ field: 'cpf', message: 'CPF invalido.' }],
+        title: 'CPF inválido',
+        detail: 'Informe um CPF válido ou deixe o campo em branco.',
+        errors: [{ field: 'cpf', message: 'CPF inválido.' }],
       });
     }
     return normalizeCpf(rawCpf);
@@ -1125,7 +1127,7 @@ export class VendorsService {
       throw new DomainException({
         status: HttpStatus.FORBIDDEN,
         code: 'STORE_SCOPE_FORBIDDEN',
-        title: 'Escopo global restrito',
+        title: 'Acesso global restrito',
         detail: 'Apenas Gestor Global pode vincular vendedores a todas as 16 lojas.',
       });
     }
@@ -1136,8 +1138,8 @@ export class VendorsService {
         throw new DomainException({
           status: HttpStatus.FORBIDDEN,
           code: 'STORE_SCOPE_FORBIDDEN',
-          title: 'Concessionaria fora do escopo',
-          detail: 'Voce nao pode vincular vendedores a concessionarias fora do seu escopo.',
+          title: 'Concessionária fora da permissão',
+          detail: 'Você não pode vincular vendedores a concessionárias fora da sua permissão.',
         });
       }
     }
@@ -1153,7 +1155,7 @@ export class VendorsService {
         status: HttpStatus.FORBIDDEN,
         code: 'STORE_SCOPE_FORBIDDEN',
         title: 'Acesso negado ao vendedor',
-        detail: 'Gestor regional nao pode alterar vendedores globais.',
+        detail: 'Gestor regional não pode alterar vendedores globais.',
       });
     }
     const allowed = new Set(actor.storeIds);
@@ -1163,7 +1165,7 @@ export class VendorsService {
         status: HttpStatus.FORBIDDEN,
         code: 'STORE_SCOPE_FORBIDDEN',
         title: 'Acesso negado ao vendedor',
-        detail: 'O vendedor pertence a concessionarias fora do seu escopo.',
+        detail: 'O vendedor pertence a concessionárias fora da sua permissão.',
       });
     }
   }
@@ -1177,8 +1179,8 @@ export class VendorsService {
       throw new DomainException({
         status: HttpStatus.UNPROCESSABLE_ENTITY,
         code: 'INVALID_STORE_IDS',
-        title: 'Concessionaria invalida',
-        detail: 'Uma ou mais concessionarias selecionadas nao existem ou estao inativas.',
+        title: 'Concessionária inválida',
+        detail: 'Uma ou mais concessionárias selecionadas não existem ou estão inativas.',
       });
     }
   }

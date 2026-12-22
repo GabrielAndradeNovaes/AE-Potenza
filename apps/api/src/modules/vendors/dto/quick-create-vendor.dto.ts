@@ -21,11 +21,11 @@ export class QuickCreateVendorDto {
   @MaxLength(120)
   name!: string;
 
-  @IsEnum(VendorRoleType, { message: 'Categoria invalida (AC, VEIC ou AMBOS).' })
+  @IsEnum(VendorRoleType, { message: 'Categoria inválida (AC, Veic ou Ambos).' })
   roleType!: VendorRoleType;
 
   @IsOptional()
-  @IsEnum(PixKeyType, { message: 'Tipo de chave Pix invalido.' })
+  @IsEnum(PixKeyType, { message: 'Tipo de chave Pix inválido.' })
   pixKeyType?: PixKeyType;
 
   @IsString()
@@ -33,7 +33,7 @@ export class QuickCreateVendorDto {
   @MaxLength(160)
   pixKey!: string;
 
-  @IsUUID(undefined, { message: 'storeId deve ser um UUID valido.' })
+  @IsUUID(undefined, { message: 'Selecione uma concessionária válida.' })
   storeId!: string;
 
   @IsOptional()
@@ -42,21 +42,21 @@ export class QuickCreateVendorDto {
 
   @IsOptional()
   @IsEnum(VendorCommissionMode, {
-    message: 'Modelo de comissao invalido (DEFAULT, PERCENT ou FIXED_PER_ORDER).',
+    message: 'Modelo de comissão inválido.',
   })
   commissionMode?: VendorCommissionMode;
 
   @IsOptional()
   @IsString()
   @IsValidPercentDecimal({
-    message: 'Percentual de comissao deve estar entre 0.00 e 100.00 (ex.: "6.50").',
+    message: 'O percentual de comissão deve estar entre 0,00% e 100,00% (ex.: 6,50).',
   })
   commissionRatePct?: string | null;
 
   @IsOptional()
   @IsString()
   @IsValidMoneyDecimal({
-    message: 'Valor fixo de comissao deve ser um decimal nao negativo valido (ex.: "120.00").',
+    message: 'O valor fixo de comissão deve ser um valor válido (ex.: 120,00).',
   })
   commissionFixedAmount?: string | null;
 }

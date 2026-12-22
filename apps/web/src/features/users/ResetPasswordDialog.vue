@@ -51,7 +51,7 @@ function handleSubmit(): void {
   localError.value = null;
   if (!strength.value.valid) {
     localError.value =
-      'A senha temporaria deve ter minimo 8 caracteres, letra maiuscula, minuscula e numero.';
+      'A senha temporária deve ter no mínimo 8 caracteres, letra maiúscula, minúscula e número.';
     return;
   }
   if (props.user) {
@@ -73,8 +73,8 @@ function handleSubmit(): void {
         Redefinir Senha de Acesso
       </h2>
       <p class="text-body-2 text-medium-emphasis mb-4">
-        Colaborador: <strong>{{ user?.fullName }}</strong>. Todas as sessoes ativas serao revogadas
-        e uma nova senha sera exigida no proximo login.
+        Colaborador: <strong>{{ user?.fullName }}</strong>. Todas as sessões ativas serão encerradas
+        e uma nova senha será exigida no próximo login.
       </p>
 
       <v-alert
@@ -91,9 +91,9 @@ function handleSubmit(): void {
       <v-form @submit.prevent="handleSubmit">
         <v-text-field
           v-model="newPassword"
-          label="Nova senha temporaria"
+          label="Nova senha temporária"
           type="password"
-          hint="Minimo 8 caracteres, maiuscula, minuscula e numero"
+          hint="Mínimo 8 caracteres, maiúscula, minúscula e número"
           persistent-hint
           required
           :disabled="saving"

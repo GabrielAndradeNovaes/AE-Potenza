@@ -75,9 +75,9 @@ onBeforeUnmount(() => {
 });
 
 const roleOptions = [
-  { title: 'AC (Acessorios)', value: VendorRoleType.AC },
-  { title: 'VEIC (Veiculos)', value: VendorRoleType.VEIC },
-  { title: 'AMBOS (AC e Veiculos)', value: VendorRoleType.AMBOS },
+  { title: 'AC (Acessórios)', value: VendorRoleType.AC },
+  { title: 'VEIC (Veículos)', value: VendorRoleType.VEIC },
+  { title: 'AMBOS (AC e Veículos)', value: VendorRoleType.AMBOS },
 ];
 
 const pixTypeOptions = [
@@ -85,11 +85,11 @@ const pixTypeOptions = [
   { title: 'CNPJ', value: PixKeyType.CNPJ },
   { title: 'E-mail', value: PixKeyType.EMAIL },
   { title: 'Telefone', value: PixKeyType.PHONE },
-  { title: 'Chave Aleatoria (EVP)', value: PixKeyType.EVP },
+  { title: 'Chave Aleatória', value: PixKeyType.EVP },
 ];
 
 const commissionModeOptions = [
-  { title: 'Padrao da Empresa (tabela global)', value: VendorCommissionMode.DEFAULT },
+  { title: 'Padrão da Empresa (regra geral)', value: VendorCommissionMode.DEFAULT },
   { title: 'Percentual Personalizado (%)', value: VendorCommissionMode.PERCENT },
   { title: 'Valor Fixo por O.S. (R$)', value: VendorCommissionMode.FIXED_PER_ORDER },
 ];
@@ -161,15 +161,15 @@ function toggleStore(storeId: string): void {
 function handleSubmit(): void {
   localError.value = null;
   if (name.value.trim().length < 2) {
-    localError.value = 'Informe o nome do vendedor (minimo 2 caracteres).';
+    localError.value = 'Informe o nome do vendedor (mínimo 2 caracteres).';
     return;
   }
   if (pixKey.value.trim().length < 3) {
-    localError.value = 'Informe uma chave Pix valida (minimo 3 caracteres).';
+    localError.value = 'Informe uma chave Pix válida (mínimo 3 caracteres).';
     return;
   }
   if (!allStores.value && selectedStoreIds.value.length === 0) {
-    localError.value = 'Selecione ao menos uma concessionaria ou ative todas as lojas.';
+    localError.value = 'Selecione ao menos uma concessionária ou ative todas as lojas.';
     return;
   }
 
@@ -177,11 +177,11 @@ function handleSubmit(): void {
   const canonicalFixed = toCanonicalCurrencyDecimal(commissionFixedAmount.value);
 
   if (commissionMode.value === VendorCommissionMode.PERCENT && !canonicalRate) {
-    localError.value = 'Informe um percentual personalizado valido entre 0.00 e 100.00.';
+    localError.value = 'Informe um percentual personalizado válido entre 0,00 e 100,00.';
     return;
   }
   if (commissionMode.value === VendorCommissionMode.FIXED_PER_ORDER && !canonicalFixed) {
-    localError.value = 'Informe um valor fixo valido em reais (>= 0, ex.: 120.00).';
+    localError.value = 'Informe um valor fixo válido em reais (ex.: 120.00).';
     return;
   }
 
@@ -230,7 +230,7 @@ function handleSubmit(): void {
               {{ isEditMode ? 'Editar Vendedor & Chave Pix' : 'Novo Vendedor & Chave Pix' }}
             </h2>
             <p class="text-caption text-medium-emphasis mb-0">
-              Alteracoes de chave Pix nao modificam snapshots de O.S. historicas.
+              Alterações de chave Pix não modificam registros de O.S. anteriores.
             </p>
           </div>
         </div>
@@ -282,7 +282,7 @@ function handleSubmit(): void {
               <v-text-field
                 v-model="pixKey"
                 label="Chave Pix"
-                placeholder="CPF, CNPJ, e-mail, telefone ou EVP"
+                placeholder="CPF, CNPJ, e-mail, telefone ou chave aleatória"
                 :inputmode="
                   pixKeyType === PixKeyType.CPF || pixKeyType === PixKeyType.CNPJ
                     ? 'numeric'
@@ -302,7 +302,7 @@ function handleSubmit(): void {
               <v-select
                 v-model="commissionMode"
                 :items="commissionModeOptions"
-                label="Regra de Comissao"
+                label="Regra de Comissão"
                 :disabled="saving"
               />
             </v-col>
@@ -349,7 +349,7 @@ function handleSubmit(): void {
                 maxlength="13"
                 validate-on="blur lazy"
                 :rules="[(v) => validateCurrencyRule(String(v ?? ''), true)]"
-                hint="Valor fixo por O.S. concluida de venda (0 em cortesia)"
+                hint="Valor fixo por O.S. concluída de venda (0 em cortesia)"
                 persistent-hint
                 required
                 :disabled="saving"
@@ -379,12 +379,12 @@ function handleSubmit(): void {
 
           <div class="d-flex flex-wrap align-center justify-space-between ga-3 mb-3">
             <div>
-              <h3 class="text-subtitle-2 font-weight-bold mb-0">Concessionarias de Atuacao</h3>
+              <h3 class="text-subtitle-2 font-weight-bold mb-0">Concessionárias de Atuação</h3>
               <p class="text-caption text-medium-emphasis mb-0">
                 {{
                   allStores
-                    ? 'Disponivel em todas as 16 concessionarias.'
-                    : `${selectedStoreIds.length} concessionaria(s) vinculada(s).`
+                    ? 'Disponível em todas as 16 concessionárias.'
+                    : `${selectedStoreIds.length} concessionária(s) vinculada(s).`
                 }}
               </p>
             </div>
@@ -407,7 +407,8 @@ function handleSubmit(): void {
             :icon="mdiShieldCheckOutline"
             density="compact"
           >
-            Este vendedor estara disponivel no autocomplete de O.S. de todas as lojas ativas.
+            Este vendedor estará disponível para seleção na abertura de O.S. de todas as lojas
+            ativas.
           </v-alert>
 
           <v-row v-else dense>

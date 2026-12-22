@@ -19,6 +19,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
 import { computed, onUnmounted, ref, watch } from 'vue';
 import { useDisplay } from 'vuetify';
+import { getAuditActionMeta } from '@/features/audit/audit.meta';
 import { ApiError } from '@/services/api-client';
 import { cancelOrderApi, getOrderDetailApi } from '@/services/orders.api';
 import { useAuthStore } from '@/stores/auth.store';
@@ -101,11 +102,11 @@ const cancelMutation = useMutation({
     cancelDialogOpen.value = false;
     cancelReason.value = '';
     cancelError.value = null;
-    uiStore.notify('Ordem de Servico cancelada logicamente com registro em auditoria.', 'warning');
+    uiStore.notify('Ordem de Serviço cancelada com registro na auditoria.', 'warning');
     await queryClient.invalidateQueries({ queryKey: ['orders'] });
   },
   onError: (err: unknown) => {
-    cancelError.value = err instanceof ApiError ? err.detail : 'Nao foi possivel cancelar a O.S.';
+    cancelError.value = err instanceof ApiError ? err.detail : 'Não foi possível cancelar a O.S.';
   },
 });
 
@@ -118,7 +119,7 @@ function openCancelDialog(): void {
 function submitCancel(): void {
   cancelError.value = null;
   if (cancelReason.value.trim().length < MIN_CANCELLATION_REASON_LENGTH) {
-    cancelError.value = `Informe o motivo do cancelamento (minimo ${MIN_CANCELLATION_REASON_LENGTH} caracteres).`;
+    cancelError.value = `Informe o motivo do cancelamento (mínimo ${MIN_CANCELLATION_REASON_LENGTH} caracteres).`;
     return;
   }
   cancelMutation.mutate();
@@ -128,9 +129,9 @@ async function copyWhatsAppMessage(): Promise<void> {
   if (!order.value?.whatsappMessage) return;
   try {
     await navigator.clipboard.writeText(order.value.whatsappMessage);
-    uiStore.notify('Requisicao eletronica copiada para a area de transferencia.', 'success');
+    uiStore.notify('Requisição eletrônica copiada para a área de transferência.', 'success');
   } catch {
-    uiStore.notify('Nao foi possivel copiar automaticamente.', 'warning');
+    uiStore.notify('Não foi possível copiar automaticamente.', 'warning');
   }
 }
 
@@ -162,7 +163,7 @@ function formatDateTime(iso: string): string {
     :class="['potenza-drawer-scroll', { 'mobile-fullscreen-drawer': xs }]"
     role="dialog"
     aria-modal="true"
-    aria-label="Detalhes da Ordem de Servico"
+    aria-label="Detalhes da Ordem de Serviço"
   >
     <div class="d-flex flex-column h-100">
       <div class="d-flex align-center justify-space-between px-5 py-4 border-b bg-surface">
@@ -214,16 +215,13 @@ function formatDateTime(iso: string): string {
             <v-chip v-if="order.isUrgent" size="small" color="warning" variant="outlined">
               Prazo &lt; 36h
             </v-chip>
-            <span class="text-caption text-medium-emphasis ml-auto tabular-nums">
-              Versao v{{ order.version }}
-            </span>
           </div>
 
-          <!-- Vinculo de Split (O.S. Irma) -->
+          <!-- Vinculo de Filas (O.S. Irma) -->
           <div v-if="order.siblings.length > 0" class="potenza-card pa-3 mb-4">
             <div class="d-flex align-center ga-2 text-caption font-weight-bold mb-2">
               <v-icon :icon="mdiCallSplit" size="16" color="info" aria-hidden="true" />
-              <span>O.S. Vinculada (Split Automatico)</span>
+              <span>O.S. Vinculada (Divisão de Filas)</span>
             </div>
             <div class="d-flex flex-wrap ga-2">
               <v-btn
@@ -242,10 +240,10 @@ function formatDateTime(iso: string): string {
 
           <!-- Dados do Veiculo & Agendamento -->
           <div class="potenza-card pa-4 mb-4">
-            <h3 class="text-subtitle-2 font-weight-bold mb-3">Veiculo &amp; Agendamento</h3>
+            <h3 class="text-subtitle-2 font-weight-bold mb-3">Veículo &amp; Agendamento</h3>
             <dl class="text-body-2 d-flex flex-column ga-1 mb-0">
               <div class="d-flex justify-space-between">
-                <dt class="text-medium-emphasis">Veiculo</dt>
+                <dt class="text-medium-emphasis">Veículo</dt>
                 <dd class="font-weight-semibold mb-0">{{ order.vehicleModel }}</dd>
               </div>
               <div
@@ -271,15 +269,15 @@ function formatDateTime(iso: string): string {
                 <dd class="mb-0">{{ order.customerName }}</dd>
               </div>
               <div class="d-flex justify-space-between">
-                <dt class="text-medium-emphasis">Data Servico</dt>
+                <dt class="text-medium-emphasis">Data do Serviço</dt>
                 <dd class="tabular-nums mb-0">
-                  {{ formatIsoDateBr(order.serviceDate) }} as {{ order.serviceTime }}
+                  {{ formatIsoDateBr(order.serviceDate) }} às {{ order.serviceTime }}
                 </dd>
               </div>
               <div class="d-flex justify-space-between">
-                <dt class="text-medium-emphasis">Previsao Entrega</dt>
+                <dt class="text-medium-emphasis">Previsão de Entrega</dt>
                 <dd class="font-weight-semibold tabular-nums mb-0">
-                  {{ formatIsoDateBr(order.deliveryDate) }} as {{ order.deliveryTime }}
+                  {{ formatIsoDateBr(order.deliveryDate) }} às {{ order.deliveryTime }}
                 </dd>
               </div>
             </dl>
@@ -293,7 +291,7 @@ function formatDateTime(iso: string): string {
 
           <!-- Servicos -->
           <div class="potenza-card pa-4 mb-4">
-            <h3 class="text-subtitle-2 font-weight-bold mb-3">Servicos Solicitados</h3>
+            <h3 class="text-subtitle-2 font-weight-bold mb-3">Serviços Solicitados</h3>
             <div
               v-for="item in order.items"
               :key="item.id"
@@ -311,7 +309,7 @@ function formatDateTime(iso: string): string {
             </div>
           </div>
 
-          <!-- Bloco Financeiro (Strict Payload Stripping) -->
+          <!-- Bloco Financeiro -->
           <div v-if="order.grossAmount !== undefined" class="potenza-card pa-4 mb-4">
             <h3 class="text-subtitle-2 font-weight-bold mb-3">Resumo Financeiro</h3>
             <dl class="text-body-2 d-flex flex-column ga-1 mb-0">
@@ -329,7 +327,7 @@ function formatDateTime(iso: string): string {
                   </dd>
                 </div>
                 <div class="d-flex justify-space-between text-success">
-                  <dt class="font-weight-medium">Lucro Liquido ({{ order.marginPct }}%)</dt>
+                  <dt class="font-weight-medium">Lucro Líquido ({{ order.marginPct }}%)</dt>
                   <dd class="font-weight-bold tabular-nums mb-0">
                     {{ formatMoney(order.netProfit) }}
                   </dd>
@@ -338,9 +336,9 @@ function formatDateTime(iso: string): string {
             </dl>
           </div>
 
-          <!-- Equipe Comercial (Snapshots) -->
+          <!-- Equipe Comercial -->
           <div v-if="order.vendorAc || order.vendorVeic" class="potenza-card pa-4 mb-4">
-            <h3 class="text-subtitle-2 font-weight-bold mb-3">Equipe Comercial (Snapshot)</h3>
+            <h3 class="text-subtitle-2 font-weight-bold mb-3">Equipe Comercial</h3>
             <div v-if="order.vendorAc" class="text-body-2 mb-2">
               <div><strong>Vendedor AC:</strong> {{ order.vendorAc.name }}</div>
               <div v-if="order.vendorAc.pixMasked" class="text-caption text-medium-emphasis">
@@ -368,7 +366,7 @@ function formatDateTime(iso: string): string {
           <!-- Requisicao Eletronica WhatsApp -->
           <div class="potenza-card pa-4 mb-4">
             <div class="d-flex align-center justify-space-between mb-3">
-              <h3 class="text-subtitle-2 font-weight-bold mb-0">Requisicao Eletronica WhatsApp</h3>
+              <h3 class="text-subtitle-2 font-weight-bold mb-0">Requisição Eletrônica WhatsApp</h3>
               <div class="d-flex ga-2">
                 <v-btn
                   size="small"
@@ -397,14 +395,16 @@ function formatDateTime(iso: string): string {
           <div class="potenza-card pa-4">
             <div class="d-flex align-center ga-2 mb-3">
               <v-icon :icon="mdiHistory" size="18" color="secondary" aria-hidden="true" />
-              <h3 class="text-subtitle-2 font-weight-bold mb-0">Trilha de Auditoria</h3>
+              <h3 class="text-subtitle-2 font-weight-bold mb-0">Histórico da O.S.</h3>
             </div>
             <div v-if="order.auditTrail.length === 0" class="text-caption text-medium-emphasis">
               Nenhum evento registrado.
             </div>
             <div v-for="ev in order.auditTrail" :key="ev.id" class="py-2 border-b text-caption">
               <div class="d-flex justify-space-between">
-                <strong class="text-high-emphasis">{{ ev.action }}</strong>
+                <strong class="text-high-emphasis">{{
+                  getAuditActionMeta(ev.action).label
+                }}</strong>
                 <span class="text-medium-emphasis tabular-nums">{{
                   formatDateTime(ev.createdAt)
                 }}</span>
@@ -425,13 +425,13 @@ function formatDateTime(iso: string): string {
           class="potenza-touch-target"
           @click="openCancelDialog"
         >
-          Cancelar O.S. Logicamente
+          Cancelar O.S.
         </v-btn>
       </div>
     </div>
   </v-navigation-drawer>
 
-  <!-- Modal de Cancelamento Logico Obrigatorio -->
+  <!-- Modal de Cancelamento Obrigatorio -->
   <v-dialog
     v-model="cancelDialogOpen"
     :fullscreen="xs"
@@ -440,11 +440,11 @@ function formatDateTime(iso: string): string {
   >
     <v-card class="pa-6">
       <h2 id="cancel-order-title" class="text-h6 font-weight-bold mb-1">
-        Cancelamento Logico — O.S. #{{ order?.orderNumber }}
+        Cancelar Ordem de Serviço — O.S. #{{ order?.orderNumber }}
       </h2>
       <p class="text-body-2 text-medium-emphasis mb-4">
-        O registro permanece preservado no historico e na auditoria (zero exclusao fisica). Informe
-        o motivo obrigatorio.
+        O registro permanece preservado no histórico de auditoria. Informe o motivo obrigatório do
+        cancelamento.
       </p>
 
       <v-alert
@@ -460,7 +460,7 @@ function formatDateTime(iso: string): string {
 
       <v-textarea
         v-model="cancelReason"
-        label="Motivo do cancelamento (minimo 10 caracteres)"
+        label="Motivo do cancelamento (mínimo 10 caracteres)"
         rows="3"
         auto-grow
         required

@@ -60,7 +60,7 @@ export const router = createRouter({
       name: 'home',
       component: HomeView,
       meta: {
-        title: 'Visao Geral',
+        title: 'Visão Geral',
         requiresAuth: true,
         layout: 'app',
       },
@@ -81,7 +81,7 @@ export const router = createRouter({
       name: 'users',
       component: UsersView,
       meta: {
-        title: 'Usuarios & Permissoes',
+        title: 'Usuários & Permissões',
         requiresAuth: true,
         layout: 'app',
         roles: [UserRole.GESTOR],
@@ -92,7 +92,7 @@ export const router = createRouter({
       name: 'approvals',
       component: ApprovalsView,
       meta: {
-        title: 'Inbox de Aprovacoes < 36h',
+        title: 'Central de Aprovações < 36h',
         requiresAuth: true,
         layout: 'app',
         roles: [UserRole.GESTOR],
@@ -103,7 +103,7 @@ export const router = createRouter({
       name: 'orders',
       component: OrdersListView,
       meta: {
-        title: 'Ordens de Servico',
+        title: 'Ordens de Serviço',
         requiresAuth: true,
         layout: 'app',
         roles: [UserRole.GESTOR, UserRole.VENDEDOR],
@@ -125,7 +125,7 @@ export const router = createRouter({
       name: 'board-geral',
       component: BoardView,
       meta: {
-        title: 'Patio & Agenda Geral',
+        title: 'Pátio & Agenda Geral',
         requiresAuth: true,
         layout: 'app',
         category: ServiceCategory.GERAL,
@@ -160,7 +160,7 @@ export const router = createRouter({
       name: 'commissions',
       component: CommissionsView,
       meta: {
-        title: 'Comissoes & Pix',
+        title: 'Comissões & Pix',
         requiresAuth: true,
         layout: 'app',
         roles: [UserRole.GESTOR],
@@ -171,7 +171,7 @@ export const router = createRouter({
       name: 'stores',
       component: StoresView,
       meta: {
-        title: 'Empresas & Concessionarias',
+        title: 'Empresas & Concessionárias',
         requiresAuth: true,
         layout: 'app',
         roles: [UserRole.GESTOR],
@@ -193,7 +193,7 @@ export const router = createRouter({
       name: 'catalog',
       component: CatalogView,
       meta: {
-        title: 'Catalogo Oficial (27 Servicos)',
+        title: 'Catálogo Oficial (27 Serviços)',
         requiresAuth: true,
         layout: 'app',
         roles: [UserRole.GESTOR],
@@ -204,7 +204,7 @@ export const router = createRouter({
       name: 'audit',
       component: AuditLogsView,
       meta: {
-        title: 'Trilha de Auditoria Imutavel',
+        title: 'Trilha de Auditoria Imutável',
         requiresAuth: true,
         layout: 'app',
         roles: [UserRole.GESTOR],
@@ -258,7 +258,7 @@ router.beforeEach(async (to) => {
 
   if (to.meta.roles && to.meta.roles.length > 0 && !authStore.hasAnyRole(to.meta.roles)) {
     const uiStore = useUiStore();
-    uiStore.notify('Seu perfil nao possui permissao para acessar esta area.', 'warning');
+    uiStore.notify('Seu perfil não possui permissão para acessar esta área.', 'warning');
     return defaultRouteForUser;
   }
 

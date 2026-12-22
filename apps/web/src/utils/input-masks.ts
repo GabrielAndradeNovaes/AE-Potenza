@@ -84,12 +84,12 @@ export function maskCpf(raw: string): string {
 export function validateCpfRule(value: string, required = true): true | string {
   const digits = sanitizeCpfInput(value);
   if (!digits) {
-    return required ? 'Informe o CPF (11 digitos).' : true;
+    return required ? 'Informe o CPF (11 dígitos).' : true;
   }
   if (digits.length < 11) {
-    return 'CPF incompleto. Informe os 11 digitos.';
+    return 'CPF incompleto. Informe os 11 dígitos.';
   }
-  return isValidCpf(digits) ? true : 'CPF invalido (verifique os digitos verificadores).';
+  return isValidCpf(digits) ? true : 'CPF inválido. Verifique os números informados.';
 }
 
 // -----------------------------------------------------------------------------
@@ -116,12 +116,12 @@ export function maskCnpj(raw: string): string {
 export function validateCnpjRule(value: string, required = false): true | string {
   const digits = sanitizeCnpjInput(value);
   if (!digits) {
-    return required ? 'Informe o CNPJ (14 digitos).' : true;
+    return required ? 'Informe o CNPJ (14 dígitos).' : true;
   }
   if (digits.length < 14) {
-    return 'CNPJ incompleto. Informe os 14 digitos.';
+    return 'CNPJ incompleto. Informe os 14 dígitos.';
   }
-  return isValidCnpj(digits) ? true : 'CNPJ invalido (validacao Modulo 11).';
+  return isValidCnpj(digits) ? true : 'CNPJ inválido. Verifique os números informados.';
 }
 
 // -----------------------------------------------------------------------------
@@ -230,11 +230,11 @@ export function formatCurrencyInput(raw: string): string {
 export function validateCurrencyRule(value: string, required = true): true | string {
   const trimmed = value.trim();
   if (!trimmed) {
-    return required ? 'Informe um valor monetario valido (ex.: 450.00).' : true;
+    return required ? 'Informe um valor monetário válido (ex.: 450.00).' : true;
   }
   return toCanonicalCurrencyDecimal(trimmed) !== null
     ? true
-    : 'Informe um valor valido (>= 0, ate 2 casas decimais).';
+    : 'Informe um valor válido (maior ou igual a zero, até 2 casas decimais).';
 }
 
 // -----------------------------------------------------------------------------
@@ -283,7 +283,7 @@ export function validatePercentageRule(value: string, required = true): true | s
   }
   return toCanonicalPercentageDecimal(trimmed) !== null
     ? true
-    : 'Percentual invalido. Informe um valor entre 0 e 100 (ate 2 casas decimais).';
+    : 'Percentual inválido. Informe um valor entre 0 e 100 (até 2 casas decimais).';
 }
 
 // -----------------------------------------------------------------------------
@@ -318,11 +318,11 @@ export function maskPhone(raw: string): string {
 export function validatePhoneRule(value: string, required = false): true | string {
   const digits = sanitizePhoneInput(value);
   if (!digits) {
-    return required ? 'Informe um telefone com DDD (10 ou 11 digitos).' : true;
+    return required ? 'Informe um telefone com DDD (10 ou 11 dígitos).' : true;
   }
   return digits.length === 10 || digits.length === 11
     ? true
-    : 'Telefone incompleto. Informe DDD + 8 ou 9 digitos.';
+    : 'Telefone incompleto. Informe DDD + 8 ou 9 dígitos.';
 }
 
 // -----------------------------------------------------------------------------
@@ -373,7 +373,7 @@ export function validateStateRegistrationRule(value: string): true | string {
   if (trimmed.toUpperCase() === 'ISENTO') return true;
   return /^[\d.\-/]+$/.test(trimmed) && /\d/.test(trimmed)
     ? true
-    : 'Informe apenas digitos/pontuacao ou ISENTO.';
+    : 'Informe apenas números, pontuação ou ISENTO.';
 }
 
 /**
@@ -394,5 +394,5 @@ export function validateEmailRule(value: string, required = true): true | string
   }
   return EMAIL_REGEX.test(trimmed)
     ? true
-    : 'Informe um e-mail valido (ex.: nome@aepotenza.com.br).';
+    : 'Informe um e-mail válido (ex.: nome@aepotenza.com.br).';
 }

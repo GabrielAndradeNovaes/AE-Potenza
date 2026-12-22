@@ -48,7 +48,7 @@ export const NAV_ITEMS: NavItemConfig[] = [
   },
   {
     id: 'home',
-    title: 'Visao Geral',
+    title: 'Visão Geral',
     to: '/',
     icon: mdiViewDashboardOutline,
     roles: [UserRole.VENDEDOR, UserRole.INSTALADOR, UserRole.CONSULTOR],
@@ -56,7 +56,7 @@ export const NAV_ITEMS: NavItemConfig[] = [
   },
   {
     id: 'approvals',
-    title: 'Aprovacoes < 36h',
+    title: 'Aprovações < 36h',
     to: '/approvals',
     icon: mdiBellAlertOutline,
     roles: [UserRole.GESTOR],
@@ -64,7 +64,7 @@ export const NAV_ITEMS: NavItemConfig[] = [
   },
   {
     id: 'orders',
-    title: 'Ordens de Servico',
+    title: 'Ordens de Serviço',
     to: '/orders',
     icon: mdiClipboardListOutline,
     roles: [UserRole.GESTOR, UserRole.VENDEDOR],
@@ -72,7 +72,7 @@ export const NAV_ITEMS: NavItemConfig[] = [
   },
   {
     id: 'board-geral',
-    title: 'Patio & Agenda Geral',
+    title: 'Pátio & Agenda Geral',
     to: '/board/geral',
     icon: mdiCarWash,
     roles: [UserRole.GESTOR, UserRole.VENDEDOR, UserRole.INSTALADOR, UserRole.CONSULTOR],
@@ -96,7 +96,7 @@ export const NAV_ITEMS: NavItemConfig[] = [
   },
   {
     id: 'commissions',
-    title: 'Comissoes & Pix',
+    title: 'Comissões & Pix',
     to: '/commissions',
     icon: mdiCashMultiple,
     roles: [UserRole.GESTOR],
@@ -120,7 +120,7 @@ export const NAV_ITEMS: NavItemConfig[] = [
   },
   {
     id: 'catalog',
-    title: 'Catalogo (27 Servicos)',
+    title: 'Catálogo (27 Serviços)',
     to: '/catalog',
     icon: mdiFileDocumentMultipleOutline,
     roles: [UserRole.GESTOR],
@@ -128,7 +128,7 @@ export const NAV_ITEMS: NavItemConfig[] = [
   },
   {
     id: 'users',
-    title: 'Usuarios & Permissoes',
+    title: 'Usuários & Permissões',
     to: '/users',
     icon: mdiAccountGroupOutline,
     roles: [UserRole.GESTOR],
@@ -156,19 +156,19 @@ export const ROLE_META: Record<UserRole, RoleMeta> = {
     label: 'Gestor',
     color: 'primary',
     icon: mdiShieldAccountOutline,
-    description: 'Governanca executiva, aprovacoes < 36h, comissoes, usuarios e auditoria',
+    description: 'Gestão executiva, aprovações < 36h, comissões, usuários e auditoria',
   },
   [UserRole.VENDEDOR]: {
     label: 'Vendedor',
     color: 'info',
     icon: mdiAccountTieOutline,
-    description: 'Abertura e acompanhamento de O.S. nas lojas vinculadas (sem valor RC/margem)',
+    description: 'Abertura e acompanhamento de O.S. nas lojas vinculadas',
   },
   [UserRole.INSTALADOR]: {
     label: 'Instalador',
     color: 'warning',
     icon: mdiWrenchOutline,
-    description: 'Execucao no Patio Kanban e Modo TV (sem acesso a valores financeiros)',
+    description: 'Execução no Pátio e Modo TV (sem acesso a valores financeiros)',
   },
   [UserRole.CONSULTOR]: {
     label: 'Consultor',

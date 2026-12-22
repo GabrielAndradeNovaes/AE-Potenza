@@ -19,7 +19,7 @@ import { IsValidBrPhone } from '../../../common/validators/domain.validators';
 
 export class UpdateOrderDto {
   @Type(() => Number)
-  @IsInt({ message: 'Informe a versao atual da O.S. para controle de concorrencia.' })
+  @IsInt({ message: 'Informe a versão atual da O.S.' })
   @Min(1)
   version!: number;
 

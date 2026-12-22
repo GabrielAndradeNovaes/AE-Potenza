@@ -79,8 +79,8 @@ export class StoreScopeGuard implements CanActivate {
         throw new DomainException({
           status: HttpStatus.FORBIDDEN,
           code: 'STORE_SCOPE_FORBIDDEN',
-          title: 'Acesso negado a concessionaria',
-          detail: 'Voce nao possui permissao para acessar ou operar na concessionaria solicitada.',
+          title: 'Acesso negado à concessionária',
+          detail: 'Você não possui permissão para acessar ou operar na concessionária solicitada.',
         });
       }
     }

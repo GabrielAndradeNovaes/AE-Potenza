@@ -335,8 +335,8 @@ export class AuditService {
       throw new DomainException({
         status: HttpStatus.UNPROCESSABLE_ENTITY,
         code: 'AUDIT_CSV_EXPORT_LIMIT_EXCEEDED',
-        title: 'Limite de registros para exportacao CSV excedido',
-        detail: `O filtro selecionado retorna ${total} eventos (limite maximo: ${MAX_AUDIT_CSV_EXPORT_ROWS}). Refine o periodo, loja ou entidade antes de exportar.`,
+        title: 'Limite de registros para exportação CSV excedido',
+        detail: `O filtro selecionado retorna ${total} eventos (limite máximo: ${MAX_AUDIT_CSV_EXPORT_ROWS}). Refine o período, a loja ou o módulo antes de exportar.`,
       });
     }
 
@@ -399,8 +399,8 @@ export class AuditService {
       throw new DomainException({
         status: HttpStatus.UNPROCESSABLE_ENTITY,
         code: 'AUDIT_INVALID_DATE_RANGE',
-        title: 'Periodo invalido',
-        detail: 'A data final (endDate) deve ser igual ou posterior a data inicial (startDate).',
+        title: 'Período inválido',
+        detail: 'A data final deve ser igual ou posterior à data inicial.',
       });
     }
 
@@ -420,8 +420,8 @@ export class AuditService {
         throw new DomainException({
           status: HttpStatus.FORBIDDEN,
           code: 'STORE_SCOPE_FORBIDDEN',
-          title: 'Acesso negado a concessionaria',
-          detail: 'Voce nao possui permissao para consultar a auditoria desta concessionaria.',
+          title: 'Acesso negado à concessionária',
+          detail: 'Você não possui permissão para consultar a auditoria desta concessionária.',
         });
       }
 
@@ -438,8 +438,8 @@ export class AuditService {
           throw new DomainException({
             status: HttpStatus.FORBIDDEN,
             code: 'STORE_SCOPE_FORBIDDEN',
-            title: 'Acesso negado a bandeira',
-            detail: 'Voce nao possui concessionarias vinculadas a esta bandeira.',
+            title: 'Acesso negado à bandeira',
+            detail: 'Você não possui concessionárias vinculadas a esta bandeira.',
           });
         }
 
@@ -449,8 +449,8 @@ export class AuditService {
             throw new DomainException({
               status: HttpStatus.FORBIDDEN,
               code: 'STORE_SCOPE_FORBIDDEN',
-              title: 'Acesso negado a concessionaria',
-              detail: 'A concessionaria informada nao pertence a bandeira permitida no seu escopo.',
+              title: 'Acesso negado à concessionária',
+              detail: 'A concessionária informada não pertence à bandeira permitida no seu acesso.',
             });
           }
           andClauses.push({ storeId: query.storeId });

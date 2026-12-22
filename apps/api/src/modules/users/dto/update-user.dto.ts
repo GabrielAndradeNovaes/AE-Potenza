@@ -20,12 +20,12 @@ export class UpdateUserDto {
   fullName?: string;
 
   @IsOptional()
-  @IsEmail({}, { message: 'Informe um e-mail valido.' })
+  @IsEmail({}, { message: 'Informe um e-mail válido.' })
   @MaxLength(160)
   email?: string;
 
   @IsOptional()
-  @IsEnum(UserRole, { message: 'Perfil de acesso invalido.' })
+  @IsEnum(UserRole, { message: 'Perfil de acesso inválido.' })
   role?: UserRole;
 
   @IsOptional()
@@ -35,6 +35,6 @@ export class UpdateUserDto {
   @IsOptional()
   @IsArray()
   @ArrayUnique()
-  @IsUUID(undefined, { each: true, message: 'IDs de loja devem ser UUIDs validos.' })
+  @IsUUID(undefined, { each: true, message: 'Selecione concessionárias válidas.' })
   storeIds?: string[];
 }

@@ -338,6 +338,6 @@ describe('Sprint 5 CNPJ Modulo 11 & personalized vendor commissions', () => {
       formatVendorCommissionRuleLabel({
         commissionMode: VendorCommissionMode.DEFAULT,
       }),
-    ).toBe('Padrao da Empresa');
+    ).toBe('Padrão da Empresa');
   });
 });

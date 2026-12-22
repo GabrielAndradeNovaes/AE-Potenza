@@ -7,7 +7,7 @@ export class ChangePasswordDto {
   currentPassword!: string;
 
   @IsString({ message: 'Informe a nova senha.' })
-  @MinLength(8, { message: 'A nova senha deve ter no minimo 8 caracteres.' })
+  @MinLength(8, { message: 'A nova senha deve ter no mínimo 8 caracteres.' })
   @MaxLength(128)
   newPassword!: string;
 }

@@ -3,12 +3,12 @@ import { IsIn, IsInt, IsOptional, IsString, MaxLength, Min } from 'class-validat
 
 export class TransitionOrderDto {
   @IsIn(['AGENDADO', 'EM_EXECUCAO', 'CONCLUIDO'], {
-    message: 'targetStatus deve ser AGENDADO, EM_EXECUCAO ou CONCLUIDO.',
+    message: 'Status de destino inválido (Agendado, Em Execução ou Concluído).',
   })
   targetStatus!: 'AGENDADO' | 'EM_EXECUCAO' | 'CONCLUIDO';
 
   @Type(() => Number)
-  @IsInt({ message: 'Informe a versao atual da O.S.' })
+  @IsInt({ message: 'Informe a versão atual da O.S.' })
   @Min(1)
   version!: number;
 

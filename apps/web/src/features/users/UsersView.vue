@@ -148,7 +148,7 @@ const updateMutation = useMutation({
   onSuccess: async () => {
     formDialogOpen.value = false;
     formError.value = null;
-    uiStore.notify('Permissoes e dados do colaborador atualizados.', 'success');
+    uiStore.notify('Permissões e dados do colaborador atualizados.', 'success');
     await queryClient.invalidateQueries({ queryKey: ['users'] });
   },
   onError: (err: unknown) => {
@@ -165,14 +165,14 @@ const statusMutation = useMutation({
     uiStore.notify(
       updated.isActive
         ? `Colaborador ${updated.fullName} reativado.`
-        : `Colaborador ${updated.fullName} desativado logicamente e sessoes revogadas.`,
+        : `Colaborador ${updated.fullName} desativado e sessões encerradas.`,
       updated.isActive ? 'success' : 'warning',
     );
     await queryClient.invalidateQueries({ queryKey: ['users'] });
   },
   onError: (err: unknown) => {
     uiStore.notify(
-      err instanceof ApiError ? err.detail : 'Nao foi possivel alterar o status.',
+      err instanceof ApiError ? err.detail : 'Não foi possível alterar o status.',
       'error',
     );
   },
@@ -186,7 +186,7 @@ const resetPasswordMutation = useMutation({
     resetTargetUser.value = null;
     resetError.value = null;
     uiStore.notify(
-      `Senha de ${updated.fullName} redefinida. Troca obrigatoria ativada no proximo login.`,
+      `Senha de ${updated.fullName} redefinida. Troca obrigatória ativada no próximo login.`,
       'success',
     );
     await queryClient.invalidateQueries({ queryKey: ['users'] });
@@ -240,9 +240,9 @@ function formatDate(iso: string | null): string {
   <section aria-labelledby="users-heading">
     <div class="d-flex flex-wrap align-center justify-space-between ga-4 mb-6">
       <div>
-        <h1 id="users-heading" class="text-h5 font-weight-bold mb-1">Usuarios &amp; Permissoes</h1>
+        <h1 id="users-heading" class="text-h5 font-weight-bold mb-1">Usuários &amp; Permissões</h1>
         <p class="text-body-2 text-medium-emphasis mb-0">
-          Gestao de perfis RBAC, escopo multi-loja N:N, redefinicao de senha e ativacao logica.
+          Gestão de perfis de acesso, concessionárias vinculadas, redefinição de senha e ativação.
         </p>
       </div>
 
@@ -296,7 +296,7 @@ function formatDate(iso: string | null): string {
             variant="outlined"
             color="secondary"
             :loading="isLoading"
-            aria-label="Atualizar lista de usuarios"
+            aria-label="Atualizar lista de usuários"
             class="potenza-touch-target"
             @click="() => refetch()"
           />
@@ -346,7 +346,7 @@ function formatDate(iso: string | null): string {
       {{
         error instanceof ApiError
           ? error.detail
-          : 'Nao foi possivel carregar a lista de colaboradores.'
+          : 'Não foi possível carregar a lista de colaboradores.'
       }}
     </v-alert>
 
@@ -409,7 +409,7 @@ function formatDate(iso: string | null): string {
             </div>
 
             <div class="text-caption text-medium-emphasis tabular-nums mb-3">
-              Ultimo acesso: {{ formatDate(item.lastLoginAt) }}
+              Último acesso: {{ formatDate(item.lastLoginAt) }}
               <span
                 v-if="item.mustChangePassword && item.isActive"
                 class="text-warning font-weight-medium ml-1"
@@ -461,10 +461,10 @@ function formatDate(iso: string | null): string {
             <tr>
               <th scope="col" class="text-left">Colaborador</th>
               <th scope="col" class="text-left">Perfil</th>
-              <th scope="col" class="text-left">Escopo de Lojas</th>
+              <th scope="col" class="text-left">Lojas Vinculadas</th>
               <th scope="col" class="text-left">Status</th>
-              <th scope="col" class="text-left">Ultimo Acesso</th>
-              <th scope="col" class="text-right">Acoes</th>
+              <th scope="col" class="text-left">Último Acesso</th>
+              <th scope="col" class="text-right">Ações</th>
             </tr>
           </thead>
 
@@ -594,7 +594,7 @@ function formatDate(iso: string | null): string {
 
       <div class="d-flex flex-wrap align-center justify-space-between ga-3 px-4 py-3">
         <span class="text-caption text-medium-emphasis tabular-nums">
-          Total: <strong>{{ data?.meta.total ?? 0 }}</strong> colaborador(es) · Pagina
+          Total: <strong>{{ data?.meta.total ?? 0 }}</strong> colaborador(es) · Página
           {{ data?.meta.page ?? 1 }} de {{ data?.meta.totalPages ?? 1 }}
         </span>
 
@@ -638,17 +638,13 @@ function formatDate(iso: string | null): string {
     >
       <v-card class="pa-6">
         <h2 id="status-dialog-title" class="text-h6 font-weight-bold mb-2">
-          {{
-            statusTargetUser?.isActive
-              ? 'Desativar Colaborador Logicamente'
-              : 'Reativar Colaborador'
-          }}
+          {{ statusTargetUser?.isActive ? 'Desativar Colaborador' : 'Reativar Colaborador' }}
         </h2>
         <p class="text-body-2 text-medium-emphasis mb-5">
           <template v-if="statusTargetUser?.isActive">
-            O colaborador <strong>{{ statusTargetUser?.fullName }}</strong> tera o acesso bloqueado
-            imediatamente e todas as suas sessoes serao revogadas. O historico e a trilha de
-            auditoria serao preservados integralmente (zero exclusao fisica).
+            O colaborador <strong>{{ statusTargetUser?.fullName }}</strong> terá o acesso bloqueado
+            imediatamente e todas as suas sessões serão encerradas. O histórico de auditoria será
+            preservado integralmente.
           </template>
           <template v-else>
             Deseja reativar o acesso corporativo de
@@ -671,7 +667,7 @@ function formatDate(iso: string | null): string {
             class="potenza-touch-target"
             @click="confirmStatusToggle"
           >
-            {{ statusTargetUser?.isActive ? 'Confirmar Desativacao' : 'Confirmar Reativacao' }}
+            {{ statusTargetUser?.isActive ? 'Confirmar Desativação' : 'Confirmar Reativação' }}
           </v-btn>
         </div>
       </v-card>

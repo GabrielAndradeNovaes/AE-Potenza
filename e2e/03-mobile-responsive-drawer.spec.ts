@@ -50,8 +50,8 @@ test.describe('03 — Responsividade Mobile (390x844), Topbar sem Sobreposicao e
     expect(topbarOverlap).toBeNull();
 
     // 3. Abrir menu lateral mobile e validar overscroll-behavior: contain + scroll lock
-    await page.getByRole('button', { name: /Abrir menu de navegacao/i }).click();
-    const drawer = page.locator('nav[aria-label="Navegacao principal AE Potenza"]');
+    await page.getByRole('button', { name: /Abrir menu de navegação/i }).click();
+    const drawer = page.locator('nav[aria-label="Navegação principal AE Potenza"]');
     await expect(drawer).toBeVisible();
     await expect
       .poll(() =>
@@ -67,7 +67,7 @@ test.describe('03 — Responsividade Mobile (390x844), Topbar sem Sobreposicao e
     expect(['contain', 'none']).toContain(overscroll);
 
     // Fechar drawer clicando no link Ordens de Servico e confirmar liberacao do scroll lock
-    await drawer.getByText(/Ordens de Servico/i).click();
+    await drawer.getByText(/Ordens de Serviço/i).click();
     await page.waitForURL('**/orders', { timeout: 15_000 });
     await expect
       .poll(() => page.evaluate(() => document.body.classList.contains('potenza-scroll-locked')))

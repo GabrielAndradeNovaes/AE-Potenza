@@ -119,7 +119,7 @@ function clearScope(): void {
           :items="storeItems"
           :disabled="scopeStore.isSingleStore"
           :prepend-inner-icon="mdiStoreOutline"
-          label="Concessionaria"
+          label="Concessionária"
           variant="outlined"
           class="mb-2"
         />

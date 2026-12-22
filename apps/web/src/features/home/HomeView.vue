@@ -38,8 +38,8 @@ const activeScopeSummary = computed(() => {
     return brand ? `Bandeira ${brand.name} (${brand.stores.length} lojas)` : 'Bandeira selecionada';
   }
   return scopeStore.allStores
-    ? `Todas as ${scopeStore.stores.length} concessionarias (Global)`
-    : `${scopeStore.stores.length} concessionaria(s) vinculada(s)`;
+    ? `Todas as ${scopeStore.stores.length} concessionárias`
+    : `${scopeStore.stores.length} concessionária(s) vinculada(s)`;
 });
 </script>
 
@@ -48,10 +48,10 @@ const activeScopeSummary = computed(() => {
     <div class="d-flex flex-wrap align-center justify-space-between ga-4 mb-6">
       <div>
         <h1 id="home-heading" class="text-h5 font-weight-bold mb-1">
-          Ola, {{ authStore.user?.fullName }}
+          Olá, {{ authStore.user?.fullName }}
         </h1>
         <p class="text-body-2 text-medium-emphasis mb-0">
-          Escopo ativo: <strong class="text-high-emphasis">{{ activeScopeSummary }}</strong>
+          Unidades ativas: <strong class="text-high-emphasis">{{ activeScopeSummary }}</strong>
         </p>
       </div>
 
@@ -76,7 +76,7 @@ const activeScopeSummary = computed(() => {
           :append-icon="mdiArrowRight"
           class="potenza-touch-target"
         >
-          Usuarios &amp; Permissoes
+          Usuários &amp; Permissões
         </v-btn>
       </div>
     </div>
@@ -91,7 +91,7 @@ const activeScopeSummary = computed(() => {
               color="primary-accent"
               aria-hidden="true"
             />
-            <span>Perfil de Acesso (RBAC)</span>
+            <span>Perfil de Acesso</span>
           </div>
           <div v-if="roleMeta" class="d-flex align-center ga-2 mb-2">
             <v-chip
@@ -114,13 +114,13 @@ const activeScopeSummary = computed(() => {
         <v-card class="pa-5 h-100">
           <div class="d-flex align-center ga-2 text-caption text-medium-emphasis mb-2">
             <v-icon :icon="mdiStoreOutline" size="18" color="primary-accent" aria-hidden="true" />
-            <span>Concessionarias Autorizadas</span>
+            <span>Concessionárias Autorizadas</span>
           </div>
           <div class="text-h4 font-weight-bold tabular-nums mb-1">
             {{ scopeStore.stores.length }}
           </div>
           <div class="text-body-2 text-medium-emphasis">
-            Distribuidas em <strong class="tabular-nums">{{ scopeStore.brands.length }}</strong>
+            Distribuídas em <strong class="tabular-nums">{{ scopeStore.brands.length }}</strong>
             bandeira(s) ativa(s)
           </div>
         </v-card>
@@ -134,17 +134,17 @@ const activeScopeSummary = computed(() => {
           </div>
           <div class="text-subtitle-1 font-weight-bold mb-1">Plataforma Operacional Ativa</div>
           <p class="text-body-2 text-medium-emphasis mb-0">
-            Agendamentos com validacao de prazo, Patio Kanban + Modo TV, WebSockets em tempo real e
-            notificacoes corporativas ativos.
+            Agendamentos com validação de prazo, Pátio e Modo TV, conexão em tempo real e
+            notificações corporativas ativos.
           </p>
         </v-card>
       </v-col>
     </v-row>
 
     <v-card class="pa-5">
-      <h2 class="text-subtitle-1 font-weight-bold mb-4">Bandeiras e Concessionarias no Escopo</h2>
+      <h2 class="text-subtitle-1 font-weight-bold mb-4">Bandeiras e Concessionárias Autorizadas</h2>
       <div v-if="visibleBrands.length === 0" class="text-body-2 text-medium-emphasis">
-        Nenhuma concessionaria carregada para este escopo.
+        Nenhuma concessionária disponível para o seu perfil.
       </div>
       <v-row v-else>
         <v-col v-for="brand in visibleBrands" :key="brand.id" cols="12" sm="6" lg="4">

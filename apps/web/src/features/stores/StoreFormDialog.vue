@@ -118,13 +118,13 @@ function handleSubmit(): void {
   localError.value = null;
 
   if (name.value.trim().length < 2) {
-    localError.value = 'Informe o nome da unidade/concessionaria.';
+    localError.value = 'Informe o nome da unidade/concessionária.';
     return;
   }
 
   const cleanCnpj = sanitizeCnpjInput(cnpj.value);
   if (cleanCnpj.length > 0 && !isValidCnpj(cleanCnpj)) {
-    localError.value = 'CNPJ invalido. Verifique os 14 digitos (validacao Modulo 11).';
+    localError.value = 'CNPJ inválido. Informe um CNPJ válido com 14 dígitos.';
     return;
   }
 
@@ -158,7 +158,7 @@ function handleSubmit(): void {
 
   const normalizedCode = sanitizeStoreCodeInput(code.value, 32);
   if (normalizedCode.length < 2) {
-    localError.value = 'Informe o codigo da loja (ex.: FIAT_NP).';
+    localError.value = 'Informe o código da loja (ex.: FIAT_NP).';
     return;
   }
 
@@ -172,7 +172,7 @@ function handleSubmit(): void {
     createNewBrand.value &&
     (normalizedBrandCode.length < 2 || newBrandName.value.trim().length < 2)
   ) {
-    localError.value = 'Informe codigo e nome da nova bandeira.';
+    localError.value = 'Informe código e nome da nova bandeira.';
     return;
   }
 
@@ -212,10 +212,10 @@ function handleSubmit(): void {
           </v-avatar>
           <div>
             <h2 id="store-dialog-title" class="text-h6 font-weight-bold mb-0">
-              {{ isEditMode ? `Dados Fiscais — ${store?.name}` : 'Nova Empresa / Concessionaria' }}
+              {{ isEditMode ? `Dados Fiscais — ${store?.name}` : 'Nova Empresa / Concessionária' }}
             </h2>
             <p class="text-caption text-medium-emphasis mb-0">
-              Esses dados compoem o cabecalho oficial dos relatorios PDF e auditorias da unidade.
+              Esses dados compõem o cabeçalho oficial dos relatórios PDF e auditorias da unidade.
             </p>
           </div>
         </div>
@@ -243,7 +243,7 @@ function handleSubmit(): void {
         <v-form id="store-fiscal-form" @submit.prevent="handleSubmit">
           <template v-if="!isEditMode">
             <div class="d-flex align-center justify-space-between mb-3">
-              <span class="text-subtitle-2 font-weight-bold">Bandeira &amp; Identificacao</span>
+              <span class="text-subtitle-2 font-weight-bold">Bandeira &amp; Identificação</span>
               <v-switch
                 v-model="createNewBrand"
                 color="primary"
@@ -259,7 +259,7 @@ function handleSubmit(): void {
                 <v-col cols="12" sm="4">
                   <v-text-field
                     :model-value="newBrandCode"
-                    label="Codigo da Bandeira"
+                    label="Código da Bandeira"
                     placeholder="Ex.: BYD"
                     maxlength="24"
                     required
@@ -299,7 +299,7 @@ function handleSubmit(): void {
               <v-col cols="12" sm="4">
                 <v-text-field
                   :model-value="code"
-                  label="Codigo da Loja"
+                  label="Código da Loja"
                   placeholder="Ex.: FIAT_BARRA"
                   maxlength="32"
                   required
@@ -329,7 +329,7 @@ function handleSubmit(): void {
 
           <v-row dense>
             <v-col v-if="isEditMode" cols="12" sm="4">
-              <v-text-field :model-value="code" label="Codigo da Loja" readonly disabled />
+              <v-text-field :model-value="code" label="Código da Loja" readonly disabled />
             </v-col>
             <v-col v-if="isEditMode" cols="12" sm="8">
               <v-text-field
@@ -343,8 +343,8 @@ function handleSubmit(): void {
             <v-col cols="12">
               <v-text-field
                 v-model="legalName"
-                label="Razao Social"
-                placeholder="Ex.: Potenza Automoveis Nilo Pecanha Ltda."
+                label="Razão Social"
+                placeholder="Ex.: Potenza Automóveis Nilo Peçanha Ltda."
                 :disabled="saving"
               />
             </v-col>
@@ -359,8 +359,6 @@ function handleSubmit(): void {
                 maxlength="18"
                 validate-on="blur lazy"
                 :rules="[(v) => validateCnpjRule(String(v ?? ''), false)]"
-                hint="Validado automaticamente pelo algoritmo Modulo 11"
-                persistent-hint
                 :disabled="saving"
                 @input="applyMaskedInputEvent($event, maskCnpj, (v) => (cnpj = v))"
                 @paste="applyMaskedPasteEvent($event, maskCnpj, (v) => (cnpj = v))"
@@ -370,7 +368,7 @@ function handleSubmit(): void {
             <v-col cols="12" sm="6">
               <v-text-field
                 :model-value="stateRegistration"
-                label="Inscricao Estadual (IE)"
+                label="Inscrição Estadual (IE)"
                 placeholder="Ex.: 79.123.456 ou ISENTO"
                 type="text"
                 maxlength="25"
@@ -400,8 +398,8 @@ function handleSubmit(): void {
             <v-col cols="12">
               <v-text-field
                 v-model="address"
-                label="Endereco Completo"
-                placeholder="Av., numero, bairro, cidade - UF, CEP"
+                label="Endereço Completo"
+                placeholder="Av., número, bairro, cidade - UF, CEP"
                 :disabled="saving"
               />
             </v-col>
@@ -409,7 +407,7 @@ function handleSubmit(): void {
             <v-col cols="12" sm="6">
               <v-text-field
                 v-model="managerName"
-                label="Gerente Responsavel"
+                label="Gerente Responsável"
                 placeholder="Nome do gerente da unidade"
                 :disabled="saving"
               />

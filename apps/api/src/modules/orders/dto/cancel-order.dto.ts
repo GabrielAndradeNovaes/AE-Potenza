@@ -6,13 +6,13 @@ export class CancelOrderDto {
   @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
   @IsString({ message: 'Informe o motivo do cancelamento.' })
   @MinLength(MIN_CANCELLATION_REASON_LENGTH, {
-    message: `O motivo do cancelamento deve ter no minimo ${MIN_CANCELLATION_REASON_LENGTH} caracteres.`,
+    message: `O motivo do cancelamento deve ter no mínimo ${MIN_CANCELLATION_REASON_LENGTH} caracteres.`,
   })
   @MaxLength(1000)
   reason!: string;
 
   @Type(() => Number)
-  @IsInt({ message: 'Informe a versao atual da O.S.' })
+  @IsInt({ message: 'Informe a versão atual da O.S.' })
   @Min(1)
   version!: number;
 }

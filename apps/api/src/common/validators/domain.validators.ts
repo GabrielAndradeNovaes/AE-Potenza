@@ -28,7 +28,7 @@ export function IsCpfFormatField(
       target: object.constructor,
       propertyName: String(propertyName),
       options: {
-        message: 'Informe um CPF numerico valido com 11 digitos (ex.: 000.000.000-00).',
+        message: 'Informe um CPF válido com 11 dígitos (ex.: 000.000.000-00).',
         ...validationOptions,
       },
       validator: {
@@ -59,7 +59,7 @@ export function IsCnpjFormatField(
       target: object.constructor,
       propertyName: String(propertyName),
       options: {
-        message: 'Informe um CNPJ numerico valido com 14 digitos (ex.: 00.000.000/0001-00).',
+        message: 'Informe um CNPJ válido com 14 dígitos (ex.: 00.000.000/0001-00).',
         ...validationOptions,
       },
       validator: {
@@ -85,8 +85,7 @@ export function IsValidMoneyDecimal(validationOptions?: ValidationOptions): Prop
       target: object.constructor,
       propertyName: String(propertyName),
       options: {
-        message:
-          'Informe um valor monetario decimal nao negativo valido com ate 2 casas (ex.: 450.00).',
+        message: 'Informe um valor monetário válido com até 2 casas decimais (ex.: 450.00).',
         ...validationOptions,
       },
       validator: {
@@ -116,7 +115,7 @@ export function IsValidPercentDecimal(validationOptions?: ValidationOptions): Pr
       target: object.constructor,
       propertyName: String(propertyName),
       options: {
-        message: 'Informe um percentual valido entre 0.00 e 100.00 com ate 2 casas decimais.',
+        message: 'Informe um percentual válido entre 0,00 e 100,00 com até 2 casas decimais.',
         ...validationOptions,
       },
       validator: {
@@ -146,8 +145,7 @@ export function IsValidBrPhone(validationOptions?: ValidationOptions): PropertyD
       target: object.constructor,
       propertyName: String(propertyName),
       options: {
-        message:
-          'Informe um telefone valido contendo apenas digitos e formatacao (ex.: (21) 99999-8888).',
+        message: 'Informe um telefone válido com DDD (ex.: (21) 99999-8888).',
         ...validationOptions,
       },
       validator: {
@@ -174,7 +172,7 @@ export function IsValidStateRegistration(validationOptions?: ValidationOptions):
       target: object.constructor,
       propertyName: String(propertyName),
       options: {
-        message: 'Inscricao Estadual deve conter apenas numeros, ".", "-", "/" ou "ISENTO".',
+        message: 'Inscrição Estadual deve conter apenas números, ".", "-", "/" ou "ISENTO".',
         ...validationOptions,
       },
       validator: {

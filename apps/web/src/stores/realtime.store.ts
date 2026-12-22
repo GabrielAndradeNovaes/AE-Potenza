@@ -87,9 +87,9 @@ export const useRealtimeStore = defineStore('realtime', () => {
         if (eventName === 'approval:requested' && role === UserRole.GESTOR) {
           const uiStore = useUiStore();
           uiStore.notify(
-            `Nova aprovacao < 36h: O.S. #${payload.orderNumber} (${payload.storeName})`,
+            `Nova aprovação < 36h: O.S. #${payload.orderNumber} (${payload.storeName})`,
             'warning',
-            { label: 'Abrir Inbox', to: `/approvals?orderId=${payload.orderId}` },
+            { label: 'Abrir Aprovações', to: `/approvals?orderId=${payload.orderId}` },
           );
         }
       },
@@ -130,7 +130,7 @@ export const useRealtimeStore = defineStore('realtime', () => {
 
         const uiStore = useUiStore();
         uiStore.notify(
-          `Veiculo pronto para entrega — O.S. #${payload.orderNumber} (${payload.vehicleModel}) concluida pela oficina.`,
+          `Veículo pronto para entrega — O.S. #${payload.orderNumber} (${payload.vehicleModel}) concluída pela oficina.`,
           'success',
           { label: 'Abrir O.S.', to: `/orders?orderId=${payload.orderId}` },
         );

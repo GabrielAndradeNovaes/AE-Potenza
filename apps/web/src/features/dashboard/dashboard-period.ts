@@ -45,21 +45,21 @@ export function validateDashboardDateRange(
   if (!start || !end) {
     return {
       valid: false,
-      error: 'Informe a Data Inicial e a Data Final completas para consultar o periodo.',
+      error: 'Informe a Data Inicial e a Data Final completas para consultar o período.',
     };
   }
 
   if (!isValidIsoCalendarDate(start) || !isValidIsoCalendarDate(end)) {
     return {
       valid: false,
-      error: 'Informe datas validas no formato DD/MM/AAAA.',
+      error: 'Informe datas válidas no formato DD/MM/AAAA.',
     };
   }
 
   if (start > end) {
     return {
       valid: false,
-      error: 'A Data Inicial nao pode ser posterior a Data Final.',
+      error: 'A Data Inicial não pode ser posterior à Data Final.',
     };
   }
 

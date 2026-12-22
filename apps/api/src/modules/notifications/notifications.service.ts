@@ -136,10 +136,10 @@ export class NotificationsService {
 
     const isVendedor = actor.role === UserRole.VENDEDOR;
     const payload: WebPushMessagePayload = {
-      title: 'AE Potenza — Teste de Alerta Push',
+      title: 'AE Potenza — Notificação de Teste',
       body: isVendedor
-        ? 'Alertas de decisao < 36h e veiculo pronto para entrega estao ativos neste dispositivo.'
-        : 'Notificacoes de aprovacao urgente (< 36h) estao ativas neste dispositivo.',
+        ? 'Alertas de decisão < 36h e veículo pronto para entrega estão ativos neste dispositivo.'
+        : 'Notificações de aprovação urgente (< 36h) estão ativas neste dispositivo.',
       tag: `potenza-test-${actor.id}`,
       data: {
         url: isVendedor ? '/orders' : '/approvals',
@@ -214,8 +214,8 @@ export class NotificationsService {
       }
 
       const payload: WebPushMessagePayload = {
-        title: `Aprovacao < 36h — ${input.storeName}`,
-        body: `O.S. #${input.orderNumber} (${input.vehicleModel}) com entrega em ${input.hoursToDelivery}h aguarda aprovacao.`,
+        title: `Aprovação < 36h — ${input.storeName}`,
+        body: `O.S. #${input.orderNumber} (${input.vehicleModel}) com entrega em ${input.hoursToDelivery}h aguarda aprovação.`,
         tag: `approval-${input.orderId}`,
         data: {
           url: `/approvals?orderId=${input.orderId}`,

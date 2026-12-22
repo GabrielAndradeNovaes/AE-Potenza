@@ -103,8 +103,8 @@ export class VendorsController {
       throw new DomainException({
         status: HttpStatus.BAD_REQUEST,
         code: 'VENDOR_CSV_FILE_REQUIRED',
-        title: 'Arquivo obrigatorio',
-        detail: 'Anexe um arquivo .csv no campo "file".',
+        title: 'Arquivo obrigatório',
+        detail: 'Anexe um arquivo .csv para realizar a importação.',
       });
     }
     return this.vendorsService.importCsv(actor, file.buffer, meta);

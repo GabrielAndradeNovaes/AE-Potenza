@@ -118,11 +118,11 @@ const createMutation = useMutation({
   onSuccess: async (created) => {
     dialogOpen.value = false;
     formError.value = null;
-    uiStore.notify(`Empresa/concessionaria "${created.name}" cadastrada com sucesso.`, 'success');
+    uiStore.notify(`Empresa/concessionária "${created.name}" cadastrada com sucesso.`, 'success');
     await refreshStoresAndTopbar();
   },
   onError: (err: unknown) => {
-    formError.value = err instanceof ApiError ? err.detail : 'Erro ao cadastrar concessionaria.';
+    formError.value = err instanceof ApiError ? err.detail : 'Erro ao cadastrar concessionária.';
   },
 });
 
@@ -147,7 +147,7 @@ const statusMutation = useMutation({
     uiStore.notify(
       updated.isActive
         ? `Unidade "${updated.name}" reativada.`
-        : `Unidade "${updated.name}" desativada logicamente.`,
+        : `Unidade "${updated.name}" desativada.`,
       updated.isActive ? 'success' : 'warning',
     );
     await refreshStoresAndTopbar();
@@ -178,11 +178,11 @@ function openEdit(store: StoreSummaryDto): void {
     <div class="d-flex flex-wrap align-center justify-space-between ga-4 mb-6">
       <div>
         <h1 id="stores-heading" class="text-h5 font-weight-bold mb-1">
-          Empresas &amp; Concessionarias
+          Empresas &amp; Concessionárias
         </h1>
         <p class="text-body-2 text-medium-emphasis mb-0">
-          Cadastro fiscal (Razao Social, CNPJ, IE, endereco e gerencia) utilizado nos relatorios
-          oficiais PDF.
+          Cadastro fiscal (Razão Social, CNPJ, IE, endereço e gerência) utilizado nos relatórios
+          oficiais em PDF.
         </p>
       </div>
 
@@ -214,7 +214,7 @@ function openEdit(store: StoreSummaryDto): void {
         <v-col cols="12" md="7">
           <v-text-field
             v-model="search"
-            label="Buscar por unidade, razao social, CNPJ ou gerente"
+            label="Buscar por unidade, razão social, CNPJ ou gerente"
             :prepend-inner-icon="mdiMagnify"
             density="compact"
             hide-details
@@ -283,7 +283,7 @@ function openEdit(store: StoreSummaryDto): void {
           v-if="!isLoading && filteredStores.length === 0"
           class="py-8 text-center text-body-2 text-medium-emphasis"
         >
-          Nenhuma concessionaria encontrada para os filtros aplicados.
+          Nenhuma concessionária encontrada para os filtros aplicados.
         </div>
         <div v-else class="d-flex flex-column ga-3">
           <article v-for="store in filteredStores" :key="store.id" class="potenza-card pa-4">
@@ -307,15 +307,15 @@ function openEdit(store: StoreSummaryDto): void {
             </div>
 
             <div class="text-body-2 font-weight-medium mb-1">
-              {{ store.legalName || 'Razao social nao informada' }}
+              {{ store.legalName || 'Razão social não informada' }}
             </div>
             <div class="text-caption text-medium-emphasis tabular-nums mb-1">
               CNPJ:
-              <span class="potenza-selectable">{{ store.cnpjFormatted || 'Nao informado' }}</span>
+              <span class="potenza-selectable">{{ store.cnpjFormatted || 'Não informado' }}</span>
               · IE: {{ store.stateRegistration || '-' }}
             </div>
             <div class="text-caption text-medium-emphasis mb-1">
-              {{ store.address || 'Endereco nao informado' }}
+              {{ store.address || 'Endereço não informado' }}
             </div>
             <div class="text-caption text-medium-emphasis tabular-nums mb-3">
               Gerente: {{ store.managerName || '-' }} · Tel.: {{ store.phone || '-' }}
@@ -358,17 +358,17 @@ function openEdit(store: StoreSummaryDto): void {
           <thead>
             <tr>
               <th scope="col">Unidade / Bandeira</th>
-              <th scope="col">Razao Social &amp; Endereco</th>
+              <th scope="col">Razão Social &amp; Endereço</th>
               <th scope="col">CNPJ / IE</th>
               <th scope="col">Gerente &amp; Contato</th>
               <th scope="col">Status</th>
-              <th scope="col" class="text-right">Acoes</th>
+              <th scope="col" class="text-right">Ações</th>
             </tr>
           </thead>
           <tbody>
             <tr v-if="!isLoading && filteredStores.length === 0">
               <td colspan="6" class="text-center py-8 text-body-2 text-medium-emphasis">
-                Nenhuma concessionaria encontrada para os filtros aplicados.
+                Nenhuma concessionária encontrada para os filtros aplicados.
               </td>
             </tr>
 
@@ -381,15 +381,15 @@ function openEdit(store: StoreSummaryDto): void {
               </td>
               <td class="py-3" style="max-width: 320px">
                 <div class="text-body-2 font-weight-medium">
-                  {{ store.legalName || 'Razao social nao informada' }}
+                  {{ store.legalName || 'Razão social não informada' }}
                 </div>
                 <div class="text-caption text-medium-emphasis">
-                  {{ store.address || 'Endereco nao informado' }}
+                  {{ store.address || 'Endereço não informado' }}
                 </div>
               </td>
               <td class="py-3">
                 <div class="text-body-2 tabular-nums">
-                  {{ store.cnpjFormatted || 'CNPJ nao informado' }}
+                  {{ store.cnpjFormatted || 'CNPJ não informado' }}
                 </div>
                 <div class="text-caption text-medium-emphasis tabular-nums">
                   IE: {{ store.stateRegistration || '-' }}

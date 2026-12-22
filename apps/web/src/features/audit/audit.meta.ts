@@ -46,19 +46,19 @@ export interface AuditEntityMeta {
 export const AUDIT_ENTITY_META: Record<string, AuditEntityMeta> = {
   [AuditEntity.ServiceOrder]: {
     value: AuditEntity.ServiceOrder,
-    label: 'Ordem de Servico',
+    label: 'Ordem de Serviço',
     icon: mdiClipboardListOutline,
     color: 'primary',
   },
   [AuditEntity.OrderApproval]: {
     value: AuditEntity.OrderApproval,
-    label: 'Aprovacao < 36h',
+    label: 'Aprovação < 36h',
     icon: mdiBellAlertOutline,
     color: 'warning',
   },
   [AuditEntity.CommissionBatch]: {
     value: AuditEntity.CommissionBatch,
-    label: 'Lote de Comissoes',
+    label: 'Lote de Comissões',
     icon: mdiCashMultiple,
     color: 'success',
   },
@@ -70,19 +70,19 @@ export const AUDIT_ENTITY_META: Record<string, AuditEntityMeta> = {
   },
   [AuditEntity.CommissionSetting]: {
     value: AuditEntity.CommissionSetting,
-    label: 'Regra de Comissao',
+    label: 'Regra de Comissão',
     icon: mdiTuneVariant,
     color: 'info',
   },
   [AuditEntity.User]: {
     value: AuditEntity.User,
-    label: 'Usuario',
+    label: 'Usuário',
     icon: mdiAccountGroupOutline,
     color: 'info',
   },
   [AuditEntity.Store]: {
     value: AuditEntity.Store,
-    label: 'Concessionaria',
+    label: 'Concessionária',
     icon: mdiDomain,
     color: 'secondary',
   },
@@ -94,13 +94,13 @@ export const AUDIT_ENTITY_META: Record<string, AuditEntityMeta> = {
   },
   [AuditEntity.ServiceCatalog]: {
     value: AuditEntity.ServiceCatalog,
-    label: 'Catalogo',
+    label: 'Catálogo',
     icon: mdiFileDocumentMultipleOutline,
     color: 'secondary',
   },
   [AuditEntity.Auth]: {
     value: AuditEntity.Auth,
-    label: 'Autenticacao',
+    label: 'Autenticação',
     icon: mdiShieldAccountOutline,
     color: 'secondary',
   },
@@ -152,7 +152,7 @@ export const AUDIT_ACTION_META: Record<string, AuditActionMeta> = {
   },
   [AuditAction.ORDER_STATUS_TRANSITIONED]: {
     value: AuditAction.ORDER_STATUS_TRANSITIONED,
-    label: 'Avanco no Patio',
+    label: 'Avanço no Pátio',
     icon: mdiPlayCircleOutline,
     color: 'info',
   },
@@ -164,7 +164,7 @@ export const AUDIT_ACTION_META: Record<string, AuditActionMeta> = {
   },
   [AuditAction.COMMISSION_SETTINGS_UPDATED]: {
     value: AuditAction.COMMISSION_SETTINGS_UPDATED,
-    label: 'Regras de Comissao',
+    label: 'Regras de Comissão',
     icon: mdiTuneVariant,
     color: 'info',
   },
@@ -188,31 +188,31 @@ export const AUDIT_ACTION_META: Record<string, AuditActionMeta> = {
   },
   [AuditAction.USER_CREATED]: {
     value: AuditAction.USER_CREATED,
-    label: 'Usuario Criado',
+    label: 'Usuário Criado',
     icon: mdiPlusCircleOutline,
     color: 'success',
   },
   [AuditAction.BOOTSTRAP_ADMIN_CREATED]: {
     value: AuditAction.BOOTSTRAP_ADMIN_CREATED,
-    label: 'Admin Master Criado',
+    label: 'Administrador Inicial Criado',
     icon: mdiShieldAccountOutline,
     color: 'info',
   },
   [AuditAction.USER_UPDATED]: {
     value: AuditAction.USER_UPDATED,
-    label: 'Usuario Atualizado',
+    label: 'Usuário Atualizado',
     icon: mdiPencilOutline,
     color: 'info',
   },
   [AuditAction.USER_STATUS_CHANGED]: {
     value: AuditAction.USER_STATUS_CHANGED,
-    label: 'Status do Usuario',
+    label: 'Status do Usuário',
     icon: mdiToggleSwitchOutline,
     color: 'warning',
   },
   [AuditAction.USER_PASSWORD_RESET]: {
     value: AuditAction.USER_PASSWORD_RESET,
-    label: 'Reset de Senha',
+    label: 'Redefinição de Senha',
     icon: mdiKeyVariant,
     color: 'warning',
   },
@@ -242,7 +242,7 @@ export const AUDIT_ACTION_META: Record<string, AuditActionMeta> = {
   },
   [AuditAction.VENDOR_QUICK_CREATED]: {
     value: AuditAction.VENDOR_QUICK_CREATED,
-    label: 'Vendedor (Rapido)',
+    label: 'Vendedor (Rápido)',
     icon: mdiAccountTieOutline,
     color: 'success',
   },
@@ -260,25 +260,25 @@ export const AUDIT_ACTION_META: Record<string, AuditActionMeta> = {
   },
   [AuditAction.VENDOR_CSV_IMPORTED]: {
     value: AuditAction.VENDOR_CSV_IMPORTED,
-    label: 'Importacao CSV',
+    label: 'Importação CSV',
     icon: mdiFileUploadOutline,
     color: 'info',
   },
   [AuditAction.CATALOG_SERVICE_CREATED]: {
     value: AuditAction.CATALOG_SERVICE_CREATED,
-    label: 'Servico Criado',
+    label: 'Serviço Criado',
     icon: mdiPlusCircleOutline,
     color: 'success',
   },
   [AuditAction.CATALOG_SERVICE_UPDATED]: {
     value: AuditAction.CATALOG_SERVICE_UPDATED,
-    label: 'Servico Atualizado',
+    label: 'Serviço Atualizado',
     icon: mdiPencilOutline,
     color: 'info',
   },
   [AuditAction.CATALOG_SERVICE_STATUS_CHANGED]: {
     value: AuditAction.CATALOG_SERVICE_STATUS_CHANGED,
-    label: 'Status do Servico',
+    label: 'Status do Serviço',
     icon: mdiToggleSwitchOutline,
     color: 'warning',
   },
@@ -302,7 +302,7 @@ export const AUDIT_ACTION_META: Record<string, AuditActionMeta> = {
   },
   [AuditAction.AUTH_LOGOUT]: {
     value: AuditAction.AUTH_LOGOUT,
-    label: 'Logout',
+    label: 'Saída do Sistema',
     icon: mdiLogoutVariant,
     color: 'secondary',
   },
@@ -314,13 +314,13 @@ export const AUDIT_ACTION_META: Record<string, AuditActionMeta> = {
   },
   [AuditAction.AUTH_REFRESH_ROTATED]: {
     value: AuditAction.AUTH_REFRESH_ROTATED,
-    label: 'Sessao Renovada',
+    label: 'Sessão Renovada',
     icon: mdiRefresh,
     color: 'secondary',
   },
   [AuditAction.AUTH_REFRESH_REUSE_DETECTED]: {
     value: AuditAction.AUTH_REFRESH_REUSE_DETECTED,
-    label: 'Reuso de Token',
+    label: 'Sessão Encerrada por Segurança',
     icon: mdiLockAlertOutline,
     color: 'error',
   },
@@ -335,14 +335,14 @@ export interface QuickAuditChipOption {
 export const AUDIT_QUICK_CHIPS: QuickAuditChipOption[] = [
   { value: AuditQuickCategory.ALL, label: 'Todos', icon: mdiHistory },
   { value: AuditQuickCategory.CANCELLATIONS, label: 'Cancelamentos', icon: mdiCancel },
-  { value: AuditQuickCategory.APPROVALS, label: 'Aprovacoes < 36h', icon: mdiBellAlertOutline },
-  { value: AuditQuickCategory.COMMISSIONS, label: 'Comissoes & Pix', icon: mdiCashMultiple },
+  { value: AuditQuickCategory.APPROVALS, label: 'Aprovações < 36h', icon: mdiBellAlertOutline },
+  { value: AuditQuickCategory.COMMISSIONS, label: 'Comissões & Pix', icon: mdiCashMultiple },
   {
     value: AuditQuickCategory.USERS_STORES,
-    label: 'Usuarios & Lojas',
+    label: 'Usuários & Lojas',
     icon: mdiAccountGroupOutline,
   },
-  { value: AuditQuickCategory.AUTH, label: 'Autenticacao', icon: mdiShieldAccountOutline },
+  { value: AuditQuickCategory.AUTH, label: 'Autenticação', icon: mdiShieldAccountOutline },
 ];
 
 export const AUDIT_ENTITY_SELECT_ITEMS = [
@@ -354,9 +354,9 @@ export const AUDIT_ENTITY_SELECT_ITEMS = [
 ];
 
 export const AUDIT_ACTION_SELECT_ITEMS = [
-  { title: 'Todas as acoes', value: '' },
+  { title: 'Todas as ações', value: '' },
   ...Object.values(AUDIT_ACTION_META).map((meta) => ({
-    title: `${meta.label} (${meta.value})`,
+    title: meta.label,
     value: meta.value,
   })),
 ];
@@ -422,8 +422,8 @@ function isPlainJsonObject(
 
 function formatDiffValue(value: AuditSanitizedJson | undefined): string {
   if (value === undefined) return '—';
-  if (value === null) return 'null';
-  if (typeof value === 'boolean') return value ? 'Sim (true)' : 'Nao (false)';
+  if (value === null) return 'Vazio';
+  if (typeof value === 'boolean') return value ? 'Sim' : 'Não';
   if (typeof value === 'string' || typeof value === 'number') return String(value);
   return JSON.stringify(value, null, 2);
 }

@@ -135,7 +135,7 @@ sw.addEventListener('push', (event: SwPushEvent) => {
   }
 
   const title = payload.title || 'AE Potenza — Alerta Operacional';
-  const body = payload.body || 'Voce recebeu uma nova notificacao.';
+  const body = payload.body || 'Você recebeu uma nova notificação.';
   const tag = payload.tag || 'potenza-notification';
   const data = payload.data?.url ? payload.data : { ...(payload.data ?? {}), url: '/approvals' };
 

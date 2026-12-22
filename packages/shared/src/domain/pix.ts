@@ -75,35 +75,35 @@ export function buildWhatsAppOrderMessage(
   const queueLabel =
     input.serviceCategory === ServiceCategory.INSULFILM
       ? 'Agenda Insulfilm'
-      : 'Patio & Agenda Geral';
+      : 'Pátio & Agenda Geral';
   const vehicleId =
-    [input.vehiclePlate, input.vehicleChassis].filter(Boolean).join(' / ') || 'Nao informado';
+    [input.vehiclePlate, input.vehicleChassis].filter(Boolean).join(' / ') || 'Não informado';
   const itemsText = input.items
     .map((item) => `- ${item.serviceName}${item.quantity > 1 ? ` (x${item.quantity})` : ''}`)
     .join('\n');
 
   const lines: string[] = [
-    `*REQUISICAO ELETRONICA DE SERVICO — AE POTENZA*`,
+    `*REQUISIÇÃO ELETRÔNICA DE SERVIÇO — AE POTENZA*`,
     `O.S. Interna: #${input.orderNumber}${input.externalOrderRef ? ` | Pedido/O.S.: ${input.externalOrderRef}` : ''}${input.rcReference ? ` | RC: ${input.rcReference}` : ''}`,
-    `Concessionaria: ${input.storeName} (${input.brandName})`,
+    `Concessionária: ${input.storeName} (${input.brandName})`,
     `Fila Operacional: ${queueLabel}`,
     `Tipo: ${input.orderType}`,
     ``,
-    `*VEICULO & CLIENTE*`,
+    `*VEÍCULO & CLIENTE*`,
     `Modelo: ${input.vehicleModel}`,
     `Placa / Chassi: ${vehicleId}`,
     ...(input.customerName ? [`Cliente: ${input.customerName}`] : []),
     ``,
-    `*AGENDAMENTO (America/Sao_Paulo)*`,
-    `Data Servico: ${formatIsoDatePtBr(input.serviceDate)} as ${input.serviceTime}`,
-    `Previsao Entrega: ${formatIsoDatePtBr(input.deliveryDate)} as ${input.deliveryTime}`,
+    `*AGENDAMENTO (Horário de Brasília)*`,
+    `Data do Serviço: ${formatIsoDatePtBr(input.serviceDate)} às ${input.serviceTime}`,
+    `Previsão de Entrega: ${formatIsoDatePtBr(input.deliveryDate)} às ${input.deliveryTime}`,
     ...(input.isUrgent
       ? [
           `Prazo Urgente (< 36h): SIM${input.urgencyJustification ? ` — ${input.urgencyJustification}` : ''}`,
         ]
       : []),
     ``,
-    `*SERVICOS SOLICITADOS*`,
+    `*SERVIÇOS SOLICITADOS*`,
     itemsText,
   ];
 
@@ -113,7 +113,7 @@ export function buildWhatsAppOrderMessage(
     input.grossAmount !== undefined
   ) {
     const formatted = formatCentsToBrl(parseDecimalToCents(input.grossAmount));
-    lines.push(``, `Valor do Servico: ${formatted}`);
+    lines.push(``, `Valor do Serviço: ${formatted}`);
   }
 
   if (input.vendorAcName || input.vendorVeicName) {
@@ -123,7 +123,7 @@ export function buildWhatsAppOrderMessage(
   }
 
   if (input.commercialNotes) {
-    lines.push(``, `Observacoes: ${input.commercialNotes}`);
+    lines.push(``, `Observações: ${input.commercialNotes}`);
   }
 
   return lines.join('\n');

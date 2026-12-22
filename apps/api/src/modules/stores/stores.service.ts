@@ -123,9 +123,9 @@ export class StoresService {
       throw new DomainException({
         status: HttpStatus.FORBIDDEN,
         code: 'STORE_GLOBAL_GESTOR_REQUIRED',
-        title: 'Permissao de Gestor Global obrigatoria',
+        title: 'Permissão de Gestor Global obrigatória',
         detail:
-          'Apenas um Gestor Global (acesso a todas as lojas) pode cadastrar novas empresas/concessionarias.',
+          'Apenas um Gestor Global (com acesso a todas as lojas) pode cadastrar novas empresas/concessionárias.',
       });
     }
 
@@ -140,9 +140,9 @@ export class StoresService {
       throw new DomainException({
         status: HttpStatus.CONFLICT,
         code: 'STORE_CODE_ALREADY_EXISTS',
-        title: 'Codigo de loja ja cadastrado',
-        detail: `Ja existe uma concessionaria cadastrada com o codigo "${normalizedCode}".`,
-        errors: [{ field: 'code', message: 'Codigo ja utilizado.' }],
+        title: 'Código de loja já cadastrado',
+        detail: `Já existe uma concessionária cadastrada com o código "${normalizedCode}".`,
+        errors: [{ field: 'code', message: 'Código já utilizado.' }],
       });
     }
 
@@ -155,9 +155,9 @@ export class StoresService {
         throw new DomainException({
           status: HttpStatus.CONFLICT,
           code: 'STORE_CNPJ_ALREADY_EXISTS',
-          title: 'CNPJ ja cadastrado',
-          detail: 'Ja existe uma concessionaria cadastrada com este CNPJ.',
-          errors: [{ field: 'cnpj', message: 'CNPJ ja em uso.' }],
+          title: 'CNPJ já cadastrado',
+          detail: 'Já existe uma concessionária cadastrada com este CNPJ.',
+          errors: [{ field: 'cnpj', message: 'CNPJ já em uso.' }],
         });
       }
     }
@@ -166,9 +166,9 @@ export class StoresService {
       throw new DomainException({
         status: HttpStatus.UNPROCESSABLE_ENTITY,
         code: 'STORE_BRAND_REQUIRED',
-        title: 'Bandeira obrigatoria',
+        title: 'Bandeira obrigatória',
         detail:
-          'Selecione uma bandeira existente (brandId) ou informe codigo e nome de uma nova bandeira.',
+          'Selecione uma bandeira existente ou informe o código e o nome de uma nova bandeira.',
         errors: [{ field: 'brandId', message: 'Selecione ou cadastre uma bandeira.' }],
       });
     }
@@ -185,8 +185,8 @@ export class StoresService {
           throw new DomainException({
             status: HttpStatus.UNPROCESSABLE_ENTITY,
             code: 'STORE_BRAND_NOT_FOUND',
-            title: 'Bandeira nao encontrada',
-            detail: 'A bandeira informada nao existe no cadastro.',
+            title: 'Bandeira não encontrada',
+            detail: 'A bandeira informada não existe no cadastro.',
           });
         }
       } else {
@@ -268,8 +268,8 @@ export class StoresService {
       throw new DomainException({
         status: HttpStatus.FORBIDDEN,
         code: 'STORE_SCOPE_FORBIDDEN',
-        title: 'Acesso negado a concessionaria',
-        detail: 'Voce nao possui permissao para editar dados fiscais desta concessionaria.',
+        title: 'Acesso negado à concessionária',
+        detail: 'Você não possui permissão para editar dados fiscais desta concessionária.',
       });
     }
 
@@ -283,8 +283,8 @@ export class StoresService {
       throw new DomainException({
         status: HttpStatus.NOT_FOUND,
         code: 'STORE_NOT_FOUND',
-        title: 'Concessionaria nao encontrada',
-        detail: 'Nenhuma empresa/concessionaria foi encontrada com este identificador.',
+        title: 'Concessionária não encontrada',
+        detail: 'Nenhuma empresa/concessionária foi encontrada com este identificador.',
       });
     }
 
@@ -300,9 +300,9 @@ export class StoresService {
         throw new DomainException({
           status: HttpStatus.CONFLICT,
           code: 'STORE_CNPJ_ALREADY_EXISTS',
-          title: 'CNPJ ja cadastrado',
-          detail: 'Outra concessionaria ja utiliza este CNPJ.',
-          errors: [{ field: 'cnpj', message: 'CNPJ ja em uso por outra loja.' }],
+          title: 'CNPJ já cadastrado',
+          detail: 'Outra concessionária já utiliza este CNPJ.',
+          errors: [{ field: 'cnpj', message: 'CNPJ já em uso por outra loja.' }],
         });
       }
     }
@@ -372,8 +372,8 @@ export class StoresService {
       throw new DomainException({
         status: HttpStatus.FORBIDDEN,
         code: 'STORE_GLOBAL_GESTOR_REQUIRED',
-        title: 'Permissao de Gestor Global obrigatoria',
-        detail: 'Apenas um Gestor Global pode ativar ou desativar concessionarias.',
+        title: 'Permissão de Gestor Global obrigatória',
+        detail: 'Apenas um Gestor Global pode ativar ou desativar concessionárias.',
       });
     }
 
@@ -387,8 +387,8 @@ export class StoresService {
       throw new DomainException({
         status: HttpStatus.NOT_FOUND,
         code: 'STORE_NOT_FOUND',
-        title: 'Concessionaria nao encontrada',
-        detail: 'Nenhuma concessionaria foi encontrada com este identificador.',
+        title: 'Concessionária não encontrada',
+        detail: 'Nenhuma concessionária foi encontrada com este identificador.',
       });
     }
 
@@ -426,9 +426,9 @@ export class StoresService {
       throw new DomainException({
         status: HttpStatus.UNPROCESSABLE_ENTITY,
         code: 'STORE_INVALID_CNPJ',
-        title: 'CNPJ invalido',
-        detail: 'O CNPJ informado possui digitos verificadores invalidos (Modulo 11).',
-        errors: [{ field: 'cnpj', message: 'Informe um CNPJ valido com 14 digitos.' }],
+        title: 'CNPJ inválido',
+        detail: 'O CNPJ informado é inválido. Verifique os 14 dígitos.',
+        errors: [{ field: 'cnpj', message: 'Informe um CNPJ válido com 14 dígitos.' }],
       });
     }
     return normalizeCnpj(cleaned);

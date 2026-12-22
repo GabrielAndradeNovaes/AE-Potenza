@@ -15,7 +15,7 @@ export interface OrderStatusVisual {
 
 export const ORDER_STATUS_META: Record<OrderStatus, OrderStatusVisual> = {
   [OrderStatus.AGUARDANDO_APROVACAO]: {
-    label: 'Aguardando Aprovacao',
+    label: 'Aguardando Aprovação',
     color: 'warning',
     icon: mdiClockAlertOutline,
   },
@@ -25,12 +25,12 @@ export const ORDER_STATUS_META: Record<OrderStatus, OrderStatusVisual> = {
     icon: mdiCalendarClock,
   },
   [OrderStatus.EM_EXECUCAO]: {
-    label: 'Em Execucao',
+    label: 'Em Execução',
     color: 'primary',
     icon: mdiWrenchClock,
   },
   [OrderStatus.CONCLUIDO]: {
-    label: 'Concluido',
+    label: 'Concluído',
     color: 'success',
     icon: mdiCheckCircleOutline,
   },

@@ -44,8 +44,8 @@ export class JwtAuthGuard implements CanActivate {
       throw new DomainException({
         status: HttpStatus.UNAUTHORIZED,
         code: 'AUTH_MISSING_TOKEN',
-        title: 'Autenticacao obrigatoria',
-        detail: 'Token de acesso nao informado no cabecalho Authorization.',
+        title: 'Autenticação obrigatória',
+        detail: 'Faça login para acessar esta área.',
       });
     }
 
@@ -54,8 +54,8 @@ export class JwtAuthGuard implements CanActivate {
       throw new DomainException({
         status: HttpStatus.UNAUTHORIZED,
         code: 'AUTH_MISSING_TOKEN',
-        title: 'Autenticacao obrigatoria',
-        detail: 'Token de acesso ausente.',
+        title: 'Autenticação obrigatória',
+        detail: 'Faça login para acessar esta área.',
       });
     }
 
@@ -68,8 +68,8 @@ export class JwtAuthGuard implements CanActivate {
       throw new DomainException({
         status: HttpStatus.UNAUTHORIZED,
         code: 'AUTH_INVALID_TOKEN',
-        title: 'Token invalido ou expirado',
-        detail: 'Sessao expirada ou token de acesso invalido.',
+        title: 'Sessão expirada',
+        detail: 'Sua sessão expirou. Faça login novamente.',
       });
     }
 
@@ -94,8 +94,8 @@ export class JwtAuthGuard implements CanActivate {
       throw new DomainException({
         status: HttpStatus.UNAUTHORIZED,
         code: 'AUTH_USER_INACTIVE',
-        title: 'Usuario inativo',
-        detail: 'Sua conta foi desativada ou nao esta mais autorizada.',
+        title: 'Usuário inativo',
+        detail: 'Sua conta foi desativada ou não está mais autorizada.',
       });
     }
 
@@ -120,8 +120,8 @@ export class JwtAuthGuard implements CanActivate {
       throw new DomainException({
         status: HttpStatus.FORBIDDEN,
         code: 'AUTH_PASSWORD_CHANGE_REQUIRED',
-        title: 'Troca obrigatoria de senha',
-        detail: 'Voce deve alterar sua senha inicial antes de acessar este recurso.',
+        title: 'Troca obrigatória de senha',
+        detail: 'Você deve alterar sua senha inicial antes de acessar esta área.',
       });
     }
 

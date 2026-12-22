@@ -20,7 +20,7 @@ const themeToggleLabel = computed(() =>
 
 <template>
   <v-app>
-    <a class="skip-link" href="#auth-main">Pular para o formulario</a>
+    <a class="skip-link" href="#auth-main">Pular para o formulário</a>
 
     <v-main id="auth-main" class="auth-viewport" tabindex="-1">
       <div class="auth-grid">
@@ -31,32 +31,32 @@ const themeToggleLabel = computed(() =>
             </v-avatar>
             <div>
               <div class="text-h6 font-weight-bold text-white">AE Potenza</div>
-              <div class="text-caption text-grey-lighten-1">Gestao de Servicos Corporativa</div>
+              <div class="text-caption text-grey-lighten-1">Gestão de Serviços Corporativa</div>
             </div>
           </div>
 
           <div class="my-auto">
             <h1 class="text-h4 font-weight-bold text-white mb-4">
-              Operacao multi-loja padronizada, auditavel e em tempo real.
+              Operação multi-loja padronizada, auditável e em tempo real.
             </h1>
             <p class="text-body-1 text-grey-lighten-1 mb-6">
-              Controle integrado das filas de estetica e insulfilm, aprovacoes de prazo urgente e
-              fechamento financeiro nas 16 concessionarias do grupo.
+              Controle integrado das filas de estética e insulfilm, aprovações de prazo urgente e
+              fechamento financeiro nas 16 concessionárias do grupo.
             </p>
             <div class="d-flex flex-wrap ga-2">
               <v-chip size="small" variant="outlined" color="grey-lighten-2">7 Bandeiras</v-chip>
               <v-chip size="small" variant="outlined" color="grey-lighten-2">
-                16 Concessionarias
+                16 Concessionárias
               </v-chip>
               <v-chip size="small" variant="outlined" color="grey-lighten-2">
-                27 Servicos Oficiais
+                27 Serviços Oficiais
               </v-chip>
             </div>
           </div>
 
           <div class="d-flex align-center ga-2 text-caption text-grey-lighten-1">
             <v-icon :icon="mdiShieldCheckOutline" size="16" aria-hidden="true" />
-            <span>Acesso restrito a colaboradores autorizados · Conformidade LGPD</span>
+            <span>Acesso restrito a colaboradores autorizados · Proteção de dados (LGPD)</span>
           </div>
         </aside>
 
@@ -85,7 +85,7 @@ const themeToggleLabel = computed(() =>
                 </v-avatar>
                 <div>
                   <div class="text-subtitle-1 font-weight-bold">AE Potenza</div>
-                  <div class="text-caption text-medium-emphasis">Gestao de Servicos</div>
+                  <div class="text-caption text-medium-emphasis">Gestão de Serviços</div>
                 </div>
               </div>
 

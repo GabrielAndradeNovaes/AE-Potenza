@@ -20,8 +20,8 @@ export class CreateCatalogServiceDto {
   code?: string;
 
   @IsString()
-  @IsNotEmpty({ message: 'Informe o nome do servico.' })
-  @MinLength(3, { message: 'Nome do servico deve ter ao menos 3 caracteres.' })
+  @IsNotEmpty({ message: 'Informe o nome do serviço.' })
+  @MinLength(3, { message: 'O nome do serviço deve ter ao menos 3 caracteres.' })
   @MaxLength(140)
   name!: string;
 
@@ -30,12 +30,12 @@ export class CreateCatalogServiceDto {
   @MaxLength(500)
   description?: string | null;
 
-  @IsEnum(ServiceCategory, { message: 'Categoria operacional invalida (GERAL ou INSULFILM).' })
+  @IsEnum(ServiceCategory, { message: 'Fila operacional inválida (Geral ou Insulfilm).' })
   category!: ServiceCategory;
 
   @IsString()
   @IsValidMoneyDecimal({
-    message: 'Informe o preco-base em formato decimal nao negativo valido (ex.: 450.00).',
+    message: 'Informe um preço-base válido (ex.: 450,00).',
   })
   defaultPrice!: string;
 

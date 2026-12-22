@@ -205,20 +205,18 @@ export function buildAuditSummary(params: {
     case AuditAction.ORDER_CANCELED: {
       const reason =
         readStr(after, 'cancellationReason') ?? readStr(after, 'reason') ?? readStr(meta, 'reason');
-      return truncateText(
-        reason ? `O.S. cancelada logicamente: ${reason}` : 'O.S. cancelada logicamente',
-      );
+      return truncateText(reason ? `O.S. cancelada: ${reason}` : 'O.S. cancelada');
     }
     case AuditAction.APPROVAL_APPROVED: {
       const notes = readStr(after, 'decisionNotes');
       const hours = readStr(meta, 'hoursToDelivery');
-      const base = `Prazo < 36h${hours ? ` (${hours}h)` : ''} aprovado -> AGENDADO`;
+      const base = `Prazo < 36h${hours ? ` (${hours}h)` : ''} aprovado -> Agendado`;
       return truncateText(notes ? `${base} (${notes})` : base);
     }
     case AuditAction.APPROVAL_REJECTED: {
       const notes = readStr(after, 'decisionNotes') ?? readStr(after, 'cancellationReason');
       return truncateText(
-        notes ? `Prazo < 36h recusado -> CANCELADO: ${notes}` : 'Prazo < 36h recusado pelo Gestor',
+        notes ? `Prazo < 36h recusado -> Cancelado: ${notes}` : 'Prazo < 36h recusado pelo Gestor',
       );
     }
     case AuditAction.ORDER_STATUS_TRANSITIONED: {
@@ -226,7 +224,7 @@ export function buildAuditSummary(params: {
       const next = readStr(after, 'status');
       const tech = readStr(after, 'technicalNotes');
       const transition =
-        prev && next ? `Status da O.S.: ${prev} -> ${next}` : 'Status da O.S. avancado';
+        prev && next ? `Status da O.S.: ${prev} -> ${next}` : 'Status da O.S. avançado';
       return truncateText(tech ? `${transition} (${tech})` : transition);
     }
     case AuditAction.ORDER_REOPENED_BY_GESTOR: {
@@ -244,8 +242,8 @@ export function buildAuditSummary(params: {
       const veic = readStr(after, 'veicRatePercent') ?? readStr(after, 'veicPercentage');
       return truncateText(
         ac && veic
-          ? `Parametros de comissao atualizados (AC ${ac}% · Veic ${veic}%)`
-          : 'Parametros globais de comissao atualizados',
+          ? `Parâmetros de comissão atualizados (AC ${ac}% · Veic ${veic}%)`
+          : 'Parâmetros globais de comissão atualizados',
       );
     }
     case AuditAction.COMMISSION_BATCH_CREATED: {
@@ -258,7 +256,7 @@ export function buildAuditSummary(params: {
         .filter(Boolean)
         .join(' · ');
       return truncateText(
-        details ? `Fechamento de comissoes gerado (${details})` : 'Fechamento de comissoes gerado',
+        details ? `Fechamento de comissões gerado (${details})` : 'Fechamento de comissões gerado',
       );
     }
     case AuditAction.COMMISSION_ENTRY_PAID: {
@@ -266,13 +264,13 @@ export function buildAuditSummary(params: {
       const ref = readStr(after, 'paymentReference');
       const details = [amount, ref ? `Ref: ${ref}` : null].filter(Boolean).join(' · ');
       return truncateText(
-        details ? `Repasse Pix marcado como PAGO (${details})` : 'Repasse Pix marcado como PAGO',
+        details ? `Repasse Pix marcado como Pago (${details})` : 'Repasse Pix marcado como Pago',
       );
     }
     case AuditAction.COMMISSION_ENTRY_REVERSED: {
       const reason = readStr(after, 'reversalReason') ?? readStr(meta, 'reason');
       return truncateText(
-        reason ? `Repasse Pix estornado para PENDENTE: ${reason}` : 'Repasse Pix estornado',
+        reason ? `Repasse Pix estornado para Pendente: ${reason}` : 'Repasse Pix estornado',
       );
     }
     case AuditAction.STORE_CREATED:
@@ -281,14 +279,14 @@ export function buildAuditSummary(params: {
       const name = readStr(after, 'name');
       const label = [code, name].filter(Boolean).join(' - ');
       const verb = action === AuditAction.STORE_CREATED ? 'cadastrada' : 'atualizada';
-      return truncateText(label ? `Concessionaria ${label} ${verb}` : `Concessionaria ${verb}`);
+      return truncateText(label ? `Concessionária ${label} ${verb}` : `Concessionária ${verb}`);
     }
     case AuditAction.STORE_STATUS_CHANGED: {
       const isActive = readBool(after, 'isActive');
       const code = readStr(after, 'code') ?? readStr(before, 'code');
-      const statusLabel = isActive === null ? 'alterado' : isActive ? 'ATIVADA' : 'DESATIVADA';
+      const statusLabel = isActive === null ? 'alterado' : isActive ? 'ativada' : 'desativada';
       return truncateText(
-        code ? `Concessionaria ${code} ${statusLabel}` : `Status da concessionaria ${statusLabel}`,
+        code ? `Concessionária ${code} ${statusLabel}` : `Status da concessionária ${statusLabel}`,
       );
     }
     case AuditAction.USER_CREATED:
@@ -296,26 +294,26 @@ export function buildAuditSummary(params: {
       const name = readStr(after, 'fullName');
       const role = readStr(after, 'role');
       return truncateText(
-        `Usuario ${name ?? ''} criado${role ? ` (${role})` : ''}`.replace(/\s+/g, ' ').trim(),
+        `Usuário ${name ?? ''} criado${role ? ` (${role})` : ''}`.replace(/\s+/g, ' ').trim(),
       );
     }
     case AuditAction.USER_UPDATED: {
       const name = readStr(after, 'fullName');
       const role = readStr(after, 'role');
       return truncateText(
-        `Usuario ${name ?? ''} atualizado${role ? ` (${role})` : ''}`.replace(/\s+/g, ' ').trim(),
+        `Usuário ${name ?? ''} atualizado${role ? ` (${role})` : ''}`.replace(/\s+/g, ' ').trim(),
       );
     }
     case AuditAction.USER_STATUS_CHANGED: {
       const isActive = readBool(after, 'isActive');
       return isActive === null
-        ? 'Status do usuario alterado'
+        ? 'Status do usuário alterado'
         : isActive
-          ? 'Usuario reativado pelo Gestor'
-          : 'Usuario desativado logicamente (sessoes revogadas)';
+          ? 'Usuário reativado pelo Gestor'
+          : 'Usuário desativado (sessões encerradas)';
     }
     case AuditAction.USER_PASSWORD_RESET:
-      return 'Senha redefinida pelo Gestor (troca obrigatoria no proximo acesso)';
+      return 'Senha redefinida pelo Gestor (troca obrigatória no próximo acesso)';
     case AuditAction.VENDOR_CREATED:
     case AuditAction.VENDOR_QUICK_CREATED:
     case AuditAction.VENDOR_UPDATED: {
@@ -325,7 +323,7 @@ export function buildAuditSummary(params: {
         action === AuditAction.VENDOR_UPDATED
           ? 'atualizado'
           : action === AuditAction.VENDOR_QUICK_CREATED
-            ? 'cadastrado (cadastro rapido na O.S.)'
+            ? 'cadastrado (cadastro rápido na O.S.)'
             : 'cadastrado';
       return truncateText(
         `Vendedor ${name ?? ''} ${verb}${roleType ? ` (${roleType})` : ''}`
@@ -339,7 +337,7 @@ export function buildAuditSummary(params: {
         ? 'Status do vendedor alterado'
         : isActive
           ? 'Vendedor reativado'
-          : 'Vendedor desativado logicamente';
+          : 'Vendedor desativado';
     }
     case AuditAction.VENDOR_CSV_IMPORTED: {
       const created = readStr(after, 'created');
@@ -347,8 +345,8 @@ export function buildAuditSummary(params: {
       const skipped = readStr(after, 'skipped');
       return truncateText(
         created !== null
-          ? `Importacao CSV de vendedores: ${created} criado(s), ${updated ?? 0} atualizado(s), ${skipped ?? 0} ignorado(s)`
-          : 'Importacao CSV de vendedores concluida',
+          ? `Importação CSV de vendedores: ${created} criado(s), ${updated ?? 0} atualizado(s), ${skipped ?? 0} ignorado(s)`
+          : 'Importação CSV de vendedores concluída',
       );
     }
     case AuditAction.CATALOG_SERVICE_CREATED:
@@ -358,30 +356,30 @@ export function buildAuditSummary(params: {
       const price = formatMoneySafe(readStr(after, 'defaultPrice'));
       const verb = action === AuditAction.CATALOG_SERVICE_CREATED ? 'criado' : 'atualizado';
       const parts = [code, name, price].filter(Boolean).join(' · ');
-      return truncateText(parts ? `Servico ${verb} (${parts})` : `Servico do catalogo ${verb}`);
+      return truncateText(parts ? `Serviço ${verb} (${parts})` : `Serviço do catálogo ${verb}`);
     }
     case AuditAction.CATALOG_SERVICE_STATUS_CHANGED: {
       const isActive = readBool(after, 'isActive');
       return isActive === null
-        ? 'Status do servico alterado'
+        ? 'Status do serviço alterado'
         : isActive
-          ? 'Servico reativado no catalogo'
-          : 'Servico desativado logicamente no catalogo';
+          ? 'Serviço reativado no catálogo'
+          : 'Serviço desativado no catálogo';
     }
     case AuditAction.AUTH_LOGIN_SUCCESS:
       return 'Login corporativo realizado com sucesso';
     case AuditAction.AUTH_LOGIN_FAILED:
-      return 'Tentativa de login recusada (credenciais invalidas)';
+      return 'Tentativa de login recusada (credenciais inválidas)';
     case AuditAction.AUTH_LOGIN_LOCKED:
       return 'Conta temporariamente bloqueada por excesso de tentativas de login';
     case AuditAction.AUTH_LOGOUT:
-      return 'Sessao encerrada pelo usuario (refresh token revogado)';
+      return 'Sessão encerrada pelo usuário';
     case AuditAction.AUTH_PASSWORD_CHANGED:
-      return 'Senha alterada pelo colaborador (demais sessoes revogadas)';
+      return 'Senha alterada pelo colaborador (demais sessões encerradas)';
     case AuditAction.AUTH_REFRESH_ROTATED:
-      return 'Token de sessao rotacionado silenciosamente';
+      return 'Sessão renovada automaticamente';
     case AuditAction.AUTH_REFRESH_REUSE_DETECTED:
-      return 'Alerta de seguranca: reuso de refresh token detectado (familia revogada)';
+      return 'Alerta de segurança: tentativa indevida de reutilização de sessão (acessos encerrados)';
     default:
       return truncateText(`${entity} · ${action}`);
   }

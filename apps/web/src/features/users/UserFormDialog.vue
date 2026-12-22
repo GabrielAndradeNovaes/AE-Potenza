@@ -162,7 +162,7 @@ function handleSubmit(): void {
   localValidationError.value = null;
 
   if (fullName.value.trim().length < 3) {
-    localValidationError.value = 'Informe o nome completo (minimo 3 caracteres).';
+    localValidationError.value = 'Informe o nome completo (mínimo 3 caracteres).';
     return;
   }
 
@@ -175,20 +175,20 @@ function handleSubmit(): void {
 
   if (!allStores.value && selectedStoreIds.value.length === 0) {
     localValidationError.value =
-      'Selecione ao menos uma concessionaria ou ative acesso a todas as lojas.';
+      'Selecione ao menos uma concessionária ou ative acesso a todas as lojas.';
     return;
   }
 
   if (!isEditMode.value) {
     const cleanCpf = sanitizeCpfInput(cpf.value);
     if (!isValidCpf(cleanCpf)) {
-      localValidationError.value = 'Informe um CPF valido (11 digitos verificados).';
+      localValidationError.value = 'CPF inválido. Informe um CPF válido com 11 dígitos.';
       return;
     }
     const strength = evaluatePasswordStrength(password.value);
     if (!strength.valid) {
       localValidationError.value =
-        'A senha inicial deve ter no minimo 8 caracteres, letra maiuscula, minuscula e numero.';
+        'A senha inicial deve ter no mínimo 8 caracteres, letra maiúscula, minúscula e número.';
       return;
     }
 
@@ -238,10 +238,10 @@ function handleSubmit(): void {
           </v-avatar>
           <div>
             <h2 id="user-dialog-title" class="text-h6 font-weight-bold mb-0">
-              {{ isEditMode ? 'Editar Colaborador e Permissoes' : 'Novo Colaborador' }}
+              {{ isEditMode ? 'Editar Colaborador e Permissões' : 'Novo Colaborador' }}
             </h2>
             <p class="text-caption text-medium-emphasis mb-0">
-              Defina o perfil RBAC e o vinculo multi-loja agrupado por bandeira.
+              Defina o perfil de acesso e as concessionárias vinculadas por bandeira.
             </p>
           </div>
         </div>
@@ -285,8 +285,8 @@ function handleSubmit(): void {
                 validate-on="blur lazy"
                 :rules="isEditMode ? [] : [(v) => validateCpfRule(String(v ?? ''), true)]"
                 :disabled="isEditMode || saving"
-                :hint="isEditMode ? 'CPF protegido apos o cadastro (LGPD)' : ''"
-                persistent-hint
+                :hint="isEditMode ? 'O CPF não pode ser alterado após o cadastro' : ''"
+                :persistent-hint="isEditMode"
                 required
                 @input="handleCpfInput"
                 @paste="handleCpfPaste"
@@ -315,7 +315,7 @@ function handleSubmit(): void {
                 :items="roleOptions"
                 item-title="shortLabel"
                 item-value="value"
-                label="Perfil de acesso (RBAC)"
+                label="Perfil de acesso"
                 required
                 :disabled="saving"
               >
@@ -333,9 +333,9 @@ function handleSubmit(): void {
               <v-col cols="12" md="7">
                 <v-text-field
                   v-model="password"
-                  label="Senha inicial temporaria"
+                  label="Senha inicial temporária"
                   type="password"
-                  hint="Minimo 8 caracteres, maiuscula, minuscula e numero"
+                  hint="Mínimo 8 caracteres, maiúscula, minúscula e número"
                   persistent-hint
                   required
                   :disabled="saving"
@@ -344,7 +344,7 @@ function handleSubmit(): void {
               <v-col cols="12" md="5" class="d-flex align-center">
                 <v-switch
                   v-model="mustChangePassword"
-                  label="Exigir troca no 1o acesso"
+                  label="Exigir troca no 1º acesso"
                   color="primary"
                   hide-details
                   :disabled="saving"
@@ -357,14 +357,12 @@ function handleSubmit(): void {
 
           <div class="d-flex flex-wrap align-center justify-space-between ga-3 mb-3">
             <div>
-              <h3 class="text-subtitle-2 font-weight-bold mb-0">
-                Escopo Multi-Loja (Concessionarias Vinculadas)
-              </h3>
+              <h3 class="text-subtitle-2 font-weight-bold mb-0">Concessionárias Vinculadas</h3>
               <p class="text-caption text-medium-emphasis mb-0">
                 {{
                   allStores
-                    ? `Acesso global habilitado para todas as ${totalAvailableStores} concessionarias.`
-                    : `${selectedStoreIds.length} de ${totalAvailableStores} concessionaria(s) selecionada(s).`
+                    ? `Acesso habilitado para todas as ${totalAvailableStores} concessionárias.`
+                    : `${selectedStoreIds.length} de ${totalAvailableStores} concessionária(s) selecionada(s).`
                 }}
               </p>
             </div>
@@ -378,9 +376,7 @@ function handleSubmit(): void {
               :disabled="saving"
             >
               <template #label>
-                <span class="text-body-2 font-weight-semibold">
-                  Todas as 16 Lojas (Escopo Global)
-                </span>
+                <span class="text-body-2 font-weight-semibold">Todas as 16 Lojas</span>
               </template>
             </v-switch>
           </div>
@@ -392,7 +388,7 @@ function handleSubmit(): void {
             :icon="mdiShieldCheckOutline"
             density="compact"
           >
-            Este usuario tera acesso irrestrito a todas as 7 bandeiras e 16 concessionarias ativas.
+            Este usuário terá acesso a todas as 7 bandeiras e 16 concessionárias ativas.
           </v-alert>
 
           <v-row v-else dense>
@@ -454,7 +450,7 @@ function handleSubmit(): void {
           :loading="saving"
           class="potenza-touch-target"
         >
-          {{ isEditMode ? 'Salvar Alteracoes' : 'Criar Colaborador' }}
+          {{ isEditMode ? 'Salvar Alterações' : 'Criar Colaborador' }}
         </v-btn>
       </div>
     </v-card>

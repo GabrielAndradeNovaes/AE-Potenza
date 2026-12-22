@@ -170,7 +170,7 @@ const mergedVeicVendors = computed<VendorLookupItemDto[]>(() => {
 
 function openQuickVendor(slot: 'AC' | 'VEIC', prefillName = ''): void {
   if (!storeId.value) {
-    uiStore.notify('Selecione uma concessionaria antes de cadastrar um vendedor.', 'warning');
+    uiStore.notify('Selecione uma concessionária antes de cadastrar um vendedor.', 'warning');
     return;
   }
   quickVendorSlot.value = slot;
@@ -311,14 +311,14 @@ const createMutation = useMutation({
   onSuccess: async (result) => {
     await queryClient.invalidateQueries({ queryKey: ['orders'] });
     const message = result.split
-      ? `Split automatico executado: 2 O.S. vinculadas criadas (#${result.orders[0]?.orderNumber} e #${result.orders[1]?.orderNumber}).`
-      : `Ordem de Servico #${result.orders[0]?.orderNumber} criada com sucesso.`;
+      ? `Agendamento dividido automaticamente em 2 O.S. vinculadas (#${result.orders[0]?.orderNumber} e #${result.orders[1]?.orderNumber}).`
+      : `Ordem de Serviço #${result.orders[0]?.orderNumber} criada com sucesso.`;
     uiStore.notify(message, 'success');
     await router.push('/orders');
   },
   onError: (err: unknown) => {
     formError.value =
-      err instanceof ApiError ? err.detail : 'Nao foi possivel salvar o agendamento.';
+      err instanceof ApiError ? err.detail : 'Não foi possível salvar o agendamento.';
   },
 });
 
@@ -326,15 +326,15 @@ function handleSubmit(): void {
   formError.value = null;
 
   if (!storeId.value) {
-    formError.value = 'Selecione a concessionaria.';
+    formError.value = 'Selecione a concessionária.';
     return;
   }
   if (vehicleModel.value.trim().length < 2) {
-    formError.value = 'Informe o modelo do veiculo.';
+    formError.value = 'Informe o modelo do veículo.';
     return;
   }
   if (draftItems.value.length === 0) {
-    formError.value = 'Adicione ao menos um servico do catalogo oficial.';
+    formError.value = 'Adicione ao menos um serviço do catálogo oficial.';
     return;
   }
   const phoneValidation = validatePhoneRule(customerPhone.value, false);
@@ -345,17 +345,17 @@ function handleSubmit(): void {
   for (const item of draftItems.value) {
     const qty = Number(sanitizeDigitsOnly(item.quantity, 2));
     if (!Number.isInteger(qty) || qty < 1 || qty > 99) {
-      formError.value = `Quantidade invalida no servico "${item.service.name}" (informe de 1 a 99).`;
+      formError.value = `Quantidade inválida no serviço "${item.service.name}" (informe de 1 a 99).`;
       return;
     }
     if (!toCanonicalCurrencyDecimal(item.unitPrice)) {
-      formError.value = `Preco invalido no servico "${item.service.name}". Use formato decimal >= 0 (ex.: 450.00).`;
+      formError.value = `Preço inválido no serviço "${item.service.name}". Informe um valor válido (ex.: 450.00).`;
       return;
     }
   }
   if (!scheduleCheck.value.valid) {
     formError.value =
-      'Verifique as datas e horario de entrega (data >= hoje, entrega >= servico e hora >= 08:00).';
+      'Verifique as datas e o horário de entrega (data a partir de hoje, entrega a partir da data do serviço e horário a partir das 08:00).';
     return;
   }
   if (
@@ -363,7 +363,7 @@ function handleSubmit(): void {
     !isGestor.value &&
     urgencyReason.value.trim().length < MIN_JUSTIFICATION_LENGTH
   ) {
-    formError.value = `Prazo inferior a 36 horas exige justificativa de urgencia com no minimo ${MIN_JUSTIFICATION_LENGTH} caracteres.`;
+    formError.value = `Prazo inferior a 36 horas exige justificativa de urgência com no mínimo ${MIN_JUSTIFICATION_LENGTH} caracteres.`;
     return;
   }
 
@@ -383,14 +383,14 @@ function handleSubmit(): void {
           :prepend-icon="mdiArrowLeft"
           class="px-0 mb-1"
         >
-          Voltar para Ordens de Servico
+          Voltar para Ordens de Serviço
         </v-btn>
         <h1 id="order-create-heading" class="text-h5 font-weight-bold mb-1">
           Novo Agendamento de O.S.
         </h1>
         <p class="text-body-2 text-medium-emphasis mb-0">
-          Regras de prazo (America/Sao_Paulo), split automatico de filas e snapshot de Pix validados
-          no servidor.
+          Preencha os dados do veículo, prazo de entrega e serviços para encaminhar às filas da
+          oficina.
         </p>
       </div>
     </div>
@@ -416,7 +416,7 @@ function handleSubmit(): void {
           <!-- Bloco 1: Concessionaria, Tipo e Datas -->
           <v-card class="pa-5 mb-5">
             <h2 class="text-subtitle-1 font-weight-bold mb-4">
-              1. Concessionaria, Tipo e Agendamento
+              1. Concessionária, Tipo e Agendamento
             </h2>
             <v-row dense>
               <v-col cols="12" sm="7">
@@ -425,7 +425,7 @@ function handleSubmit(): void {
                   :items="scopeStore.stores"
                   item-title="name"
                   item-value="id"
-                  label="Concessionaria"
+                  label="Concessionária"
                   :disabled="scopeStore.isSingleStore"
                   required
                 />
@@ -444,19 +444,19 @@ function handleSubmit(): void {
               <v-col cols="12" sm="3">
                 <v-text-field
                   v-model="serviceDate"
-                  label="Data Servico"
+                  label="Data do Serviço"
                   type="date"
                   :min="todaySp"
                   required
                 />
               </v-col>
               <v-col cols="12" sm="3">
-                <v-text-field v-model="serviceTime" label="Hora Inicio" type="time" />
+                <v-text-field v-model="serviceTime" label="Hora de Início" type="time" />
               </v-col>
               <v-col cols="12" sm="3">
                 <v-text-field
                   v-model="deliveryDate"
-                  label="Data Entrega"
+                  label="Data de Entrega"
                   type="date"
                   :min="serviceDate"
                   required
@@ -465,7 +465,7 @@ function handleSubmit(): void {
               <v-col cols="12" sm="3">
                 <v-text-field
                   v-model="deliveryTime"
-                  label="Hora Entrega (min 08:00)"
+                  label="Hora de Entrega (mín. 08:00)"
                   type="time"
                   min="08:00"
                   required
@@ -483,8 +483,8 @@ function handleSubmit(): void {
               role="status"
             >
               <strong>Prazo Urgente (&lt; 36 horas — {{ scheduleCheck.hoursToDelivery }}h):</strong>
-              Esta O.S. sera criada em <strong>AGUARDANDO APROVACAO</strong> e enviada ao Gestor da
-              loja. Informe a justificativa obrigatoria abaixo.
+              Esta O.S. será criada em <strong>Aguardando Aprovação</strong> e enviada ao Gestor da
+              loja. Informe a justificativa obrigatória abaixo.
             </v-alert>
 
             <v-alert
@@ -496,8 +496,8 @@ function handleSubmit(): void {
               role="status"
             >
               <strong>Prazo &lt; 36h ({{ scheduleCheck.hoursToDelivery }}h):</strong>
-              Como Gestor, esta O.S. entrara diretamente como <strong>AGENDADO</strong> com registro
-              de auto-aprovacao na trilha de auditoria.
+              Como Gestor, esta O.S. entrará diretamente como <strong>Agendado</strong> com registro
+              de autoaprovação na auditoria.
             </v-alert>
 
             <v-textarea
@@ -505,8 +505,8 @@ function handleSubmit(): void {
               v-model="urgencyReason"
               :label="
                 isGestor
-                  ? 'Justificativa de Urgencia (opcional para Gestor)'
-                  : 'Justificativa de Urgencia (obrigatoria, minimo 10 caracteres)'
+                  ? 'Justificativa de Urgência (opcional para Gestor)'
+                  : 'Justificativa de Urgência (obrigatória, mínimo 10 caracteres)'
               "
               rows="2"
               auto-grow
@@ -517,12 +517,12 @@ function handleSubmit(): void {
 
           <!-- Bloco 2: Veiculo, Pedido/RC e Cliente -->
           <v-card class="pa-5 mb-5">
-            <h2 class="text-subtitle-1 font-weight-bold mb-4">2. Veiculo, Pedido/O.S. e Cliente</h2>
+            <h2 class="text-subtitle-1 font-weight-bold mb-4">2. Veículo, Pedido/O.S. e Cliente</h2>
             <v-row dense>
               <v-col cols="12" sm="6">
                 <v-text-field
                   v-model="vehicleModel"
-                  label="Modelo do Veiculo"
+                  label="Modelo do Veículo"
                   placeholder="Ex.: Fiat Fastback Limited"
                   required
                 />
@@ -548,7 +548,7 @@ function handleSubmit(): void {
               <v-col cols="12" sm="3">
                 <v-text-field
                   :model-value="vehicleChassis"
-                  label="Chassi (ou ultimos 8)"
+                  label="Chassi (ou últimos 8)"
                   maxlength="32"
                   @input="
                     applyMaskedInputEvent(
@@ -565,7 +565,7 @@ function handleSubmit(): void {
               <v-col cols="12" sm="4">
                 <v-text-field
                   :model-value="externalOrderRef"
-                  label="Pedido / O.S. Concessionaria"
+                  label="Pedido / O.S. Concessionária"
                   maxlength="64"
                   @input="
                     applyMaskedInputEvent(
@@ -582,7 +582,7 @@ function handleSubmit(): void {
               <v-col cols="12" sm="4">
                 <v-text-field
                   :model-value="rcReference"
-                  label="Numero da RC"
+                  label="Número da RC"
                   maxlength="64"
                   @input="
                     applyMaskedInputEvent(
@@ -626,7 +626,7 @@ function handleSubmit(): void {
 
           <!-- Bloco 3: Servicos do Catalogo Oficial -->
           <v-card class="pa-5 mb-5">
-            <h2 class="text-subtitle-1 font-weight-bold mb-4">3. Servicos do Catalogo Oficial</h2>
+            <h2 class="text-subtitle-1 font-weight-bold mb-4">3. Serviços do Catálogo Oficial</h2>
 
             <div class="d-flex flex-wrap ga-2 mb-4">
               <v-autocomplete
@@ -634,7 +634,7 @@ function handleSubmit(): void {
                 :items="catalogServices"
                 item-title="name"
                 item-value="id"
-                label="Buscar servico (22 GERAL + 5 INSULFILM)"
+                label="Buscar serviço (22 GERAL + 5 INSULFILM)"
                 density="compact"
                 hide-details
                 class="flex-grow-1"
@@ -660,7 +660,7 @@ function handleSubmit(): void {
               </v-btn>
             </div>
 
-            <!-- Alerta de Split Automatico -->
+            <!-- Alerta de Divisao Automatica de Filas -->
             <v-alert
               v-if="willAutoSplit"
               type="info"
@@ -669,17 +669,17 @@ function handleSubmit(): void {
               class="mb-4"
               role="status"
             >
-              <strong>Split Automatico de Filas:</strong> Voce combinou servicos das categorias
-              <strong>GERAL</strong> e <strong>INSULFILM</strong>. Ao salvar, o sistema criara
-              automaticamente <strong>2 O.S. vinculadas</strong> (uma para o Patio Geral e outra
-              para a Agenda Insulfilm) na mesma transacao.
+              <strong>Divisão Automática de Filas:</strong> Você combinou serviços das categorias
+              <strong>GERAL</strong> e <strong>INSULFILM</strong>. Ao salvar, o sistema criará
+              automaticamente <strong>2 O.S. vinculadas</strong> (uma para o Pátio Geral e outra
+              para a Agenda Insulfilm).
             </v-alert>
 
             <div
               v-if="draftItems.length === 0"
               class="potenza-card pa-6 text-center text-body-2 text-medium-emphasis"
             >
-              Nenhum servico adicionado ainda. Selecione um ou mais itens do catalogo acima.
+              Nenhum serviço adicionado ainda. Selecione um ou mais itens do catálogo acima.
             </div>
 
             <div v-else class="d-flex flex-column ga-2">
@@ -781,16 +781,16 @@ function handleSubmit(): void {
             </div>
           </v-card>
 
-          <!-- Bloco 4: Equipe Comercial (Autocomplete LGPD + Cadastro Rapido na Hora) -->
+          <!-- Bloco 4: Equipe Comercial -->
           <v-card class="pa-5">
             <h2 class="text-subtitle-1 font-weight-bold mb-4">
-              4. Equipe Comercial &amp; Vinculo Automatico de Pix
+              4. Equipe Comercial &amp; Vínculo Automático de Pix
             </h2>
             <v-row dense>
               <v-col cols="12" sm="6">
                 <div class="d-flex align-center justify-space-between mb-1">
                   <span class="text-caption font-weight-semibold text-medium-emphasis">
-                    Vendedor AC (Acessorios)
+                    Vendedor AC (Acessórios)
                   </span>
                   <v-btn
                     size="x-small"
@@ -809,7 +809,7 @@ function handleSubmit(): void {
                   :items="mergedAcVendors"
                   item-title="name"
                   item-value="id"
-                  label="Vendedor AC (Acessorios)"
+                  label="Vendedor AC (Acessórios)"
                   clearable
                 >
                   <template #no-data>
@@ -847,7 +847,7 @@ function handleSubmit(): void {
               <v-col cols="12" sm="6">
                 <div class="d-flex align-center justify-space-between mb-1">
                   <span class="text-caption font-weight-semibold text-medium-emphasis">
-                    Vendedor Veic (Veiculos)
+                    Vendedor Veic (Veículos)
                   </span>
                   <v-btn
                     size="x-small"
@@ -866,7 +866,7 @@ function handleSubmit(): void {
                   :items="mergedVeicVendors"
                   item-title="name"
                   item-value="id"
-                  label="Vendedor Veic (Veiculos)"
+                  label="Vendedor Veic (Veículos)"
                   clearable
                 >
                   <template #no-data>
@@ -904,7 +904,7 @@ function handleSubmit(): void {
               <v-col cols="12">
                 <v-textarea
                   v-model="commercialNotes"
-                  label="Observacoes comerciais / entrega (opcional)"
+                  label="Observações comerciais / entrega (opcional)"
                   rows="2"
                   auto-grow
                 />
@@ -913,10 +913,10 @@ function handleSubmit(): void {
           </v-card>
         </v-col>
 
-        <!-- Coluna lateral: Resumo Financeiro (Payload Stripping na UI!) e Envio -->
+        <!-- Coluna lateral: Resumo Financeiro e Envio -->
         <v-col cols="12" lg="4">
           <v-card class="pa-5 sticky-summary">
-            <h2 class="text-subtitle-1 font-weight-bold mb-4">Resumo da Ordem de Servico</h2>
+            <h2 class="text-subtitle-1 font-weight-bold mb-4">Resumo da Ordem de Serviço</h2>
 
             <dl class="text-body-2 d-flex flex-column ga-2 mb-4">
               <div class="d-flex justify-space-between">
@@ -926,7 +926,7 @@ function handleSubmit(): void {
               <div class="d-flex justify-space-between">
                 <dt class="text-medium-emphasis">O.S. geradas</dt>
                 <dd class="font-weight-semibold tabular-nums mb-0">
-                  {{ willAutoSplit ? '2 (Split GERAL + INSULFILM)' : '1' }}
+                  {{ willAutoSplit ? '2 (GERAL + INSULFILM)' : '1' }}
                 </dd>
               </div>
               <div class="d-flex justify-space-between">
@@ -949,7 +949,7 @@ function handleSubmit(): void {
                   </dd>
                 </div>
                 <div class="d-flex justify-space-between text-caption text-success">
-                  <dt>Lucro Liquido ({{ financialPreview.marginPercent }}%)</dt>
+                  <dt>Lucro Líquido ({{ financialPreview.marginPercent }}%)</dt>
                   <dd class="font-weight-bold tabular-nums mb-0">
                     {{ formatCentsToBrl(financialPreview.marginCents) }}
                   </dd>
@@ -978,12 +978,12 @@ function handleSubmit(): void {
       v-if="!mdAndUp"
       class="mobile-order-submit-bar px-4 py-2 d-flex align-center justify-space-between ga-3"
       role="region"
-      aria-label="Resumo rapido e envio do agendamento"
+      aria-label="Resumo rápido e envio do agendamento"
     >
       <div class="min-w-0">
         <div class="text-caption text-medium-emphasis d-flex align-center ga-1">
           <span>Total</span>
-          <span v-if="willAutoSplit" class="text-info font-weight-bold">· Split 2 O.S.</span>
+          <span v-if="willAutoSplit" class="text-info font-weight-bold">· 2 O.S. vinculadas</span>
           <span v-else-if="isUrgentPreview && !isGestor" class="text-warning font-weight-bold">
             · &lt;36h
           </span>

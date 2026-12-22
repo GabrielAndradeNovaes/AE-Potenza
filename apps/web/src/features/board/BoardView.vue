@@ -34,7 +34,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useDisplay } from 'vuetify';
-import { formatIsoDateBr } from '@/features/orders/order-status.meta';
+import { ORDER_STATUS_META, formatIsoDateBr } from '@/features/orders/order-status.meta';
 import { ApiError } from '@/services/api-client';
 import { getBoardOrdersApi, transitionOrderApi } from '@/services/orders.api';
 import { useAuthStore } from '@/stores/auth.store';
@@ -176,7 +176,10 @@ const transitionMutation = useMutation({
     transitionDialogOpen.value = false;
     transitionCard.value = null;
     transitionError.value = null;
-    uiStore.notify(`O.S. #${updated.orderNumber} movida para ${updated.status}.`, 'success');
+    uiStore.notify(
+      `O.S. #${updated.orderNumber} movida para ${ORDER_STATUS_META[updated.status].label}.`,
+      'success',
+    );
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ['board'] }),
       queryClient.invalidateQueries({ queryKey: ['orders'] }),
@@ -187,14 +190,14 @@ const transitionMutation = useMutation({
       transitionDialogOpen.value = false;
       transitionCard.value = null;
       uiStore.notify(
-        'Conflito de versao: outro operador ja movimentou esta O.S. Quadro atualizado.',
+        'Esta O.S. foi atualizada por outro usuário. Os dados foram recarregados para sua segurança.',
         'warning',
       );
       await queryClient.invalidateQueries({ queryKey: ['board'] });
       return;
     }
     transitionError.value =
-      err instanceof ApiError ? err.detail : 'Nao foi possivel atualizar status da O.S.';
+      err instanceof ApiError ? err.detail : 'Não foi possível atualizar o status da O.S.';
   },
 });
 
@@ -216,7 +219,7 @@ function submitTransition(): void {
     isReopenTransition.value &&
     transitionReason.value.trim().length < MIN_CANCELLATION_REASON_LENGTH
   ) {
-    transitionError.value = `Informe o motivo da reabertura (minimo ${MIN_CANCELLATION_REASON_LENGTH} caracteres).`;
+    transitionError.value = `Informe o motivo da reabertura (mínimo ${MIN_CANCELLATION_REASON_LENGTH} caracteres).`;
     return;
   }
   transitionMutation.mutate();
@@ -232,12 +235,12 @@ function exitTvMode(): void {
 
 const SLA_META: Record<BoardSlaLevel, { label: string; color: string; icon: string }> = {
   [BoardSlaLevel.CRITICAL]: {
-    label: 'Critico',
+    label: 'Crítico',
     color: 'error',
     icon: mdiAlertOctagonOutline,
   },
   [BoardSlaLevel.WARNING]: {
-    label: 'Atencao',
+    label: 'Atenção',
     color: 'warning',
     icon: mdiClockAlertOutline,
   },
@@ -256,7 +259,7 @@ const SLA_META: Record<BoardSlaLevel, { label: string; color: string; icon: stri
 const columnsConfig = computed(() => [
   {
     key: 'pending' as const,
-    title: 'Aguardando Inicio',
+    title: 'Aguardando Início',
     shortTitle: 'Aguardando',
     status: OrderStatus.AGENDADO,
     color: themeStore.isDark ? '#60A5FA' : '#0369A1',
@@ -264,8 +267,8 @@ const columnsConfig = computed(() => [
   },
   {
     key: 'inProgress' as const,
-    title: 'Em Aplicacao',
-    shortTitle: 'Em Aplicacao',
+    title: 'Em Aplicação',
+    shortTitle: 'Em Aplicação',
     status: OrderStatus.EM_EXECUCAO,
     color: themeStore.isDark ? '#FB923C' : '#EA580C',
     cards: data.value?.columns.inProgress ?? [],
@@ -307,11 +310,11 @@ const activeMobileColumn = computed(
             {{
               activeCategory === ServiceCategory.INSULFILM
                 ? 'AGENDA INSULFILM — OFICINA'
-                : 'PATIO & AGENDA GERAL — OFICINA'
+                : 'PÁTIO & AGENDA GERAL — OFICINA'
             }}
           </h1>
           <div class="tv-subtitle tabular-nums">
-            Total na fila: {{ data?.total ?? 0 }} veiculo(s)
+            Total na fila: {{ data?.total ?? 0 }} veículo(s)
           </div>
         </div>
       </div>
@@ -387,7 +390,7 @@ const activeMobileColumn = computed(
 
         <div class="tv-cards-list pa-3 d-flex flex-column ga-3">
           <div v-if="col.cards.length === 0" class="tv-empty text-center py-6">
-            Nenhum veiculo nesta etapa
+            Nenhum veículo nesta etapa
           </div>
           <article
             v-for="card in col.cards"
@@ -432,7 +435,7 @@ const activeMobileColumn = computed(
             {{
               activeCategory === ServiceCategory.INSULFILM
                 ? 'Agenda Insulfilm'
-                : 'Patio & Agenda Geral'
+                : 'Pátio & Agenda Geral'
             }}
           </h1>
           <v-chip
@@ -446,7 +449,7 @@ const activeMobileColumn = computed(
           </v-chip>
         </div>
         <p class="text-body-2 text-medium-emphasis mb-0">
-          Fila operacional em tempo real · Atualizacao automatica via WebSocket.
+          Fila operacional com conexão em tempo real e atualização automática.
         </p>
       </div>
 
@@ -489,7 +492,7 @@ const activeMobileColumn = computed(
       class="mb-4"
     >
       <strong>Modo Somente Leitura (Consultor):</strong> Acompanhe em tempo real o andamento e o
-      horario previsto de entrega dos veiculos de suas lojas.
+      horário previsto de entrega dos veículos de suas lojas.
     </v-alert>
 
     <!-- Filtros -->
@@ -498,7 +501,7 @@ const activeMobileColumn = computed(
         <v-col cols="12" md="6">
           <v-text-field
             v-model="search"
-            label="Buscar por O.S., veiculo, placa, chassi ou cliente"
+            label="Buscar por O.S., veículo, placa, chassi ou cliente"
             :prepend-inner-icon="mdiMagnify"
             density="compact"
             hide-details
@@ -508,7 +511,7 @@ const activeMobileColumn = computed(
         <v-col cols="12" sm="8" md="4">
           <v-text-field
             v-model="dateFilter"
-            label="Filtrar por data (servico ou entrega)"
+            label="Filtrar por data (serviço ou entrega)"
             type="date"
             density="compact"
             hide-details
@@ -548,7 +551,7 @@ const activeMobileColumn = computed(
       <div
         class="mobile-status-tabs mb-4"
         role="tablist"
-        aria-label="Filtrar fila do patio por status"
+        aria-label="Filtrar fila do pátio por status"
       >
         <button
           v-for="col in columnsConfig"
@@ -621,7 +624,7 @@ const activeMobileColumn = computed(
           </div>
 
           <div v-if="card.technicalNotes" class="tech-note pa-2 rounded text-caption mb-3">
-            <strong>Obs. Tecnica:</strong> {{ card.technicalNotes }}
+            <strong>Obs. Técnica:</strong> {{ card.technicalNotes }}
           </div>
 
           <div v-if="canOperate" class="d-flex flex-column ga-2 pt-2 border-t">
@@ -633,7 +636,7 @@ const activeMobileColumn = computed(
               class="potenza-touch-target text-none font-weight-semibold"
               @click="openTransition(card, 'EM_EXECUCAO')"
             >
-              Iniciar Aplicacao
+              Iniciar Aplicação
             </v-btn>
 
             <template v-else-if="card.status === OrderStatus.EM_EXECUCAO">
@@ -644,7 +647,7 @@ const activeMobileColumn = computed(
                 class="potenza-touch-target text-none font-weight-semibold"
                 @click="openTransition(card, 'CONCLUIDO')"
               >
-                Concluir Servico
+                Concluir Serviço
               </v-btn>
               <v-btn
                 v-if="isGestor"
@@ -750,7 +753,7 @@ const activeMobileColumn = computed(
               </div>
 
               <div v-if="card.technicalNotes" class="tech-note pa-2 rounded text-caption mb-3">
-                <strong>Obs. Tecnica:</strong> {{ card.technicalNotes }}
+                <strong>Obs. Técnica:</strong> {{ card.technicalNotes }}
               </div>
 
               <!-- Acoes de Transicao (exclusivas INSTALADOR e GESTOR, >= 44px mobile) -->
@@ -764,7 +767,7 @@ const activeMobileColumn = computed(
                   class="potenza-touch-target"
                   @click="openTransition(card, 'EM_EXECUCAO')"
                 >
-                  Iniciar Aplicacao
+                  Iniciar Aplicação
                 </v-btn>
 
                 <template v-else-if="card.status === OrderStatus.EM_EXECUCAO">
@@ -775,7 +778,7 @@ const activeMobileColumn = computed(
                     :prepend-icon="mdiCheckCircleOutline"
                     @click="openTransition(card, 'CONCLUIDO')"
                   >
-                    Concluir Servico
+                    Concluir Serviço
                   </v-btn>
                   <v-btn
                     v-if="isGestor"
@@ -815,11 +818,11 @@ const activeMobileColumn = computed(
           <thead>
             <tr>
               <th scope="col" class="text-left">O.S. / Loja</th>
-              <th scope="col" class="text-left">Veiculo</th>
-              <th scope="col" class="text-left">Servicos</th>
-              <th scope="col" class="text-left">Entrega &amp; SLA</th>
+              <th scope="col" class="text-left">Veículo</th>
+              <th scope="col" class="text-left">Serviços</th>
+              <th scope="col" class="text-left">Entrega &amp; Prazo</th>
               <th scope="col" class="text-left">Status</th>
-              <th v-if="canOperate" scope="col" class="text-right">Acao</th>
+              <th v-if="canOperate" scope="col" class="text-right">Ação</th>
             </tr>
           </thead>
           <tbody>
@@ -859,8 +862,13 @@ const activeMobileColumn = computed(
                 </v-chip>
               </td>
               <td>
-                <v-chip size="small" color="secondary" variant="tonal" class="font-weight-semibold">
-                  {{ card.status }}
+                <v-chip
+                  size="small"
+                  :color="ORDER_STATUS_META[card.status].color"
+                  variant="tonal"
+                  class="font-weight-semibold"
+                >
+                  {{ ORDER_STATUS_META[card.status].label }}
                 </v-chip>
               </td>
               <td v-if="canOperate" class="text-right">
@@ -912,8 +920,8 @@ const activeMobileColumn = computed(
             isReopenTransition
               ? `Reabrir O.S. #${transitionCard?.orderNumber}`
               : transitionTarget === 'EM_EXECUCAO'
-                ? `Iniciar Aplicacao — O.S. #${transitionCard?.orderNumber}`
-                : `Concluir Servico — O.S. #${transitionCard?.orderNumber}`
+                ? `Iniciar Aplicação — O.S. #${transitionCard?.orderNumber}`
+                : `Concluir Serviço — O.S. #${transitionCard?.orderNumber}`
           }}
         </h2>
         <p class="text-body-2 text-medium-emphasis mb-4">
@@ -934,7 +942,7 @@ const activeMobileColumn = computed(
         <v-textarea
           v-if="isReopenTransition"
           v-model="transitionReason"
-          label="Motivo da reabertura (obrigatorio, minimo 10 caracteres)"
+          label="Motivo da reabertura (obrigatório, mínimo 10 caracteres)"
           rows="2"
           auto-grow
           required
@@ -944,7 +952,7 @@ const activeMobileColumn = computed(
 
         <v-textarea
           v-model="transitionNotes"
-          label="Observacoes tecnicas da oficina (opcional)"
+          label="Observações técnicas da oficina (opcional)"
           rows="3"
           auto-grow
           class="mb-4"

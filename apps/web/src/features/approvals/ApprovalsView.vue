@@ -124,14 +124,14 @@ const approveMutation = useMutation({
     if (err instanceof ApiError && err.code === 'ORDER_VERSION_CONFLICT') {
       approveTarget.value = null;
       uiStore.notify(
-        'Esta solicitacao foi atualizada por outro gestor. Inbox recarregada.',
+        'Esta O.S. foi atualizada por outro usuário. Os dados foram recarregados para sua segurança.',
         'warning',
       );
       await queryClient.invalidateQueries({ queryKey: ['approvals'] });
       return;
     }
     approveError.value =
-      err instanceof ApiError ? err.detail : 'Nao foi possivel aprovar esta solicitacao.';
+      err instanceof ApiError ? err.detail : 'Não foi possível aprovar esta solicitação.';
   },
 });
 
@@ -150,7 +150,7 @@ const rejectMutation = useMutation({
     rejectNotes.value = '';
     rejectError.value = null;
     uiStore.notify(
-      `O.S. #${res.approval.orderNumber} recusada e cancelada logicamente com auditoria.`,
+      `O.S. #${res.approval.orderNumber} recusada e cancelada com registro na auditoria.`,
       'warning',
     );
     await Promise.all([
@@ -162,14 +162,14 @@ const rejectMutation = useMutation({
     if (err instanceof ApiError && err.code === 'ORDER_VERSION_CONFLICT') {
       rejectTarget.value = null;
       uiStore.notify(
-        'Esta solicitacao foi atualizada por outro gestor. Inbox recarregada.',
+        'Esta O.S. foi atualizada por outro usuário. Os dados foram recarregados para sua segurança.',
         'warning',
       );
       await queryClient.invalidateQueries({ queryKey: ['approvals'] });
       return;
     }
     rejectError.value =
-      err instanceof ApiError ? err.detail : 'Nao foi possivel recusar esta solicitacao.';
+      err instanceof ApiError ? err.detail : 'Não foi possível recusar esta solicitação.';
   },
 });
 
@@ -190,7 +190,7 @@ function openReject(item: ApprovalItemDto): void {
 function submitReject(): void {
   rejectError.value = null;
   if (rejectNotes.value.trim().length < MIN_CANCELLATION_REASON_LENGTH) {
-    rejectError.value = `Informe o motivo da recusa (minimo ${MIN_CANCELLATION_REASON_LENGTH} caracteres).`;
+    rejectError.value = `Informe o motivo da recusa (mínimo ${MIN_CANCELLATION_REASON_LENGTH} caracteres).`;
     return;
   }
   rejectMutation.mutate();
@@ -214,11 +214,10 @@ function formatDateTime(iso: string | null): string {
     <div class="d-flex flex-wrap align-center justify-space-between ga-4 mb-5">
       <div>
         <h1 id="approvals-heading" class="text-h5 font-weight-bold mb-1">
-          Inbox de Aprovacoes (&lt; 36 horas)
+          Central de Aprovações (&lt; 36 horas)
         </h1>
         <p class="text-body-2 text-medium-emphasis mb-0">
-          Analise e decida em 1 clique solicitacoes de prazo urgente nas concessionarias do seu
-          escopo.
+          Analise e decida em 1 clique solicitações de prazo urgente nas suas concessionárias.
         </p>
       </div>
 
@@ -251,13 +250,13 @@ function formatDateTime(iso: string | null): string {
               {{ data?.pendingCount ?? 0 }}
             </v-chip>
           </v-tab>
-          <v-tab value="HISTORY" :prepend-icon="mdiHistory">Historico de Decisoes</v-tab>
+          <v-tab value="HISTORY" :prepend-icon="mdiHistory">Histórico de Decisões</v-tab>
         </v-tabs>
 
         <div class="py-2 approvals-search-wrap">
           <v-text-field
             v-model="search"
-            label="Buscar O.S., veiculo, solicitante ou motivo"
+            label="Buscar O.S., veículo, solicitante ou motivo"
             :prepend-inner-icon="mdiMagnify"
             density="compact"
             hide-details
@@ -276,7 +275,7 @@ function formatDateTime(iso: string | null): string {
         class="ma-4"
         role="alert"
       >
-        {{ error instanceof ApiError ? error.detail : 'Erro ao carregar aprovacoes.' }}
+        {{ error instanceof ApiError ? error.detail : 'Erro ao carregar aprovações.' }}
       </v-alert>
 
       <div v-if="!isLoading && (data?.data.length ?? 0) === 0" class="pa-8 text-center">
@@ -290,12 +289,12 @@ function formatDateTime(iso: string | null): string {
         <div class="text-subtitle-1 font-weight-bold mb-1">
           {{
             activeTab === 'PENDENTE'
-              ? 'Nenhuma aprovacao pendente no momento'
-              : 'Nenhuma decisao registrada neste filtro'
+              ? 'Nenhuma aprovação pendente no momento'
+              : 'Nenhuma decisão registrada neste filtro'
           }}
         </div>
         <p class="text-body-2 text-medium-emphasis mb-0">
-          Novas solicitacoes &lt; 36h aparecerao aqui automaticamente em tempo real.
+          Novas solicitações &lt; 36h aparecerão aqui automaticamente em tempo real.
         </p>
       </div>
 
@@ -333,7 +332,7 @@ function formatDateTime(iso: string | null): string {
                   color="primary"
                   variant="flat"
                 >
-                  Selecionada via Push
+                  Selecionada pela notificação
                 </v-chip>
               </div>
               <div class="text-body-2 font-weight-semibold">
@@ -343,7 +342,7 @@ function formatDateTime(iso: string | null): string {
                 </span>
               </div>
               <div class="text-caption text-medium-emphasis">
-                Servicos: {{ item.servicesSummary.join(', ') }}
+                Serviços: {{ item.servicesSummary.join(', ') }}
               </div>
             </div>
 
@@ -446,7 +445,7 @@ function formatDateTime(iso: string | null): string {
           Aprovar Prazo — O.S. #{{ approveTarget?.orderNumber }}
         </h2>
         <p class="text-body-2 text-medium-emphasis mb-4">
-          A O.S. mudara para <strong>AGENDADO</strong> e entrara imediatamente no Kanban da fila
+          A O.S. mudará para <strong>Agendado</strong> e entrará imediatamente na fila
           <strong>{{ approveTarget?.serviceCategory }}</strong> ({{ approveTarget?.storeName }}).
         </p>
 
@@ -463,7 +462,7 @@ function formatDateTime(iso: string | null): string {
 
         <v-textarea
           v-model="approveNotes"
-          label="Observacao da aprovacao (opcional)"
+          label="Observação da aprovação (opcional)"
           rows="2"
           auto-grow
           class="mb-4"
@@ -486,7 +485,7 @@ function formatDateTime(iso: string | null): string {
             class="potenza-touch-target"
             @click="approveMutation.mutate()"
           >
-            Confirmar Aprovacao
+            Confirmar Aprovação
           </v-btn>
         </div>
       </v-card>
@@ -505,7 +504,7 @@ function formatDateTime(iso: string | null): string {
           Recusar Prazo — O.S. #{{ rejectTarget?.orderNumber }}
         </h2>
         <p class="text-body-2 text-medium-emphasis mb-4">
-          Ao recusar, a O.S. sera cancelada logicamente e preservada na trilha de auditoria.
+          Ao recusar, a O.S. será cancelada e preservada no histórico de auditoria.
         </p>
 
         <v-alert
@@ -521,7 +520,7 @@ function formatDateTime(iso: string | null): string {
 
         <v-textarea
           v-model="rejectNotes"
-          label="Motivo da recusa (obrigatorio, minimo 10 caracteres)"
+          label="Motivo da recusa (obrigatório, mínimo 10 caracteres)"
           rows="3"
           auto-grow
           required

@@ -52,7 +52,7 @@ export class WebPushChannel implements NotificationChannelPort {
     if (!this.configured) {
       return {
         success: false,
-        errorMessage: 'Chaves VAPID nao configuradas no ambiente.',
+        errorMessage: 'Serviço de notificações não configurado no servidor.',
       };
     }
 

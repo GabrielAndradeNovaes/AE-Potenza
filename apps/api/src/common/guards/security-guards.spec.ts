@@ -46,7 +46,7 @@ describe('RolesGuard', () => {
       allStores: false,
     };
     expect(() => guard.canActivate(mockContext({ user: vendedor }))).toThrowError(
-      /nao tem autorizacao/i,
+      /não tem autorização/i,
     );
   });
 });
@@ -95,7 +95,7 @@ describe('StoreScopeGuard (Anti-IDOR)', () => {
           originalUrl: '/api/v1/orders',
         }),
       ),
-    ).toThrowError(/nao possui permissao/i);
+    ).toThrowError(/não possui permissão/i);
 
     expect(() =>
       guard.canActivate(
@@ -107,7 +107,7 @@ describe('StoreScopeGuard (Anti-IDOR)', () => {
           originalUrl: '/api/v1/stores',
         }),
       ),
-    ).toThrowError(/nao possui permissao/i);
+    ).toThrowError(/não possui permissão/i);
 
     expect(() =>
       guard.canActivate(
@@ -119,7 +119,7 @@ describe('StoreScopeGuard (Anti-IDOR)', () => {
           originalUrl: '/api/v1/users',
         }),
       ),
-    ).toThrowError(/nao possui permissao/i);
+    ).toThrowError(/não possui permissão/i);
   });
 
   it('permits any store when actor has allStores=true', () => {

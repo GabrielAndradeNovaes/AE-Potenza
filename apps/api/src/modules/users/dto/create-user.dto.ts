@@ -27,16 +27,16 @@ export class CreateUserDto {
   @IsCpfFormatField()
   cpf!: string;
 
-  @IsEmail({}, { message: 'Informe um e-mail corporativo valido.' })
+  @IsEmail({}, { message: 'Informe um e-mail corporativo válido.' })
   @MaxLength(160)
   email!: string;
 
   @IsString()
-  @MinLength(8, { message: 'Senha inicial deve ter no minimo 8 caracteres.' })
+  @MinLength(8, { message: 'A senha inicial deve ter no mínimo 8 caracteres.' })
   @MaxLength(128)
   password!: string;
 
-  @IsEnum(UserRole, { message: 'Perfil de acesso invalido.' })
+  @IsEnum(UserRole, { message: 'Perfil de acesso inválido.' })
   role!: UserRole;
 
   @IsBoolean()
@@ -44,7 +44,7 @@ export class CreateUserDto {
 
   @IsArray()
   @ArrayUnique()
-  @IsUUID(undefined, { each: true, message: 'IDs de loja devem ser UUIDs validos.' })
+  @IsUUID(undefined, { each: true, message: 'Selecione concessionárias válidas.' })
   storeIds!: string[];
 
   @IsOptional()

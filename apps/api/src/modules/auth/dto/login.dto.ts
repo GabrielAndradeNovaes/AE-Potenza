@@ -1,7 +1,7 @@
 import { IsNotEmpty, IsString, MaxLength } from 'class-validator';
 
 export class LoginDto {
-  @IsString({ message: 'Informe CPF ou e-mail valido.' })
+  @IsString({ message: 'Informe CPF ou e-mail válido.' })
   @IsNotEmpty({ message: 'Informe CPF ou e-mail.' })
   @MaxLength(160)
   identifier!: string;

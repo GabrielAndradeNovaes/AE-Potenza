@@ -54,9 +54,9 @@ test.describe('06 — Endurecimento de Formularios, Mascaras e Login por E-mail'
 
     // 3. Catalogo -> Novo Servico: Preco-Base e Minutos bloqueiam letras, negativos e notacao cientifica
     await page.goto('/catalog');
-    await page.getByRole('button', { name: /Novo Servico/i }).click();
+    await page.getByRole('button', { name: /Novo Serviço/i }).click();
     const dialog = page.getByRole('dialog');
-    const priceInput = dialog.getByLabel(/Preco-Base/i);
+    const priceInput = dialog.getByLabel(/Preço-Base/i);
     await expect(priceInput).toBeVisible();
     await priceInput.fill('');
     await priceInput.pressSequentially('abc-12e5,999');
@@ -76,10 +76,11 @@ test.describe('06 — Endurecimento de Formularios, Mascaras e Login por E-mail'
     await expect(minutesInput).toHaveValue('90');
     await dialog.getByRole('button', { name: /Cancelar/i }).click();
 
-    // 4. Empresas -> Nova Empresa / Loja: CNPJ e Telefone bloqueiam letras em digitacao e colagem
+    // 4. Empresas -> Nova Empresa / Loja: CNPJ e Telefone bloqueiam letras em digitacao e colagem, sem jargao "Modulo 11"
     await page.goto('/stores');
     await page.getByRole('button', { name: /Nova Empresa/i }).click();
     const storeDialog = page.getByRole('dialog');
+    await expect(storeDialog.getByText(/m[oó]dulo\s*11/i)).toHaveCount(0);
     const cnpjInput = storeDialog.getByLabel(/^CNPJ/i);
     await expect(cnpjInput).toBeVisible();
     await cnpjInput.click();

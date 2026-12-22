@@ -2,7 +2,7 @@ import { ServiceCategory } from '@potenza/shared';
 import { IsEnum, IsOptional, IsString, IsUUID, Matches, MaxLength } from 'class-validator';
 
 export class BoardOrdersQueryDto {
-  @IsEnum(ServiceCategory, { message: 'Informe a categoria operacional (GERAL ou INSULFILM).' })
+  @IsEnum(ServiceCategory, { message: 'Informe uma fila operacional válida (Geral ou Insulfilm).' })
   category!: ServiceCategory;
 
   @IsOptional()
@@ -14,7 +14,7 @@ export class BoardOrdersQueryDto {
   storeId?: string;
 
   @IsOptional()
-  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'date deve estar no formato YYYY-MM-DD.' })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'Informe uma data válida.' })
   date?: string;
 
   @IsOptional()

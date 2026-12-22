@@ -80,8 +80,8 @@ const activeFiltersCount = computed(() => {
 
 const roleFilterItems = [
   { title: 'Todas as categorias', value: '' },
-  { title: 'AC (Acessorios)', value: VendorRoleType.AC },
-  { title: 'VEIC (Veiculos)', value: VendorRoleType.VEIC },
+  { title: 'AC (Acessórios)', value: VendorRoleType.AC },
+  { title: 'VEIC (Veículos)', value: VendorRoleType.VEIC },
   { title: 'AMBOS', value: VendorRoleType.AMBOS },
 ];
 
@@ -153,14 +153,14 @@ const statusMutation = useMutation({
     uiStore.notify(
       updated.isActive
         ? `Vendedor "${updated.name}" reativado.`
-        : `Vendedor "${updated.name}" desativado logicamente.`,
+        : `Vendedor "${updated.name}" desativado.`,
       updated.isActive ? 'success' : 'warning',
     );
     await queryClient.invalidateQueries({ queryKey: ['vendors'] });
   },
   onError: (err: unknown) => {
     uiStore.notify(
-      err instanceof ApiError ? err.detail : 'Nao foi possivel alterar status.',
+      err instanceof ApiError ? err.detail : 'Não foi possível alterar o status.',
       'error',
     );
   },
@@ -182,7 +182,7 @@ async function handleExportCsv(): Promise<void> {
   exporting.value = true;
   try {
     await exportVendorsCsvApi(queryParams.value);
-    uiStore.notify('Exportacao CSV de vendedores gerada.', 'success');
+    uiStore.notify('Exportação CSV de vendedores gerada.', 'success');
   } catch (err: unknown) {
     uiStore.notify(
       err instanceof ApiError ? err.detail : 'Erro ao exportar CSV de vendedores.',
@@ -195,7 +195,7 @@ async function handleExportCsv(): Promise<void> {
 
 async function handleImported(): Promise<void> {
   await queryClient.invalidateQueries({ queryKey: ['vendors'] });
-  uiStore.notify('Importacao CSV processada com sucesso.', 'success');
+  uiStore.notify('Importação CSV processada com sucesso.', 'success');
 }
 </script>
 
@@ -207,7 +207,7 @@ async function handleImported(): Promise<void> {
           Vendedores &amp; Chaves Pix
         </h1>
         <p class="text-body-2 text-medium-emphasis mb-0">
-          Cadastro comercial (AC, VEIC, AMBOS) com vinculo automatico e snapshot de Pix nas O.S.
+          Cadastro comercial (AC, VEIC, AMBOS) com vínculo automático da chave Pix nas O.S.
         </p>
       </div>
 
@@ -397,11 +397,11 @@ async function handleImported(): Promise<void> {
             <tr>
               <th scope="col" class="text-left">Vendedor</th>
               <th scope="col" class="text-left">Categoria</th>
-              <th scope="col" class="text-left">Comissao</th>
+              <th scope="col" class="text-left">Comissão</th>
               <th scope="col" class="text-left">Chave Pix</th>
               <th scope="col" class="text-left">Lojas</th>
               <th scope="col" class="text-left">Status</th>
-              <th scope="col" class="text-right">Acoes</th>
+              <th scope="col" class="text-right">Ações</th>
             </tr>
           </thead>
 

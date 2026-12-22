@@ -51,9 +51,9 @@ ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend)
 type RevenueGrouping = 'brand' | 'store';
 
 const PERIOD_PRESETS: Array<{ value: DashboardPeriodPreset; label: string }> = [
-  { value: 'month', label: 'Mes Atual' },
-  { value: 'first-half', label: '1a Quinz.' },
-  { value: 'second-half', label: '2a Quinz.' },
+  { value: 'month', label: 'Mês Atual' },
+  { value: 'first-half', label: '1ª Quinz.' },
+  { value: 'second-half', label: '2ª Quinz.' },
   { value: 'custom', label: 'Personalizado' },
 ];
 
@@ -162,7 +162,7 @@ function toChartNumber(val: string): number {
 const errorMessage = computed(() => {
   if (!isError.value) return null;
   const err = error.value;
-  return err instanceof ApiError ? err.detail : 'Nao foi possivel carregar o Dashboard Executivo.';
+  return err instanceof ApiError ? err.detail : 'Não foi possível carregar o Dashboard Executivo.';
 });
 
 const revenueSeriesRows = computed(() => {
@@ -232,7 +232,7 @@ const revenueChartData = computed<ChartData<'bar'>>(() => ({
       borderRadius: 4,
     },
     {
-      label: 'Lucro Liquido (R$)',
+      label: 'Lucro Líquido (R$)',
       data: revenueSeriesRows.value.map((r) => toChartNumber(r.netProfit)),
       backgroundColor: chartThemeTokens.value.profitBar,
       borderRadius: 4,
@@ -372,8 +372,7 @@ function formatHoursRemaining(hours: number, isOverdue: boolean): string {
       <div>
         <h1 id="dashboard-heading" class="text-h5 font-weight-bold mb-1">Dashboard Executivo</h1>
         <p class="text-body-2 text-medium-emphasis mb-0">
-          Indicadores financeiros e operacionais consolidados no PostgreSQL (fuso
-          America/Sao_Paulo).
+          Indicadores financeiros e operacionais consolidados em tempo real (horário de Brasília).
         </p>
       </div>
 
@@ -399,7 +398,7 @@ function formatHoursRemaining(hours: number, isOverdue: boolean): string {
         <div
           class="d-flex flex-wrap align-center ga-2"
           role="group"
-          aria-label="Selecionar periodo rapido do dashboard"
+          aria-label="Selecionar período rápido do dashboard"
         >
           <v-btn
             v-for="preset in PERIOD_PRESETS"
@@ -548,7 +547,7 @@ function formatHoursRemaining(hours: number, isOverdue: boolean): string {
         <v-card class="pa-3 pa-sm-4 h-100">
           <div class="d-flex align-center justify-space-between mb-2">
             <span class="text-caption text-medium-emphasis font-weight-semibold">
-              Margem Liquida
+              Margem Líquida
             </span>
             <v-icon :icon="mdiCheckCircleOutline" size="18" color="success" aria-hidden="true" />
           </div>
@@ -606,10 +605,10 @@ function formatHoursRemaining(hours: number, isOverdue: boolean): string {
             <span class="text-h6 font-weight-bold tabular-nums">
               {{ report.kpis.criticalSlaCount }}
             </span>
-            <span class="text-caption text-medium-emphasis">SLA critico (&lt; 2h)</span>
+            <span class="text-caption text-medium-emphasis">Prazo crítico (&lt; 2h)</span>
           </div>
           <div class="text-caption font-weight-semibold tabular-nums">
-            {{ report.kpis.pendingApprovalsCount }} aprovacao(oes) &lt; 36h pendente(s)
+            {{ report.kpis.pendingApprovalsCount }} aprovação(ões) &lt; 36h pendente(s)
           </div>
         </v-card>
       </v-col>
@@ -622,7 +621,7 @@ function formatHoursRemaining(hours: number, isOverdue: boolean): string {
         <v-card class="pa-5 mb-5">
           <div class="d-flex flex-wrap align-center justify-space-between ga-3 mb-4">
             <div>
-              <h2 class="text-subtitle-1 font-weight-bold">Faturamento vs. Lucro Liquido</h2>
+              <h2 class="text-subtitle-1 font-weight-bold">Faturamento vs. Lucro Líquido</h2>
               <p class="text-caption text-medium-emphasis mb-0">
                 Comparativo financeiro consolidado de
                 {{ formatIsoDateBr(report.period.startDate) }} a
@@ -636,7 +635,7 @@ function formatHoursRemaining(hours: number, isOverdue: boolean): string {
                 density="compact"
                 color="primary"
                 variant="outlined"
-                aria-label="Agrupar grafico por bandeira ou loja"
+                aria-label="Agrupar gráfico por bandeira ou loja"
               >
                 <v-btn value="brand" size="small" class="text-none">Por Bandeira</v-btn>
                 <v-btn value="store" size="small" class="text-none">Por Loja</v-btn>
@@ -657,14 +656,14 @@ function formatHoursRemaining(hours: number, isOverdue: boolean): string {
             v-if="revenueSeriesRows.length === 0"
             class="text-body-2 text-medium-emphasis py-10 text-center"
           >
-            Nenhuma O.S. ativa encontrada neste periodo e escopo.
+            Nenhuma O.S. ativa encontrada neste período e filtro.
           </div>
           <div v-else class="chart-container">
             <Bar
               :key="`rev-${themeStore.resolvedTheme}`"
               :data="revenueChartData"
               :options="revenueChartOptions"
-              :aria-label="`Grafico de barras comparando Faturamento Bruto e Lucro Liquido ${revenueGrouping === 'brand' ? 'por bandeira' : 'por loja'} com ${revenueSeriesRows.length} itens.`"
+              :aria-label="`Gráfico de barras comparando Faturamento Bruto e Lucro Líquido ${revenueGrouping === 'brand' ? 'por bandeira' : 'por loja'} com ${revenueSeriesRows.length} itens.`"
             />
           </div>
 
@@ -675,7 +674,7 @@ function formatHoursRemaining(hours: number, isOverdue: boolean): string {
                   <th scope="col">{{ revenueGrouping === 'brand' ? 'Bandeira' : 'Loja' }}</th>
                   <th scope="col" class="text-right">Faturamento</th>
                   <th scope="col" class="text-right">Valor RC</th>
-                  <th scope="col" class="text-right">Lucro Liquido</th>
+                  <th scope="col" class="text-right">Lucro Líquido</th>
                   <th scope="col" class="text-right">Margem</th>
                 </tr>
               </thead>
@@ -700,7 +699,7 @@ function formatHoursRemaining(hours: number, isOverdue: boolean): string {
             <div>
               <h2 class="text-subtitle-1 font-weight-bold">Venda vs. Cortesia por Bandeira</h2>
               <p class="text-caption text-medium-emphasis mb-0">
-                Monitoramento de erosao de margem por volume de cortesias (margem 0%).
+                Monitoramento de impacto na margem por volume de cortesias (margem 0%).
               </p>
             </div>
             <v-btn
@@ -718,14 +717,14 @@ function formatHoursRemaining(hours: number, isOverdue: boolean): string {
             v-if="report.byBrand.length === 0"
             class="text-body-2 text-medium-emphasis py-10 text-center"
           >
-            Sem dados de bandeiras para o periodo selecionado.
+            Sem dados de bandeiras para o período selecionado.
           </div>
           <div v-else class="chart-container">
             <Bar
               :key="`crt-${themeStore.resolvedTheme}`"
               :data="courtesyChartData"
               :options="courtesyChartOptions"
-              :aria-label="`Grafico de barras empilhadas comparando quantidade de O.S. de Venda e Cortesia em ${report.byBrand.length} bandeiras.`"
+              :aria-label="`Gráfico de barras empilhadas comparando quantidade de O.S. de Venda e Cortesia em ${report.byBrand.length} bandeiras.`"
             />
           </div>
 
@@ -755,9 +754,9 @@ function formatHoursRemaining(hours: number, isOverdue: boolean): string {
         <v-row>
           <v-col cols="12" md="6">
             <v-card class="pa-5 h-100">
-              <h2 class="text-subtitle-1 font-weight-bold mb-3">Top 5 Servicos no Periodo</h2>
+              <h2 class="text-subtitle-1 font-weight-bold mb-3">Top 5 Serviços no Período</h2>
               <div v-if="report.topServices.length === 0" class="text-body-2 text-medium-emphasis">
-                Nenhum servico registrado no periodo.
+                Nenhum serviço registrado no período.
               </div>
               <v-list v-else density="compact" class="pa-0">
                 <v-list-item
@@ -785,7 +784,7 @@ function formatHoursRemaining(hours: number, isOverdue: boolean): string {
             <v-card class="pa-5 h-100">
               <h2 class="text-subtitle-1 font-weight-bold mb-3">Top 5 Vendedores AC</h2>
               <div v-if="report.topSellers.length === 0" class="text-body-2 text-medium-emphasis">
-                Nenhum vendedor AC vinculado no periodo.
+                Nenhum vendedor AC vinculado no período.
               </div>
               <v-list v-else density="compact" class="pa-0">
                 <v-list-item
@@ -797,7 +796,7 @@ function formatHoursRemaining(hours: number, isOverdue: boolean): string {
                     {{ seller.vendorName }}
                   </v-list-item-title>
                   <v-list-item-subtitle class="text-caption tabular-nums">
-                    {{ seller.ordersCount }} O.S. no periodo
+                    {{ seller.ordersCount }} O.S. no período
                   </v-list-item-subtitle>
                   <template #append>
                     <span class="text-body-2 font-weight-bold tabular-nums">
@@ -811,7 +810,7 @@ function formatHoursRemaining(hours: number, isOverdue: boolean): string {
         </v-row>
       </v-col>
 
-      <!-- Painel Lateral: Pendencias < 36h e SLA Critico -->
+      <!-- Painel Lateral: Pendencias < 36h e Prazo Critico -->
       <v-col cols="12" lg="4">
         <v-card class="pa-5 mb-5">
           <div class="d-flex align-center justify-space-between mb-3">
@@ -822,7 +821,7 @@ function formatHoursRemaining(hours: number, isOverdue: boolean): string {
                 color="primary-accent"
                 aria-hidden="true"
               />
-              <h2 class="text-subtitle-1 font-weight-bold">Aprovacoes Pendentes (&lt; 36h)</h2>
+              <h2 class="text-subtitle-1 font-weight-bold">Aprovações Pendentes (&lt; 36h)</h2>
             </div>
             <v-btn
               to="/approvals"
@@ -832,7 +831,7 @@ function formatHoursRemaining(hours: number, isOverdue: boolean): string {
               :append-icon="mdiOpenInNew"
               class="text-none"
             >
-              Inbox
+              Ver todas
             </v-btn>
           </div>
 
@@ -840,7 +839,7 @@ function formatHoursRemaining(hours: number, isOverdue: boolean): string {
             v-if="report.pendingApprovals.length === 0"
             class="text-body-2 text-medium-emphasis py-4"
           >
-            Nenhuma aprovacao urgente pendente no escopo selecionado.
+            Nenhuma aprovação urgente pendente para o filtro selecionado.
           </div>
           <v-list v-else density="comfortable" role="none" class="pa-0">
             <v-list-item
@@ -874,14 +873,14 @@ function formatHoursRemaining(hours: number, isOverdue: boolean): string {
         <v-card class="pa-5">
           <div class="d-flex align-center ga-2 mb-3">
             <v-icon :icon="mdiAlertCircleOutline" size="20" color="error" aria-hidden="true" />
-            <h2 class="text-subtitle-1 font-weight-bold">Veiculos em SLA Critico</h2>
+            <h2 class="text-subtitle-1 font-weight-bold">Veículos com Prazo Crítico</h2>
           </div>
 
           <div
             v-if="report.criticalSlaOrders.length === 0"
             class="text-body-2 text-medium-emphasis py-4"
           >
-            Nenhum veiculo atrasado ou com entrega em menos de 2 horas.
+            Nenhum veículo atrasado ou com entrega em menos de 2 horas.
           </div>
           <v-list v-else density="comfortable" class="pa-0">
             <v-list-item

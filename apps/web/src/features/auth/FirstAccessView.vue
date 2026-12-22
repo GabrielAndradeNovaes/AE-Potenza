@@ -33,28 +33,28 @@ const canSubmit = computed(
 );
 
 const checklist = computed(() => [
-  { label: 'Minimo de 8 caracteres', met: strength.value.hasMinLength },
-  { label: 'Ao menos 1 letra maiuscula (A-Z)', met: strength.value.hasUppercase },
-  { label: 'Ao menos 1 letra minuscula (a-z)', met: strength.value.hasLowercase },
-  { label: 'Ao menos 1 numero (0-9)', met: strength.value.hasDigit },
-  { label: 'Confirmacao identica a nova senha', met: passwordsMatch.value },
+  { label: 'Mínimo de 8 caracteres', met: strength.value.hasMinLength },
+  { label: 'Ao menos 1 letra maiúscula (A-Z)', met: strength.value.hasUppercase },
+  { label: 'Ao menos 1 letra minúscula (a-z)', met: strength.value.hasLowercase },
+  { label: 'Ao menos 1 número (0-9)', met: strength.value.hasDigit },
+  { label: 'Confirmação idêntica à nova senha', met: passwordsMatch.value },
 ]);
 
 async function handleSubmit(): Promise<void> {
   errorMessage.value = null;
   if (!canSubmit.value) {
-    errorMessage.value = 'Atenda a todos os criterios obrigatorios de seguranca da senha.';
+    errorMessage.value = 'Atenda a todos os critérios obrigatórios de segurança da senha.';
     return;
   }
 
   loading.value = true;
   try {
     await authStore.changePassword(currentPassword.value, newPassword.value);
-    uiStore.notify('Senha definida com sucesso. Bem-vindo a plataforma AE Potenza.', 'success');
+    uiStore.notify('Senha definida com sucesso. Bem-vindo à plataforma AE Potenza.', 'success');
     await router.replace('/');
   } catch (err: unknown) {
     errorMessage.value =
-      err instanceof ApiError ? err.detail : 'Nao foi possivel atualizar a senha.';
+      err instanceof ApiError ? err.detail : 'Não foi possível atualizar a senha.';
   } finally {
     loading.value = false;
   }
@@ -73,7 +73,7 @@ async function handleLogout(): Promise<void> {
         <v-icon :icon="mdiShieldKeyOutline" size="22" aria-hidden="true" />
       </v-avatar>
       <div>
-        <h1 class="text-h6 font-weight-bold mb-0">Primeiro Acesso — Troca Obrigatoria</h1>
+        <h1 class="text-h6 font-weight-bold mb-0">Primeiro Acesso — Troca Obrigatória</h1>
         <p class="text-caption text-medium-emphasis mb-0">
           {{ authStore.user?.fullName }} · Defina sua senha definitiva para continuar
         </p>
@@ -108,7 +108,7 @@ async function handleLogout(): Promise<void> {
         id="potenza-first-current-password"
         v-model="currentPassword"
         name="current-password"
-        label="Senha temporaria atual"
+        label="Senha temporária atual"
         type="password"
         autocomplete="current-password"
         enterkeyhint="next"
@@ -145,7 +145,7 @@ async function handleLogout(): Promise<void> {
 
       <div class="potenza-card pa-3 mb-5" role="region" aria-label="Requisitos da nova senha">
         <div class="text-caption font-weight-bold text-medium-emphasis mb-2">
-          Requisitos obrigatorios de senha:
+          Requisitos obrigatórios de senha:
         </div>
         <ul class="password-rules-list ma-0 pa-0">
           <li
@@ -185,7 +185,7 @@ async function handleLogout(): Promise<void> {
         :disabled="loading"
         @click="handleLogout"
       >
-        Encerrar sessao
+        Encerrar sessão
       </v-btn>
     </v-form>
   </v-card>

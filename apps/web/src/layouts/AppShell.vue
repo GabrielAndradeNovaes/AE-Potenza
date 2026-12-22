@@ -122,18 +122,18 @@ const userRoleMeta = computed(() => {
 const mobilePageTitle = computed(() => {
   const byName: Record<string, string> = {
     dashboard: 'Dashboard',
-    home: 'Visao Geral',
-    approvals: 'Aprovacoes',
+    home: 'Visão Geral',
+    approvals: 'Aprovações',
     orders: 'Ordens',
     'orders-new': 'Agendar O.S.',
-    'board-geral': 'Patio Geral',
+    'board-geral': 'Pátio Geral',
     'board-insulfilm': 'Insulfilm',
     tv: 'Modo TV',
-    commissions: 'Comissoes',
+    commissions: 'Comissões',
     stores: 'Empresas',
     vendors: 'Vendedores',
-    catalog: 'Catalogo',
-    users: 'Usuarios',
+    catalog: 'Catálogo',
+    users: 'Usuários',
     audit: 'Auditoria',
   };
   const key = typeof route.name === 'string' ? route.name : '';
@@ -238,17 +238,17 @@ function openPasswordDialog(): void {
 async function handleVoluntaryPasswordChange(): Promise<void> {
   passwordError.value = null;
   if (newPassword.value !== confirmPassword.value) {
-    passwordError.value = 'A confirmacao da nova senha nao confere.';
+    passwordError.value = 'A confirmação da nova senha não confere.';
     return;
   }
   passwordSaving.value = true;
   try {
     await authStore.changePassword(currentPassword.value, newPassword.value);
     passwordDialogOpen.value = false;
-    uiStore.notify('Senha atualizada com sucesso. Demais sessoes foram encerradas.', 'success');
+    uiStore.notify('Senha atualizada com sucesso. Demais sessões foram encerradas.', 'success');
   } catch (err: unknown) {
     passwordError.value =
-      err instanceof ApiError ? err.detail : 'Nao foi possivel alterar a senha.';
+      err instanceof ApiError ? err.detail : 'Não foi possível alterar a senha.';
   } finally {
     passwordSaving.value = false;
   }
@@ -257,7 +257,7 @@ async function handleVoluntaryPasswordChange(): Promise<void> {
 
 <template>
   <v-app>
-    <a class="skip-link" href="#main-content">Pular para o conteudo principal</a>
+    <a class="skip-link" href="#main-content">Pular para o conteúdo principal</a>
 
     <v-navigation-drawer
       v-model="drawerModel"
@@ -266,7 +266,7 @@ async function handleVoluntaryPasswordChange(): Promise<void> {
       color="sidebar"
       width="264"
       class="potenza-drawer-scroll"
-      aria-label="Navegacao principal AE Potenza"
+      aria-label="Navegação principal AE Potenza"
     >
       <div class="pa-3">
         <RouterLink
@@ -281,17 +281,17 @@ async function handleVoluntaryPasswordChange(): Promise<void> {
           <div class="min-w-0">
             <div class="text-subtitle-1 font-weight-bold text-white leading-tight">AE Potenza</div>
             <div class="text-caption text-grey-lighten-1 leading-tight" aria-hidden="true">
-              Gestao de Servicos
+              Gestão de Serviços
             </div>
           </div>
-          <span class="sr-only"> — Voltar para a pagina inicial</span>
+          <span class="sr-only"> — Voltar para a página inicial</span>
         </RouterLink>
       </div>
 
       <v-divider class="border-opacity-25" />
 
       <div class="pa-3">
-        <div class="text-overline text-grey-lighten-1 px-3 mb-1">Operacao</div>
+        <div class="text-overline text-grey-lighten-1 px-3 mb-1">Operação</div>
         <v-list density="comfortable" nav role="none" class="pa-0">
           <v-list-item
             v-for="item in visibleOperationItems"
@@ -323,7 +323,7 @@ async function handleVoluntaryPasswordChange(): Promise<void> {
 
         <template v-if="visibleManagementItems.length > 0">
           <div class="text-overline text-grey-lighten-1 px-3 mt-5 mb-1">
-            Gestao &amp; Governanca
+            Gestão &amp; Governança
           </div>
           <v-list density="comfortable" nav role="none" class="pa-0">
             <v-list-item
@@ -361,7 +361,7 @@ async function handleVoluntaryPasswordChange(): Promise<void> {
                 {{ themeStore.isDark ? 'Usar tema claro' : 'Usar tema escuro' }}
               </v-list-item-title>
             </v-list-item>
-            <div class="px-3 py-2 d-flex ga-1" role="group" aria-label="Preferencia de aparencia">
+            <div class="px-3 py-2 d-flex ga-1" role="group" aria-label="Preferência de aparência">
               <v-btn
                 v-for="opt in themeOptions"
                 :key="opt.value"
@@ -403,8 +403,8 @@ async function handleVoluntaryPasswordChange(): Promise<void> {
           <span class="tabular-nums">
             {{
               scopeStore.allStores
-                ? `Escopo Global (${scopeStore.stores.length} lojas)`
-                : `Escopo: ${scopeStore.stores.length} loja(s)`
+                ? `Todas as lojas (${scopeStore.stores.length})`
+                : `Unidades vinculadas: ${scopeStore.stores.length}`
             }}
           </span>
         </div>
@@ -423,7 +423,7 @@ async function handleVoluntaryPasswordChange(): Promise<void> {
         :icon="mdiMenu"
         variant="text"
         class="ml-1 potenza-touch-target"
-        aria-label="Abrir menu de navegacao"
+        aria-label="Abrir menu de navegação"
         @click="uiStore.toggleMobileDrawer"
       />
 
@@ -435,7 +435,7 @@ async function handleVoluntaryPasswordChange(): Promise<void> {
           data-testid="topbar-brand-home-link"
         >
           AE Potenza
-          <span class="sr-only"> — Voltar para a pagina inicial</span>
+          <span class="sr-only"> — Voltar para a página inicial</span>
         </RouterLink>
         <span v-else class="text-subtitle-1 font-weight-bold potenza-topbar-title text-truncate">
           {{ mobilePageTitle }}
@@ -462,7 +462,7 @@ async function handleVoluntaryPasswordChange(): Promise<void> {
           :items="storeSelectItems"
           :disabled="scopeStore.isSingleStore"
           :prepend-inner-icon="mdiStoreOutline"
-          aria-label="Filtrar por Concessionaria"
+          aria-label="Filtrar por Concessionária"
           density="compact"
           hide-details
           variant="outlined"
@@ -532,7 +532,7 @@ async function handleVoluntaryPasswordChange(): Promise<void> {
             <v-icon :icon="mdiBellAlertOutline" size="22" aria-hidden="true" />
           </v-badge>
           <span class="sr-only">
-            Inbox de aprovacoes pendentes ({{ realtimeStore.pendingApprovalsCount }})
+            Central de aprovações pendentes ({{ realtimeStore.pendingApprovalsCount }})
           </span>
         </v-btn>
       </div>
@@ -544,7 +544,7 @@ async function handleVoluntaryPasswordChange(): Promise<void> {
             v-bind="props"
             variant="text"
             class="mr-2 mr-sm-4 text-none potenza-touch-target"
-            title="Menu da conta do usuario"
+            title="Menu da conta do usuário"
           >
             <v-icon :icon="mdiAccountCircleOutline" class="mr-2" size="22" aria-hidden="true" />
             <div class="d-none d-sm-flex flex-column align-start text-left mr-1">
@@ -576,7 +576,7 @@ async function handleVoluntaryPasswordChange(): Promise<void> {
           </div>
           <v-divider class="my-1" />
           <div class="px-3 py-2">
-            <div class="text-caption font-weight-semibold text-medium-emphasis mb-2">Aparencia</div>
+            <div class="text-caption font-weight-semibold text-medium-emphasis mb-2">Aparência</div>
             <v-btn-toggle
               :model-value="themeStore.preference"
               mandatory
@@ -632,10 +632,10 @@ async function handleVoluntaryPasswordChange(): Promise<void> {
         aria-live="assertive"
       >
         <v-icon :icon="mdiWifiOff" size="16" aria-hidden="true" />
-        <span>Sem conexao com a internet — reconectando automaticamente</span>
+        <span>Sem conexão com a internet — reconectando automaticamente</span>
       </div>
 
-      <!-- Banner discreto de atualizacao segura do PWA (nao interrompe formularios) -->
+      <!-- Banner discreto de atualizacao segura do aplicativo (nao interrompe formularios) -->
       <div
         v-if="pwaUpdateAvailable"
         class="pwa-update-banner px-4 py-2 d-flex flex-wrap align-center justify-space-between ga-2"
@@ -644,7 +644,7 @@ async function handleVoluntaryPasswordChange(): Promise<void> {
       >
         <div class="d-flex align-center ga-2 text-caption font-weight-semibold">
           <v-icon :icon="mdiUpdate" size="18" aria-hidden="true" />
-          <span>Nova versao do app disponivel</span>
+          <span>Nova versão do aplicativo disponível</span>
         </div>
         <div class="d-flex align-center ga-2">
           <v-btn
@@ -696,7 +696,7 @@ async function handleVoluntaryPasswordChange(): Promise<void> {
           Alterar minha senha
         </h2>
         <p class="text-body-2 text-medium-emphasis mb-4">
-          Use no minimo 8 caracteres contendo letra maiuscula, minuscula e numero.
+          Use no mínimo 8 caracteres contendo letra maiúscula, minúscula e número.
         </p>
 
         <v-alert v-if="passwordError" type="error" variant="tonal" class="mb-4" role="alert">

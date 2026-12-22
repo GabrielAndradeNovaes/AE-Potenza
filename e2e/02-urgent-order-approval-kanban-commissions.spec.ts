@@ -99,23 +99,23 @@ test.describe('02 — Fluxo Ponta a Ponta: O.S. < 36h -> Aprovacao -> Kanban -> 
 
     const today = getSaoPauloIsoDate(0);
     const tomorrow = getSaoPauloIsoDate(1);
-    await page.getByLabel(/Data Servico/i).fill(today);
-    await page.getByLabel(/Data Entrega/i).fill(tomorrow);
-    await page.getByLabel(/Hora Entrega/i).fill('09:00');
+    await page.getByLabel(/Data do Serviço/i).fill(today);
+    await page.getByLabel(/Data de Entrega/i).fill(tomorrow);
+    await page.getByLabel(/Hora de Entrega/i).fill('09:00');
 
     // Alerta < 36h visivel e justificativa obrigatoria
-    await expect(page.getByText(/AGUARDANDO APROVACAO/i)).toBeVisible();
+    await expect(page.getByText(/Aguardando Aprovação/i)).toBeVisible();
     await page
-      .getByLabel(/Justificativa de Urgencia/i)
+      .getByLabel(/Justificativa de Urgência/i)
       .fill('Cliente retirara o veiculo amanha cedo conforme compromisso comercial');
 
     // Sigilo: VENDEDOR nunca pode ver bloco de Valor RC ou Margem Liquida
     await expect(page.getByText(/Valor RC/i)).toHaveCount(0);
 
-    await page.getByLabel(/Modelo do Veiculo/i).fill(VEHICLE_TAG);
+    await page.getByLabel(/Modelo do Veículo/i).fill(VEHICLE_TAG);
 
     // Selecionar 1 servico GERAL
-    const serviceInput = page.getByRole('combobox', { name: /Buscar servico/i });
+    const serviceInput = page.getByRole('combobox', { name: /Buscar serviço/i });
     await serviceInput.click();
     await serviceInput.fill('VITRIFICACAO + LAVAGEM GERAL');
     await page
@@ -171,7 +171,7 @@ test.describe('02 — Fluxo Ponta a Ponta: O.S. < 36h -> Aprovacao -> Kanban -> 
     // AGENDADO -> EM_EXECUCAO
     const startBtn = page
       .locator('.v-card', { hasText: VEHICLE_TAG })
-      .getByRole('button', { name: /Iniciar Aplicacao/i })
+      .getByRole('button', { name: /Iniciar Aplicação/i })
       .first();
     await startBtn.click();
     await page
@@ -182,7 +182,7 @@ test.describe('02 — Fluxo Ponta a Ponta: O.S. < 36h -> Aprovacao -> Kanban -> 
     // EM_EXECUCAO -> CONCLUIDO
     const finishBtn = page
       .locator('.v-card', { hasText: VEHICLE_TAG })
-      .getByRole('button', { name: /Concluir Servico/i })
+      .getByRole('button', { name: /Concluir Serviço/i })
       .first();
     await expect(finishBtn).toBeVisible();
     await finishBtn.click();
@@ -196,10 +196,10 @@ test.describe('02 — Fluxo Ponta a Ponta: O.S. < 36h -> Aprovacao -> Kanban -> 
     await loginViaUi(page, E2E_ADMIN_CPF, E2E_ADMIN_NEW_PASSWORD);
     await page.waitForURL('**/dashboard', { timeout: 15_000 });
     await expect(page.getByRole('heading', { name: /Dashboard Executivo/i })).toBeVisible();
-    await expect(page.getByText(/Faturamento vs\. Lucro Liquido/i)).toBeVisible();
+    await expect(page.getByText(/Faturamento vs\. Lucro Líquido/i)).toBeVisible();
 
     await page.goto('/commissions');
-    await expect(page.getByRole('heading', { name: /Central de Comissoes/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Central de Comissões/i })).toBeVisible();
     await expect(page.getByText('Carlos E2E AC').first()).toBeVisible();
     await expectZeroSeriousA11yViolations(page, 'Central de Comissoes & Pix');
 
@@ -210,7 +210,7 @@ test.describe('02 — Fluxo Ponta a Ponta: O.S. < 36h -> Aprovacao -> Kanban -> 
     // Marcar repasse como PAGO
     const carlosRow = page.locator('tr', { hasText: 'Carlos E2E AC' }).first();
     await carlosRow.getByRole('button', { name: /Marcar como Pago/i }).click();
-    await page.getByLabel(/Comprovante \/ Referencia Pix/i).fill('PIX-E2E-FINAL-01');
+    await page.getByLabel(/Comprovante \/ Referência Pix/i).fill('PIX-E2E-FINAL-01');
     await page.getByRole('button', { name: /Confirmar Pagamento/i }).click();
 
     await expect(carlosRow.getByText(/^Pago$/i)).toBeVisible();

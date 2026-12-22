@@ -49,6 +49,6 @@ describe('Audit Trail UI metadata and diff helpers', () => {
 
   it('resolves accessible icons and labels for known actions and entities', () => {
     expect(getAuditActionMeta(AuditAction.ORDER_CANCELED).color).toBe('error');
-    expect(getAuditEntityMeta(AuditEntity.ServiceOrder).label).toBe('Ordem de Servico');
+    expect(getAuditEntityMeta(AuditEntity.ServiceOrder).label).toBe('Ordem de Serviço');
   });
 });

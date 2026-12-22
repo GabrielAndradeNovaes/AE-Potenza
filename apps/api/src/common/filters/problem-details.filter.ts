@@ -119,28 +119,28 @@ export class ProblemDetailsFilter implements ExceptionFilter {
         return {
           status: HttpStatus.CONFLICT,
           title: 'Registro duplicado',
-          detail: 'Ja existe um registro cadastrado com os identificadores informados.',
+          detail: 'Já existe um registro cadastrado com os dados informados.',
           code: 'UNIQUE_CONSTRAINT_CONFLICT',
         };
       case 'P2025':
         return {
           status: HttpStatus.NOT_FOUND,
-          title: 'Registro nao encontrado',
-          detail: 'O recurso solicitado nao foi encontrado ou ja foi alterado.',
+          title: 'Registro não encontrado',
+          detail: 'O registro solicitado não foi encontrado ou já foi alterado.',
           code: 'RESOURCE_NOT_FOUND',
         };
       case 'P2003':
         return {
           status: HttpStatus.CONFLICT,
-          title: 'Violacao de integridade referencial',
-          detail: 'Nao foi possivel concluir a operacao devido a vinculos ativos no sistema.',
+          title: 'Operação não permitida',
+          detail: 'Não foi possível concluir a operação devido a vínculos ativos no sistema.',
           code: 'REFERENTIAL_INTEGRITY_CONFLICT',
         };
       default:
         return {
           status: HttpStatus.INTERNAL_SERVER_ERROR,
           title: 'Erro interno do servidor',
-          detail: 'Ocorreu um erro inesperado ao processar a requisicao.',
+          detail: 'Ocorreu um erro inesperado ao processar sua solicitação.',
           code: 'INTERNAL_SERVER_ERROR',
         };
     }

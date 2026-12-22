@@ -150,9 +150,9 @@ function openServiceOrder(): void {
 async function copyText(text: string, label: string): Promise<void> {
   try {
     await navigator.clipboard.writeText(text);
-    uiStore.notify(`${label} copiado para a area de transferencia.`, 'success');
+    uiStore.notify(`${label} copiado para a área de transferência.`, 'success');
   } catch {
-    uiStore.notify(`Nao foi possivel copiar ${label.toLowerCase()}.`, 'warning');
+    uiStore.notify(`Não foi possível copiar ${label.toLowerCase()}.`, 'warning');
   }
 }
 
@@ -199,10 +199,10 @@ function formatJsonBlock(val: unknown): string {
             </v-chip>
           </div>
           <h2 id="audit-drawer-title" class="text-subtitle-1 font-weight-bold mb-1">
-            Inspecao de Evento de Auditoria
+            Inspeção de Evento de Auditoria
           </h2>
           <div class="text-caption text-medium-emphasis tabular-nums">
-            {{ formatAuditDateTimeBr(item.createdAt) }} (America/Sao_Paulo)
+            {{ formatAuditDateTimeBr(item.createdAt) }} (horário de Brasília)
           </div>
         </div>
 
@@ -211,7 +211,7 @@ function formatJsonBlock(val: unknown): string {
           variant="text"
           size="small"
           class="potenza-touch-target"
-          aria-label="Fechar painel de inspecao de auditoria"
+          aria-label="Fechar painel de inspeção de auditoria"
           @click="emit('close')"
         />
       </div>
@@ -224,9 +224,9 @@ function formatJsonBlock(val: unknown): string {
           class="potenza-card pa-3 mb-4 d-flex flex-wrap align-center justify-space-between ga-2"
         >
           <div class="text-caption">
-            <strong class="d-block text-body-2">Ordem de Servico vinculada</strong>
+            <strong class="d-block text-body-2">Ordem de Serviço vinculada</strong>
             <span class="text-medium-emphasis">
-              Abra o painel completo da O.S. para consultar itens, historico e status atual.
+              Abra o painel completo da O.S. para consultar itens, histórico e status atual.
             </span>
           </div>
           <v-btn
@@ -249,9 +249,9 @@ function formatJsonBlock(val: unknown): string {
           <p class="text-body-2 font-weight-medium mb-0">{{ item.summary }}</p>
         </div>
 
-        <!-- Metadados completos -->
+        <!-- Detalhes completos -->
         <div class="potenza-card pa-4 mb-4">
-          <h3 class="text-subtitle-2 font-weight-bold mb-3">Metadados &amp; Rastreabilidade</h3>
+          <h3 class="text-subtitle-2 font-weight-bold mb-3">Detalhes &amp; Rastreabilidade</h3>
           <dl class="text-body-2 d-flex flex-column ga-2 mb-0">
             <div class="d-flex flex-wrap justify-space-between ga-2">
               <dt class="text-medium-emphasis">Autor</dt>
@@ -276,7 +276,9 @@ function formatJsonBlock(val: unknown): string {
                 >
                   {{ actorRoleMeta.label }}
                 </v-chip>
-                <span v-else class="text-caption text-medium-emphasis">Sistema / Anonimo</span>
+                <span v-else class="text-caption text-medium-emphasis">
+                  Sistema / Não identificado
+                </span>
               </dd>
             </div>
 
@@ -289,47 +291,45 @@ function formatJsonBlock(val: unknown): string {
                     ({{ item.brandName }})
                   </span>
                 </template>
-                <template v-else>Escopo Global (sem loja especifica)</template>
+                <template v-else>Evento geral (todas as lojas)</template>
               </dd>
             </div>
 
             <div class="d-flex flex-wrap justify-space-between ga-2">
-              <dt class="text-medium-emphasis">Entidade / Acao</dt>
-              <dd class="text-right mb-0">
-                <code class="potenza-inline-code">{{ item.entity }}</code>
-                <span class="mx-1 text-medium-emphasis">/</span>
-                <code class="potenza-inline-code">{{ item.action }}</code>
+              <dt class="text-medium-emphasis">Tipo / Ação</dt>
+              <dd class="text-right font-weight-medium mb-0">
+                {{ entityMeta.label }} · {{ actionMeta.label }}
               </dd>
             </div>
 
             <div class="d-flex flex-wrap justify-space-between align-center ga-2">
-              <dt class="text-medium-emphasis">ID do Registro</dt>
+              <dt class="text-medium-emphasis">Código do Registro</dt>
               <dd class="d-flex align-center ga-1 mb-0">
                 <code class="potenza-inline-code tabular-nums">{{ item.entityId }}</code>
                 <v-btn
                   :icon="mdiContentCopy"
                   variant="text"
                   size="x-small"
-                  aria-label="Copiar ID do registro"
-                  @click="copyText(item.entityId, 'ID do registro')"
+                  aria-label="Copiar código do registro"
+                  @click="copyText(item.entityId, 'Código do registro')"
                 />
               </dd>
             </div>
 
             <div v-if="item.ipAddress" class="d-flex flex-wrap justify-space-between ga-2">
-              <dt class="text-medium-emphasis">Endereco IP</dt>
+              <dt class="text-medium-emphasis">Endereço IP</dt>
               <dd class="tabular-nums mb-0">{{ item.ipAddress }}</dd>
             </div>
 
             <div v-if="item.correlationId" class="d-flex flex-wrap justify-space-between ga-2">
-              <dt class="text-medium-emphasis">Correlation ID</dt>
+              <dt class="text-medium-emphasis">Protocolo de Rastreio</dt>
               <dd class="mb-0">
                 <code class="potenza-inline-code tabular-nums">{{ item.correlationId }}</code>
               </dd>
             </div>
 
             <div v-if="item.userAgent" class="pt-2 border-t">
-              <dt class="text-caption text-medium-emphasis mb-1">Dispositivo / User-Agent</dt>
+              <dt class="text-caption text-medium-emphasis mb-1">Dispositivo / Navegador</dt>
               <dd class="text-caption text-break mb-0">{{ item.userAgent }}</dd>
             </div>
           </dl>
@@ -343,7 +343,7 @@ function formatJsonBlock(val: unknown): string {
                 Estado Anterior (Antes) vs. Estado Novo (Depois)
               </h3>
               <div class="text-caption text-medium-emphasis">
-                {{ diffRows.length }} campo(s) auditado(s) · {{ changedCount }} alteracao(oes)
+                {{ diffRows.length }} campo(s) auditado(s) · {{ changedCount }} alteração(ões)
               </div>
             </div>
 
@@ -361,7 +361,7 @@ function formatJsonBlock(val: unknown): string {
             v-if="visibleDiffRows.length === 0"
             class="text-body-2 text-medium-emphasis py-4 text-center"
           >
-            Nenhum snapshot estruturado (Antes/Depois) registrado neste evento.
+            Nenhum comparativo detalhado (Antes/Depois) registrado neste evento.
           </div>
 
           <div v-else class="d-flex flex-column ga-2">
@@ -402,12 +402,12 @@ function formatJsonBlock(val: unknown): string {
           </div>
         </div>
 
-        <!-- Payload JSON bruto sanitizado (opcional para auditoria tecnica) -->
+        <!-- Registro completo (opcional) -->
         <div class="potenza-card pa-4">
           <div class="d-flex align-center justify-space-between ga-2">
             <div class="d-flex align-center ga-2">
               <v-icon :icon="mdiCodeJson" size="18" color="secondary" aria-hidden="true" />
-              <span class="text-subtitle-2 font-weight-bold">Payload JSON Sanitizado (LGPD)</span>
+              <span class="text-subtitle-2 font-weight-bold">Dados Completos do Registro</span>
             </div>
             <v-btn
               size="small"
@@ -416,26 +416,26 @@ function formatJsonBlock(val: unknown): string {
               class="text-none"
               @click="showRawJson = !showRawJson"
             >
-              {{ showRawJson ? 'Ocultar JSON' : 'Exibir JSON' }}
+              {{ showRawJson ? 'Ocultar detalhes' : 'Exibir detalhes' }}
             </v-btn>
           </div>
 
           <div v-if="showRawJson" class="mt-3 d-flex flex-column ga-3">
             <div>
               <div class="text-caption font-weight-semibold text-medium-emphasis mb-1">
-                beforeJson
+                Estado anterior
               </div>
               <pre class="audit-json-pre mb-0">{{ formatJsonBlock(item.beforeJson) }}</pre>
             </div>
             <div>
               <div class="text-caption font-weight-semibold text-medium-emphasis mb-1">
-                afterJson
+                Estado novo
               </div>
               <pre class="audit-json-pre mb-0">{{ formatJsonBlock(item.afterJson) }}</pre>
             </div>
             <div v-if="item.metadataJson !== null">
               <div class="text-caption font-weight-semibold text-medium-emphasis mb-1">
-                metadataJson
+                Informações adicionais
               </div>
               <pre class="audit-json-pre mb-0">{{ formatJsonBlock(item.metadataJson) }}</pre>
             </div>
@@ -446,8 +446,7 @@ function formatJsonBlock(val: unknown): string {
           >
             <v-icon :icon="mdiShieldLockOutline" size="16" aria-hidden="true" />
             <span>
-              Registro append-only imutavel. Senhas, hashes e segredos sao redigidos
-              automaticamente.
+              Registro permanente de auditoria. Senhas e credenciais são protegidas automaticamente.
             </span>
           </div>
         </div>

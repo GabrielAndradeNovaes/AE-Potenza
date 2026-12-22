@@ -219,8 +219,8 @@ const kpiSummary = computed(() => {
       totalAmount: total,
       pendingAmount: total,
       paidAmount: '0.00',
-      subtitleTotal: `${previewData.value?.summary.eligibleOrdersCount ?? 0} O.S. elegiveis · ${previewData.value?.summary.vendorsCount ?? 0} vendedor(es)`,
-      subtitlePaid: 'Aguardando geracao do fechamento',
+      subtitleTotal: `${previewData.value?.summary.eligibleOrdersCount ?? 0} O.S. elegíveis · ${previewData.value?.summary.vendorsCount ?? 0} vendedor(es)`,
+      subtitlePaid: 'Aguardando geração do fechamento',
     };
   }
   return {
@@ -268,7 +268,7 @@ const createBatchMutation = useMutation({
   },
   onError: (err: unknown) => {
     uiStore.notify(
-      err instanceof ApiError ? err.detail : 'Nao foi possivel gerar o lote de fechamento.',
+      err instanceof ApiError ? err.detail : 'Não foi possível gerar o lote de fechamento.',
       'error',
     );
   },
@@ -285,7 +285,7 @@ const updateSettingsMutation = useMutation({
     settingsDialogOpen.value = false;
     settingsError.value = null;
     uiStore.notify(
-      'Parametros de comissao atualizados. Lotes anteriores preservam os percentuais historicos.',
+      'Parâmetros de comissão atualizados. Lotes anteriores preservam os percentuais históricos.',
       'success',
     );
     await Promise.all([
@@ -295,7 +295,7 @@ const updateSettingsMutation = useMutation({
   },
   onError: (err: unknown) => {
     settingsError.value =
-      err instanceof ApiError ? err.detail : 'Nao foi possivel atualizar os parametros.';
+      err instanceof ApiError ? err.detail : 'Não foi possível atualizar os parâmetros.';
   },
 });
 
@@ -305,7 +305,7 @@ function handleSaveCommissionSettings(): void {
   const veicCanonical = toCanonicalPercentageDecimal(settingsVeicPct.value);
   if (!acCanonical || !veicCanonical) {
     settingsError.value =
-      'Informe percentuais validos entre 0.00 e 100.00 (ate 2 casas decimais) para AC e Veiculos.';
+      'Informe percentuais válidos entre 0,00 e 100,00 (até 2 casas decimais) para AC e Veículos.';
     return;
   }
   updateSettingsMutation.mutate({
@@ -330,7 +330,7 @@ const markPaidMutation = useMutation({
     ]);
   },
   onError: (err: unknown) => {
-    payError.value = err instanceof ApiError ? err.detail : 'Nao foi possivel registrar o repasse.';
+    payError.value = err instanceof ApiError ? err.detail : 'Não foi possível registrar o repasse.';
   },
 });
 
@@ -351,7 +351,7 @@ const reverseMutation = useMutation({
   },
   onError: (err: unknown) => {
     reverseError.value =
-      err instanceof ApiError ? err.detail : 'Nao foi possivel estornar o repasse.';
+      err instanceof ApiError ? err.detail : 'Não foi possível estornar o repasse.';
   },
 });
 
@@ -378,7 +378,7 @@ async function copyPixKey(pixKey: string, vendorName: string): Promise<void> {
   try {
     await navigator.clipboard.writeText(pixKey);
     copiedPixKey.value = pixKey;
-    uiStore.notify(`Chave Pix de ${vendorName} copiada para a area de transferencia.`, 'success');
+    uiStore.notify(`Chave Pix de ${vendorName} copiada para a área de transferência.`, 'success');
     setTimeout(() => {
       if (copiedPixKey.value === pixKey) {
         copiedPixKey.value = null;
@@ -386,7 +386,7 @@ async function copyPixKey(pixKey: string, vendorName: string): Promise<void> {
     }, 2500);
   } catch {
     uiStore.notify(
-      'Nao foi possivel copiar automaticamente. Selecione a chave manualmente.',
+      'Não foi possível copiar automaticamente. Selecione a chave manualmente.',
       'warning',
     );
   }
@@ -413,10 +413,10 @@ async function handleExportPdf(): Promise<void> {
   exportingPdf.value = true;
   try {
     await downloadCommissionBatchPdf(batchDetail.value.id, batchDetail.value.referenceCode);
-    uiStore.notify('Relatorio Oficial de Comissoes & Pix (PDF) emitido com sucesso.', 'success');
+    uiStore.notify('Relatório Oficial de Comissões & Pix (PDF) emitido com sucesso.', 'success');
   } catch (err: unknown) {
     uiStore.notify(
-      err instanceof ApiError ? err.detail : 'Erro ao emitir relatorio oficial PDF.',
+      err instanceof ApiError ? err.detail : 'Erro ao emitir relatório oficial em PDF.',
       'error',
     );
   } finally {
@@ -427,7 +427,7 @@ async function handleExportPdf(): Promise<void> {
 const previewErrorMessage = computed(() => {
   if (!isPreviewError.value) return null;
   const err = previewErrorObj.value;
-  return err instanceof ApiError ? err.detail : 'Nao foi possivel carregar a previa de comissoes.';
+  return err instanceof ApiError ? err.detail : 'Não foi possível carregar a prévia de comissões.';
 });
 </script>
 
@@ -436,11 +436,11 @@ const previewErrorMessage = computed(() => {
     <div class="d-flex flex-wrap align-center justify-space-between ga-4 mb-5">
       <div>
         <h1 id="commissions-heading" class="text-h5 font-weight-bold mb-1">
-          Central de Comissoes &amp; Pix
+          Central de Comissões &amp; Pix
         </h1>
         <p class="text-body-2 text-medium-emphasis mb-0">
-          Fechamento consolidado multi-loja sobre O.S. concluidas de venda, usando snapshots
-          imutaveis de chave Pix.
+          Fechamento consolidado multi-loja sobre O.S. concluídas de venda, preservando a chave Pix
+          de cada ordem.
         </p>
       </div>
 
@@ -453,7 +453,7 @@ const previewErrorMessage = computed(() => {
           class="potenza-touch-target text-none"
           @click="openSettingsDialog"
         >
-          Parametros ({{ settings?.acPercentage ?? '5.00' }}% AC /
+          Parâmetros ({{ settings?.acPercentage ?? '5.00' }}% AC /
           {{ settings?.veicPercentage ?? '2.00' }}% Veic)
         </v-btn>
         <v-chip
@@ -464,7 +464,7 @@ const previewErrorMessage = computed(() => {
           :prepend-icon="mdiPercentOutline"
           class="font-weight-semibold tabular-nums"
         >
-          Padrao da rede: {{ settings?.acPercentage ?? '5.00' }}% AC /
+          Padrão da rede: {{ settings?.acPercentage ?? '5.00' }}% AC /
           {{ settings?.veicPercentage ?? '2.00' }}% Veic
         </v-chip>
         <v-btn
@@ -485,7 +485,7 @@ const previewErrorMessage = computed(() => {
         <v-card class="pa-5 h-100">
           <div class="d-flex align-center justify-space-between mb-2">
             <span class="text-caption text-medium-emphasis font-weight-semibold">
-              Total de Comissoes
+              Total de Comissões
             </span>
             <v-icon :icon="mdiCashMultiple" size="20" color="secondary" aria-hidden="true" />
           </div>
@@ -508,7 +508,7 @@ const previewErrorMessage = computed(() => {
             {{ formatMoney(kpiSummary.pendingAmount) }}
           </div>
           <div class="text-caption text-medium-emphasis">
-            Aguardando confirmacao financeira via Pix
+            Aguardando confirmação financeira via Pix
           </div>
         </v-card>
       </v-col>
@@ -537,10 +537,10 @@ const previewErrorMessage = computed(() => {
         color="primary"
         variant="outlined"
         class="flex-wrap commissions-mode-toggle"
-        aria-label="Alternar entre previa de fechamento e lotes gerados"
+        aria-label="Alternar entre prévia de fechamento e lotes gerados"
       >
         <v-btn value="preview" :prepend-icon="mdiPlusCircleOutline" class="text-none">
-          {{ mdAndUp ? 'Gerar Novo Fechamento (Previa)' : 'Previa' }}
+          {{ mdAndUp ? 'Gerar Novo Fechamento (Prévia)' : 'Prévia' }}
         </v-btn>
         <v-btn value="batches" :prepend-icon="mdiHistory" class="text-none">
           Lotes ({{ batchesList?.meta.total ?? 0 }})
@@ -559,20 +559,20 @@ const previewErrorMessage = computed(() => {
             variant="outlined"
             density="comfortable"
             class="flex-wrap commissions-mode-toggle"
-            aria-label="Selecionar periodo da previa"
+            aria-label="Selecionar período da prévia"
             @update:model-value="applyPeriodPreset($event as PeriodPreset)"
           >
-            <v-btn value="month" size="small" class="text-none">Mes Atual</v-btn>
-            <v-btn value="first-half" size="small" class="text-none">1a Quinz.</v-btn>
-            <v-btn value="second-half" size="small" class="text-none">2a Quinz.</v-btn>
-            <v-btn value="custom" size="small" class="text-none">Custom</v-btn>
+            <v-btn value="month" size="small" class="text-none">Mês Atual</v-btn>
+            <v-btn value="first-half" size="small" class="text-none">1ª Quinz.</v-btn>
+            <v-btn value="second-half" size="small" class="text-none">2ª Quinz.</v-btn>
+            <v-btn value="custom" size="small" class="text-none">Personalizado</v-btn>
           </v-btn-toggle>
 
           <div class="d-flex flex-wrap align-center ga-2 flex-grow-1 justify-md-end">
             <v-text-field
               v-model="startDate"
               type="date"
-              label="Inicio"
+              label="Início"
               density="compact"
               hide-details
               style="min-width: 135px; flex: 1 1 135px; max-width: 180px"
@@ -614,7 +614,7 @@ const previewErrorMessage = computed(() => {
           v-else-if="!previewData || previewData.vendors.length === 0"
           class="pa-8 text-center text-body-2 text-medium-emphasis"
         >
-          Nenhuma O.S. concluida do tipo VENDA pendente de fechamento neste periodo e escopo.
+          Nenhuma O.S. concluída do tipo VENDA pendente de fechamento neste período e filtro.
         </div>
         <!-- Mobile (< 960px): Cards com destaque para Copiar Chave Pix -->
         <div v-else-if="!mdAndUp" class="pa-3 d-flex flex-column ga-3">
@@ -693,12 +693,12 @@ const previewErrorMessage = computed(() => {
               <tr>
                 <th scope="col" style="width: 44px"><span class="sr-only">Detalhes</span></th>
                 <th scope="col">Vendedor</th>
-                <th scope="col">Papeis &amp; Lojas</th>
+                <th scope="col">Papéis &amp; Lojas</th>
                 <th scope="col">Regra Aplicada</th>
                 <th scope="col" class="text-right">O.S.</th>
                 <th scope="col" class="text-right">Base Bruta</th>
-                <th scope="col" class="text-right">Comissao</th>
-                <th scope="col">Chave Pix (Snapshot O.S.)</th>
+                <th scope="col" class="text-right">Comissão</th>
+                <th scope="col">Chave Pix</th>
               </tr>
             </thead>
             <tbody>
@@ -778,7 +778,7 @@ const previewErrorMessage = computed(() => {
                 >
                   <td colspan="8" class="pa-3">
                     <div class="text-caption font-weight-bold mb-2">
-                      Composicao das O.S. elegiveis ({{ vendor.allocations.length }} lancamento(s)):
+                      Composição das O.S. elegíveis ({{ vendor.allocations.length }} lançamento(s)):
                     </div>
                     <div class="d-flex flex-column ga-1">
                       <div
@@ -814,7 +814,7 @@ const previewErrorMessage = computed(() => {
             v-model="selectedBatchId"
             :items="batchSelectItems"
             :loading="isBatchesLoading"
-            label="Selecionar Lote Historico"
+            label="Selecionar Lote Histórico"
             density="compact"
             hide-details
             style="width: 100%; max-width: 560px"
@@ -834,7 +834,7 @@ const previewErrorMessage = computed(() => {
               class="potenza-touch-target text-none font-weight-semibold"
               @click="handleExportPdf"
             >
-              Emitir Relatorio Oficial (PDF)
+              Emitir Relatório Oficial (PDF)
             </v-btn>
             <v-btn
               color="secondary"
@@ -855,7 +855,7 @@ const previewErrorMessage = computed(() => {
           <v-skeleton-loader type="table" />
         </div>
         <div v-else-if="!batchDetail" class="pa-8 text-center text-body-2 text-medium-emphasis">
-          Nenhum lote de fechamento encontrado. Gere um fechamento na aba Previa.
+          Nenhum lote de fechamento encontrado. Gere um fechamento na aba Prévia.
         </div>
         <!-- Mobile (< 960px): Cards de repasse com 1 toque para Copiar Chave Pix e Marcar Pago -->
         <div v-else-if="!mdAndUp" class="pa-3 d-flex flex-column ga-3">
@@ -935,13 +935,13 @@ const previewErrorMessage = computed(() => {
               <tr>
                 <th scope="col" style="width: 44px"><span class="sr-only">Detalhes</span></th>
                 <th scope="col">Vendedor</th>
-                <th scope="col">Papeis &amp; Lojas</th>
+                <th scope="col">Papéis &amp; Lojas</th>
                 <th scope="col">Regra Aplicada</th>
                 <th scope="col" class="text-right">O.S. / Base</th>
-                <th scope="col" class="text-right">Comissao</th>
+                <th scope="col" class="text-right">Comissão</th>
                 <th scope="col">Chave Pix</th>
                 <th scope="col">Status</th>
-                <th scope="col" class="text-right">Acoes</th>
+                <th scope="col" class="text-right">Ações</th>
               </tr>
             </thead>
             <tbody>
@@ -962,7 +962,7 @@ const previewErrorMessage = computed(() => {
                       Ref.: {{ entry.paymentReference }}
                     </div>
                     <div v-else-if="entry.reversedReason" class="text-caption text-warning">
-                      Ultimo estorno: {{ entry.reversedReason }}
+                      Último estorno: {{ entry.reversedReason }}
                     </div>
                   </td>
                   <td>
@@ -1100,11 +1100,11 @@ const previewErrorMessage = computed(() => {
     >
       <v-card class="pa-6 potenza-drawer-scroll">
         <h2 id="commission-settings-title" class="text-h6 font-weight-bold mb-1">
-          Parametros de Comissao
+          Parâmetros de Comissão
         </h2>
         <p class="text-body-2 text-medium-emphasis mb-4">
-          Define os percentuais aplicados sobre o valor bruto em novos fechamentos. Lotes ja gerados
-          preservam seus percentuais historicos.
+          Define os percentuais aplicados sobre o valor bruto em novos fechamentos. Lotes já gerados
+          preservam seus percentuais históricos.
         </p>
 
         <v-alert v-if="settingsError" type="error" variant="tonal" class="mb-4" role="alert">
@@ -1134,7 +1134,7 @@ const previewErrorMessage = computed(() => {
           />
           <v-text-field
             :model-value="settingsVeicPct"
-            label="% Vendedor Veiculos (sobre valor bruto)"
+            label="% Vendedor Veículos (sobre valor bruto)"
             type="text"
             inputmode="decimal"
             maxlength="6"
@@ -1153,7 +1153,7 @@ const previewErrorMessage = computed(() => {
             @update:model-value="settingsVeicPct = sanitizePercentageInput(String($event ?? ''))"
           />
           <v-alert type="info" variant="tonal" density="compact" class="mb-4">
-            Politica vigente: O.S. do tipo <strong>CORTESIA</strong> possuem comissao zerada (0%).
+            Política vigente: O.S. do tipo <strong>CORTESIA</strong> possuem comissão zerada (0%).
           </v-alert>
 
           <div class="d-flex justify-end ga-2">
@@ -1161,7 +1161,7 @@ const previewErrorMessage = computed(() => {
               Cancelar
             </v-btn>
             <v-btn type="submit" color="primary" :loading="updateSettingsMutation.isPending.value">
-              Salvar Parametros
+              Salvar Parâmetros
             </v-btn>
           </div>
         </v-form>
@@ -1190,8 +1190,8 @@ const previewErrorMessage = computed(() => {
         <v-form @submit.prevent="markPaidMutation.mutate()">
           <v-text-field
             v-model="payReference"
-            label="Comprovante / Referencia Pix (opcional)"
-            placeholder="Ex.: E2E-20261215-001"
+            label="Comprovante / Referência Pix (opcional)"
+            placeholder="Ex.: COMP-20261215-001"
             maxlength="120"
             class="mb-4"
           />
@@ -1216,10 +1216,10 @@ const previewErrorMessage = computed(() => {
       <v-card v-if="reverseTarget" class="pa-6">
         <h2 id="reverse-entry-title" class="text-h6 font-weight-bold mb-1">Estornar Repasse</h2>
         <p class="text-body-2 text-medium-emphasis mb-4">
-          O lancamento de <strong>{{ reverseTarget.vendorName }}</strong> ({{
+          O lançamento de <strong>{{ reverseTarget.vendorName }}</strong> ({{
             formatMoney(reverseTarget.commissionAmount)
-          }}) retornara ao status <strong>PENDENTE</strong> com registro imutavel na trilha de
-          auditoria (sem exclusao fisica).
+          }}) retornará ao status <strong>Pendente</strong> com registro permanente na trilha de
+          auditoria.
         </p>
 
         <v-alert v-if="reverseError" type="error" variant="tonal" class="mb-4" role="alert">
@@ -1229,8 +1229,8 @@ const previewErrorMessage = computed(() => {
         <v-form @submit.prevent="reverseMutation.mutate()">
           <v-textarea
             v-model="reverseReason"
-            label="Motivo do estorno (obrigatorio)"
-            :hint="`Minimo de ${MIN_CANCELLATION_REASON_LENGTH} caracteres (${reverseReason.trim().length}/${MIN_CANCELLATION_REASON_LENGTH})`"
+            label="Motivo do estorno (obrigatório)"
+            :hint="`Mínimo de ${MIN_CANCELLATION_REASON_LENGTH} caracteres (${reverseReason.trim().length}/${MIN_CANCELLATION_REASON_LENGTH})`"
             persistent-hint
             rows="3"
             required

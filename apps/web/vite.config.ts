@@ -15,9 +15,9 @@ export default defineConfig({
       registerType: 'prompt',
       injectRegister: 'auto',
       manifest: {
-        name: 'Gestao de Servicos AE Potenza',
+        name: 'Gestão de Serviços AE Potenza',
         short_name: 'AE Potenza',
-        description: 'Plataforma corporativa multi-loja de agendamento, oficina e comissoes',
+        description: 'Plataforma corporativa multi-loja de agendamento, oficina e comissões',
         theme_color: '#0F172A',
         background_color: '#F8FAFC',
         display: 'standalone',

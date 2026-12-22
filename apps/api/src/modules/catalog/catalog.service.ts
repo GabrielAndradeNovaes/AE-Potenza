@@ -128,9 +128,9 @@ export class CatalogService {
       throw new DomainException({
         status: HttpStatus.CONFLICT,
         code: 'CATALOG_CODE_ALREADY_EXISTS',
-        title: 'Codigo de servico ja cadastrado',
-        detail: `Ja existe um servico no catalogo com o codigo ${code}.`,
-        errors: [{ field: 'code', message: 'Codigo ja em uso.' }],
+        title: 'Código de serviço já cadastrado',
+        detail: `Já existe um serviço no catálogo com o código ${code}.`,
+        errors: [{ field: 'code', message: 'Código já em uso.' }],
       });
     }
 
@@ -174,8 +174,8 @@ export class CatalogService {
       throw new DomainException({
         status: HttpStatus.NOT_FOUND,
         code: 'CATALOG_SERVICE_NOT_FOUND',
-        title: 'Servico nao encontrado',
-        detail: 'O servico informado nao existe no catalogo.',
+        title: 'Serviço não encontrado',
+        detail: 'O serviço informado não existe no catálogo.',
       });
     }
 
@@ -226,8 +226,8 @@ export class CatalogService {
       throw new DomainException({
         status: HttpStatus.NOT_FOUND,
         code: 'CATALOG_SERVICE_NOT_FOUND',
-        title: 'Servico nao encontrado',
-        detail: 'O servico informado nao existe no catalogo.',
+        title: 'Serviço não encontrado',
+        detail: 'O serviço informado não existe no catálogo.',
       });
     }
 

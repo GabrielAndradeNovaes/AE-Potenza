@@ -1060,7 +1060,7 @@ describe('Sprint 6 — Notificacoes ao Vendedor (<36h + Carro Pronto) & PDFs Ofi
     expect(testRes.body.enabled).toBe(true);
     expect(testRes.body.sentCount).toBeGreaterThanOrEqual(1);
     expect(sentPushes[0]!.payload.data.url).toBe('/orders');
-    expect(sentPushes[0]!.payload.body).toContain('veiculo pronto');
+    expect(sentPushes[0]!.payload.body).toContain('veículo pronto');
 
     await request(app.getHttpServer())
       .delete('/api/v1/notifications/subscriptions')

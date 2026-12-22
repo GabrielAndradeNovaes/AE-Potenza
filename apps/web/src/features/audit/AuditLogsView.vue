@@ -76,7 +76,7 @@ const headers = [
   { title: 'Unidade', key: 'storeName', sortable: false },
   { title: 'Evento', key: 'action', sortable: false },
   { title: 'Resumo', key: 'summary', sortable: false },
-  { title: 'Inspecao', key: 'inspect', sortable: false, align: 'end' as const },
+  { title: 'Inspeção', key: 'inspect', sortable: false, align: 'end' as const },
 ];
 
 const queryParams = computed(() => ({
@@ -156,7 +156,7 @@ async function handleExportCsv(): Promise<void> {
   exportingCsv.value = true;
   try {
     await exportAuditCsvApi(queryParams.value);
-    uiStore.notify('Trilha de auditoria exportada em CSV com protecao LGPD.', 'success');
+    uiStore.notify('Trilha de auditoria exportada em CSV com sucesso.', 'success');
   } catch (err: unknown) {
     uiStore.notify(
       err instanceof ApiError ? err.detail : 'Erro ao exportar trilha de auditoria CSV.',
@@ -179,11 +179,11 @@ function inspectAriaLabel(item: AuditLogItemDto): string {
     <div class="d-flex flex-wrap align-center justify-space-between ga-4 mb-5">
       <div>
         <h1 id="audit-heading" class="text-h5 font-weight-bold mb-1">
-          Trilha de Auditoria Imutavel
+          Trilha de Auditoria Imutável
         </h1>
         <p class="text-body-2 text-medium-emphasis mb-0">
-          Registro historico append-only de todas as operacoes criticas, aprovacoes, comissoes e
-          acessos no escopo das suas concessionarias.
+          Registro histórico permanente de todas as operações críticas, aprovações, comissões e
+          acessos das suas concessionárias.
         </p>
       </div>
 
@@ -214,7 +214,7 @@ function inspectAriaLabel(item: AuditLogItemDto): string {
     <div
       class="d-flex flex-wrap align-center ga-2 mb-4"
       role="group"
-      aria-label="Filtros rapidos de auditoria"
+      aria-label="Filtros rápidos de auditoria"
     >
       <v-btn
         v-for="chip in AUDIT_QUICK_CHIPS"
@@ -237,7 +237,7 @@ function inspectAriaLabel(item: AuditLogItemDto): string {
         <v-col cols="12" lg="4">
           <v-text-field
             v-model="search"
-            label="Buscar autor, e-mail, ID, acao ou termo"
+            label="Buscar autor, e-mail, código, ação ou termo"
             :prepend-inner-icon="mdiMagnify"
             clearable
             hide-details
@@ -261,7 +261,7 @@ function inspectAriaLabel(item: AuditLogItemDto): string {
           <v-select
             v-model="actionFilter"
             :items="AUDIT_ACTION_SELECT_ITEMS"
-            label="Acao"
+            label="Ação"
             hide-details
             density="compact"
             variant="outlined"
@@ -283,7 +283,7 @@ function inspectAriaLabel(item: AuditLogItemDto): string {
           <v-text-field
             v-model="startDate"
             type="date"
-            label="Data Inicial (SP)"
+            label="Data Inicial"
             hide-details
             density="compact"
             variant="outlined"
@@ -294,7 +294,7 @@ function inspectAriaLabel(item: AuditLogItemDto): string {
           <v-text-field
             v-model="endDate"
             type="date"
-            label="Data Final (SP)"
+            label="Data Final"
             hide-details
             density="compact"
             variant="outlined"
@@ -329,7 +329,7 @@ function inspectAriaLabel(item: AuditLogItemDto): string {
     <div v-else class="d-flex align-center ga-2 mb-4">
       <v-text-field
         v-model="search"
-        label="Buscar evento, autor ou ID"
+        label="Buscar evento, autor ou código"
         :prepend-inner-icon="mdiMagnify"
         clearable
         hide-details
@@ -342,7 +342,7 @@ function inspectAriaLabel(item: AuditLogItemDto): string {
         color="secondary"
         :prepend-icon="mdiFilterVariant"
         class="potenza-touch-target text-none"
-        aria-label="Abrir filtros avancados de auditoria"
+        aria-label="Abrir filtros avançados de auditoria"
         @click="mobileFiltersOpen = true"
       >
         Filtros
@@ -379,7 +379,7 @@ function inspectAriaLabel(item: AuditLogItemDto): string {
           :items-length="data?.pagination.total ?? 0"
           :loading="isLoading"
           :items-per-page-options="[10, 20, 50, 100]"
-          items-per-page-text="Eventos por pagina"
+          items-per-page-text="Eventos por página"
           no-data-text="Nenhum evento de auditoria encontrado para os filtros atuais."
           hover
           density="comfortable"
@@ -554,7 +554,7 @@ function inspectAriaLabel(item: AuditLogItemDto): string {
             Anterior
           </v-btn>
           <span class="text-caption font-weight-semibold tabular-nums">
-            Pagina {{ data.pagination.page }} de {{ data.pagination.totalPages }}
+            Página {{ data.pagination.page }} de {{ data.pagination.totalPages }}
           </span>
           <v-btn
             variant="outlined"
@@ -564,18 +564,18 @@ function inspectAriaLabel(item: AuditLogItemDto): string {
             class="potenza-touch-target text-none"
             @click="page = Math.min(data.pagination.totalPages, page + 1)"
           >
-            Proxima
+            Próxima
           </v-btn>
         </div>
       </div>
     </div>
 
-    <!-- Rodape informativo LGPD / Imutabilidade -->
+    <!-- Rodape informativo de Imutabilidade -->
     <div class="mt-4 d-flex align-center ga-2 text-caption text-medium-emphasis">
       <v-icon :icon="mdiShieldLockOutline" size="16" aria-hidden="true" />
       <span>
-        Trilha imutavel (append-only): alteracoes e exclusoes fisicas sao proibidas por politica
-        corporativa e banco de dados.
+        Trilha de auditoria imutável: alterações e exclusões de registros históricos não são
+        permitidas por política corporativa.
       </span>
     </div>
 
@@ -612,7 +612,7 @@ function inspectAriaLabel(item: AuditLogItemDto): string {
           <v-select
             v-model="actionFilter"
             :items="AUDIT_ACTION_SELECT_ITEMS"
-            label="Acao"
+            label="Ação"
             hide-details
             variant="outlined"
           />
@@ -626,14 +626,14 @@ function inspectAriaLabel(item: AuditLogItemDto): string {
           <v-text-field
             v-model="startDate"
             type="date"
-            label="Data Inicial (SP)"
+            label="Data Inicial"
             hide-details
             variant="outlined"
           />
           <v-text-field
             v-model="endDate"
             type="date"
-            label="Data Final (SP)"
+            label="Data Final"
             hide-details
             variant="outlined"
           />

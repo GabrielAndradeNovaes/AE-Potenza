@@ -76,8 +76,8 @@ export class AuthService {
       throw new DomainException({
         status: HttpStatus.UNAUTHORIZED,
         code: 'AUTH_INVALID_CREDENTIALS',
-        title: 'Credenciais invalidas',
-        detail: 'CPF/e-mail ou senha invalidos.',
+        title: 'Credenciais inválidas',
+        detail: 'CPF, e-mail ou senha inválidos.',
       });
     }
 
@@ -96,7 +96,8 @@ export class AuthService {
         status: HttpStatus.UNAUTHORIZED,
         code: 'AUTH_ACCOUNT_LOCKED',
         title: 'Conta temporariamente bloqueada',
-        detail: 'Muitas tentativas invalidas. Aguarde alguns minutos ou solicite reset ao Gestor.',
+        detail:
+          'Muitas tentativas inválidas. Aguarde alguns minutos ou solicite a redefinição de senha ao Gestor.',
       });
     }
 
@@ -136,10 +137,10 @@ export class AuthService {
       throw new DomainException({
         status: HttpStatus.UNAUTHORIZED,
         code: shouldLock ? 'AUTH_ACCOUNT_LOCKED' : 'AUTH_INVALID_CREDENTIALS',
-        title: shouldLock ? 'Conta temporariamente bloqueada' : 'Credenciais invalidas',
+        title: shouldLock ? 'Conta temporariamente bloqueada' : 'Credenciais inválidas',
         detail: shouldLock
-          ? 'Limite de tentativas atingido. Aguarde alguns minutos ou solicite reset ao Gestor.'
-          : 'CPF/e-mail ou senha invalidos.',
+          ? 'Limite de tentativas atingido. Aguarde alguns minutos ou solicite a redefinição de senha ao Gestor.'
+          : 'CPF, e-mail ou senha inválidos.',
       });
     }
 
@@ -205,8 +206,8 @@ export class AuthService {
       throw new DomainException({
         status: HttpStatus.UNAUTHORIZED,
         code: 'AUTH_INVALID_REFRESH_TOKEN',
-        title: 'Sessao expirada',
-        detail: 'Cookie de renovacao ausente. Faca login novamente.',
+        title: 'Sessão expirada',
+        detail: 'Sua sessão expirou. Faça login novamente.',
       });
     }
 
@@ -220,8 +221,8 @@ export class AuthService {
       throw new DomainException({
         status: HttpStatus.UNAUTHORIZED,
         code: 'AUTH_INVALID_REFRESH_TOKEN',
-        title: 'Sessao invalida',
-        detail: 'Token de renovacao nao encontrado. Faca login novamente.',
+        title: 'Sessão inválida',
+        detail: 'Sua sessão não é mais válida. Faça login novamente.',
       });
     }
 
@@ -255,9 +256,8 @@ export class AuthService {
       throw new DomainException({
         status: HttpStatus.UNAUTHORIZED,
         code: 'AUTH_REFRESH_REUSE_DETECTED',
-        title: 'Reuso de sessao detectado',
-        detail:
-          'Por seguranca, todas as sessoes desta familia foram revogadas. Faca login novamente.',
+        title: 'Sessão encerrada por segurança',
+        detail: 'Por segurança, todas as sessões ativas foram encerradas. Faça login novamente.',
       });
     }
 
@@ -273,8 +273,8 @@ export class AuthService {
       throw new DomainException({
         status: HttpStatus.UNAUTHORIZED,
         code: 'AUTH_INVALID_REFRESH_TOKEN',
-        title: 'Sessao expirada',
-        detail: 'Sua sessao expirou ou o usuario foi desativado.',
+        title: 'Sessão expirada',
+        detail: 'Sua sessão expirou ou o usuário foi desativado.',
       });
     }
 
@@ -368,13 +368,13 @@ export class AuthService {
       throw new DomainException({
         status: HttpStatus.UNPROCESSABLE_ENTITY,
         code: 'AUTH_WEAK_PASSWORD',
-        title: 'Senha fora da politica de seguranca',
+        title: 'Senha fora da política de segurança',
         detail:
-          'A nova senha deve conter no minimo 8 caracteres, incluindo letra maiuscula, minuscula e numero.',
+          'A nova senha deve conter no mínimo 8 caracteres, incluindo letra maiúscula, minúscula e número.',
         errors: [
           {
             field: 'newPassword',
-            message: 'Use ao menos 8 caracteres com maiuscula, minuscula e numero.',
+            message: 'Use ao menos 8 caracteres com maiúscula, minúscula e número.',
           },
         ],
       });
@@ -385,7 +385,7 @@ export class AuthService {
         status: HttpStatus.UNPROCESSABLE_ENTITY,
         code: 'AUTH_PASSWORD_REUSE_FORBIDDEN',
         title: 'Nova senha deve ser diferente',
-        detail: 'A nova senha nao pode ser igual a senha atual.',
+        detail: 'A nova senha não pode ser igual à senha atual.',
         errors: [{ field: 'newPassword', message: 'Escolha uma senha diferente da atual.' }],
       });
     }
@@ -395,7 +395,7 @@ export class AuthService {
       throw new DomainException({
         status: HttpStatus.UNAUTHORIZED,
         code: 'AUTH_USER_INACTIVE',
-        title: 'Usuario inativo',
+        title: 'Usuário inativo',
         detail: 'Conta inativa.',
       });
     }
@@ -406,7 +406,7 @@ export class AuthService {
         status: HttpStatus.UNPROCESSABLE_ENTITY,
         code: 'AUTH_INVALID_CURRENT_PASSWORD',
         title: 'Senha atual incorreta',
-        detail: 'A senha atual informada nao confere.',
+        detail: 'A senha atual informada não confere.',
         errors: [{ field: 'currentPassword', message: 'Senha atual incorreta.' }],
       });
     }

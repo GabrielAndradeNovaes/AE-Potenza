@@ -117,12 +117,12 @@ test.describe('05 — Tema Escuro Corporativo (potenzaDark), Persistencia via Co
 
     // 4. Inbox de Aprovacoes no Escuro
     await page.goto('/approvals');
-    await expect(page.getByRole('heading', { name: /Aprovacoes/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Aprovações/i })).toBeVisible();
     await expectZeroSeriousA11yViolations(page, 'Inbox Aprovacoes — Tema Escuro Desktop');
 
     // 5. Ordens de Servico + Drawer de Detalhes no Escuro
     await page.goto('/orders');
-    await expect(page.getByRole('heading', { name: /Ordens de Servico/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Ordens de Serviço/i })).toBeVisible();
     await expectZeroSeriousA11yViolations(page, 'Ordens de Servico — Tema Escuro Desktop');
 
     const detailBtn = page.getByRole('button', { name: /Ver detalhes da O\.S\./i }).first();
@@ -135,14 +135,14 @@ test.describe('05 — Tema Escuro Corporativo (potenzaDark), Persistencia via Co
 
     // 6. Patio Kanban no Escuro (Desktop)
     await page.goto('/board/geral');
-    await expect(page.getByRole('heading', { name: /Patio/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Pátio/i })).toBeVisible();
     await expect(page.locator('.v-btn--loading')).toHaveCount(0);
     await expectZeroSeriousA11yViolations(page, 'Patio Kanban — Tema Escuro Desktop');
 
     // 6b. Trilha de Auditoria Imutavel + Drawer de Inspecao no Escuro (Desktop)
     await page.goto('/audit');
     await expect(
-      page.getByRole('heading', { name: /Trilha de Auditoria Imutavel/i }),
+      page.getByRole('heading', { name: /Trilha de Auditoria Imutável/i }),
     ).toBeVisible();
     await expect(page.locator('.v-btn--loading')).toHaveCount(0);
     await expectZeroSeriousA11yViolations(page, 'Trilha de Auditoria — Tema Escuro Desktop');
@@ -152,7 +152,7 @@ test.describe('05 — Tema Escuro Corporativo (potenzaDark), Persistencia via Co
     await inspectBtnDark.click();
     await expect(page.getByRole('dialog')).toBeVisible();
     await expect(
-      page.getByRole('heading', { name: /Inspecao de Evento de Auditoria/i }),
+      page.getByRole('heading', { name: /Inspeção de Evento de Auditoria/i }),
     ).toBeVisible();
     await expectZeroSeriousA11yViolations(page, 'Drawer Inspecao Auditoria — Tema Escuro Desktop');
     await page.keyboard.press('Escape');
@@ -174,7 +174,7 @@ test.describe('05 — Tema Escuro Corporativo (potenzaDark), Persistencia via Co
     await expectZeroSeriousA11yViolations(page, 'Dashboard Mobile 390x844 — Tema Escuro');
 
     await page.goto('/board/geral');
-    await expect(page.getByRole('heading', { name: /Patio/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Pátio/i })).toBeVisible();
     await expect(page.locator('.v-btn--loading')).toHaveCount(0);
     await expect
       .poll(() =>
@@ -186,7 +186,7 @@ test.describe('05 — Tema Escuro Corporativo (potenzaDark), Persistencia via Co
     // 7b. Trilha de Auditoria Mobile (390x844) no Escuro: cards + zero overflow + WCAG AA
     await page.goto('/audit');
     await expect(
-      page.getByRole('heading', { name: /Trilha de Auditoria Imutavel/i }),
+      page.getByRole('heading', { name: /Trilha de Auditoria Imutável/i }),
     ).toBeVisible();
     await expect(page.locator('.v-btn--loading')).toHaveCount(0);
     await expect
@@ -217,7 +217,7 @@ test.describe('05 — Tema Escuro Corporativo (potenzaDark), Persistencia via Co
     // Desktop Tema Claro na Trilha de Auditoria + Drawer de Inspecao
     await page.setViewportSize({ width: 1440, height: 900 });
     await expect(
-      page.getByRole('heading', { name: /Trilha de Auditoria Imutavel/i }),
+      page.getByRole('heading', { name: /Trilha de Auditoria Imutável/i }),
     ).toBeVisible();
     await expectZeroSeriousA11yViolations(page, 'Trilha de Auditoria — Tema Claro Desktop');
     const inspectBtnLight = page.getByRole('button', { name: /Inspecionar evento/i }).first();

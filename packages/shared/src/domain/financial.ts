@@ -152,9 +152,9 @@ export function formatVendorCommissionRuleLabel(input: VendorCommissionRuleLabel
     return `${formatCentsToBrl(fixedCents)} / O.S.`;
   }
   if (input.defaultRatePercent) {
-    return `${formatPercentBrLabel(input.defaultRatePercent)} (Padrao)`;
+    return `${formatPercentBrLabel(input.defaultRatePercent)} (Padrão)`;
   }
-  return 'Padrao da Empresa';
+  return 'Padrão da Empresa';
 }
 
 export interface CalculateVendorCommissionInput {

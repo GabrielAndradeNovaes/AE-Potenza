@@ -46,14 +46,14 @@ const tabs = computed<BottomNavTab[]>(() => {
       },
       {
         id: 'approvals',
-        label: 'Aprovacoes',
+        label: 'Aprovações',
         icon: mdiBellAlertOutline,
         to: '/approvals',
         badgeCount: realtimeStore.pendingApprovalsCount,
       },
       {
         id: 'board-geral',
-        label: 'Patio',
+        label: 'Pátio',
         icon: mdiCarWash,
         to: '/board/geral',
       },
@@ -89,7 +89,7 @@ const tabs = computed<BottomNavTab[]>(() => {
       },
       {
         id: 'board-geral',
-        label: 'Patio',
+        label: 'Pátio',
         icon: mdiCarWash,
         to: '/board/geral',
       },
@@ -112,7 +112,7 @@ const tabs = computed<BottomNavTab[]>(() => {
   return [
     {
       id: 'board-geral',
-      label: 'Patio Geral',
+      label: 'Pátio Geral',
       icon: mdiCarWash,
       to: '/board/geral',
     },
@@ -155,7 +155,7 @@ function handleTabClick(tab: BottomNavTab): void {
 </script>
 
 <template>
-  <nav v-if="tabs.length > 0" class="potenza-bottom-nav" aria-label="Navegacao inferior mobile">
+  <nav v-if="tabs.length > 0" class="potenza-bottom-nav" aria-label="Navegação inferior mobile">
     <button
       v-for="tab in tabs"
       :key="tab.id"

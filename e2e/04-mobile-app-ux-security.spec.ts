@@ -59,15 +59,15 @@ test.describe('04 — Mobile App-like PWA UX, BottomNav RBAC, Seguranca e WCAG (
     await expectZeroBrowserStorageTokens(page);
 
     // 2. Validar Bottom Navigation exclusiva de GESTOR e alvos de toque >= 48px
-    const bottomNav = page.locator('nav[aria-label="Navegacao inferior mobile"]');
+    const bottomNav = page.locator('nav[aria-label="Navegação inferior mobile"]');
     await expect(bottomNav).toBeVisible();
     const gestorLabels = await bottomNav
       .locator('button .potenza-bottom-nav-label')
       .allTextContents();
     expect(gestorLabels.map((s) => s.trim())).toEqual([
       'Dashboard',
-      'Aprovacoes',
-      'Patio',
+      'Aprovações',
+      'Pátio',
       'Ordens',
       'Menu',
     ]);
@@ -103,17 +103,17 @@ test.describe('04 — Mobile App-like PWA UX, BottomNav RBAC, Seguranca e WCAG (
       .toBe(false);
 
     // 5. Aprovacoes Mobile
-    await bottomNav.getByRole('button', { name: /Aprovacoes/i }).click();
+    await bottomNav.getByRole('button', { name: /Aprovações/i }).click();
     await page.waitForURL('**/approvals', { timeout: 15_000 });
     await expectNoHorizontalOverflow(page, 'Aprovacoes Mobile 390x844');
 
     // 6. Patio Kanban Mobile: abas segmentadas (Aguardando / Em Aplicacao / Pronto) + WCAG AA
-    await bottomNav.getByRole('button', { name: /^Patio$/i }).click();
+    await bottomNav.getByRole('button', { name: /^Pátio$/i }).click();
     await page.waitForURL('**/board/geral', { timeout: 15_000 });
     await expectNoHorizontalOverflow(page, 'Patio Kanban Mobile 390x844');
-    const mobileTabs = page.getByRole('tablist', { name: /Filtrar fila do patio por status/i });
+    const mobileTabs = page.getByRole('tablist', { name: /Filtrar fila do pátio por status/i });
     await expect(mobileTabs).toBeVisible();
-    await mobileTabs.getByRole('tab', { name: /Em Aplicacao/i }).click();
+    await mobileTabs.getByRole('tab', { name: /Em Aplicação/i }).click();
     await mobileTabs.getByRole('tab', { name: /Pronto/i }).click();
     await mobileTabs.getByRole('tab', { name: /Aguardando/i }).click();
     await expectZeroSeriousA11yViolations(page, 'Patio Kanban Mobile 390x844');
@@ -130,9 +130,9 @@ test.describe('04 — Mobile App-like PWA UX, BottomNav RBAC, Seguranca e WCAG (
 
     // 8. Comissoes Mobile via Menu Drawer
     await bottomNav.getByRole('button', { name: /^Menu$/i }).click();
-    const drawer = page.locator('nav[aria-label="Navegacao principal AE Potenza"]');
+    const drawer = page.locator('nav[aria-label="Navegação principal AE Potenza"]');
     await expect(drawer).toBeVisible();
-    await drawer.getByText(/Comissoes & Pix/i).click();
+    await drawer.getByText(/Comissões & Pix/i).click();
     await page.waitForURL('**/commissions', { timeout: 15_000 });
     await expectNoHorizontalOverflow(page, 'Comissoes Mobile 390x844');
     await expectZeroSeriousA11yViolations(page, 'Comissoes Mobile 390x844');
@@ -203,7 +203,7 @@ test.describe('04 — Mobile App-like PWA UX, BottomNav RBAC, Seguranca e WCAG (
     await page.waitForURL((url) => !url.pathname.includes('/login'), { timeout: 15_000 });
     await expectNoHorizontalOverflow(page, 'Vendedor Home Android 360x800');
 
-    const bottomNav = page.locator('nav[aria-label="Navegacao inferior mobile"]');
+    const bottomNav = page.locator('nav[aria-label="Navegação inferior mobile"]');
     await expect(bottomNav).toBeVisible();
     const vendorLabels = await bottomNav
       .locator('button .potenza-bottom-nav-label')
@@ -211,7 +211,7 @@ test.describe('04 — Mobile App-like PWA UX, BottomNav RBAC, Seguranca e WCAG (
     expect(vendorLabels.map((s) => s.trim())).toEqual([
       'Agendar',
       'Ordens',
-      'Patio',
+      'Pátio',
       'Insulfilm',
       'Menu',
     ]);
@@ -222,7 +222,7 @@ test.describe('04 — Mobile App-like PWA UX, BottomNav RBAC, Seguranca e WCAG (
 
     // Clique na logo AE Potenza dentro do drawer mobile deve levar VENDEDOR para Home ('/', nunca /dashboard) e fechar o drawer
     await bottomNav.getByRole('button', { name: /^Menu$/i }).click();
-    const vendorDrawer = page.locator('nav[aria-label="Navegacao principal AE Potenza"]');
+    const vendorDrawer = page.locator('nav[aria-label="Navegação principal AE Potenza"]');
     await vendorDrawer.getByTestId('sidebar-brand-home-link').click();
     await page.waitForURL((url) => url.pathname === '/', { timeout: 15_000 });
     await expect
@@ -241,9 +241,9 @@ test.describe('04 — Mobile App-like PWA UX, BottomNav RBAC, Seguranca e WCAG (
     const installerLabels = await bottomNav
       .locator('button .potenza-bottom-nav-label')
       .allTextContents();
-    expect(installerLabels.map((s) => s.trim())).toEqual(['Patio Geral', 'Insulfilm', 'Conta']);
+    expect(installerLabels.map((s) => s.trim())).toEqual(['Pátio Geral', 'Insulfilm', 'Conta']);
 
-    await bottomNav.getByRole('button', { name: /^Patio Geral$/i }).click();
+    await bottomNav.getByRole('button', { name: /^Pátio Geral$/i }).click();
     await page.waitForURL('**/board/geral', { timeout: 15_000 });
     await expectNoHorizontalOverflow(page, 'Instalador Patio Android 360x800');
     await expectZeroSeriousA11yViolations(page, 'Instalador Patio Android 360x800');

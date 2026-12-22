@@ -296,8 +296,8 @@ export class ApprovalsService {
           throw new DomainException({
             status: HttpStatus.CONFLICT,
             code: 'IDEMPOTENCY_CONFLICT',
-            title: 'Conflito de idempotencia',
-            detail: 'A mesma Idempotency-Key foi enviada com dados diferentes.',
+            title: 'Operação duplicada',
+            detail: 'Esta solicitação já foi enviada anteriormente com dados diferentes.',
           });
         }
         return existingKey.responseBody as unknown as ApprovalDecisionResponseDto;
@@ -314,8 +314,8 @@ export class ApprovalsService {
       throw new DomainException({
         status: HttpStatus.NOT_FOUND,
         code: 'APPROVAL_NOT_FOUND',
-        title: 'Solicitacao nao encontrada',
-        detail: 'Nenhuma solicitacao de aprovacao encontrada para esta O.S.',
+        title: 'Solicitação não encontrada',
+        detail: 'Nenhuma solicitação de aprovação encontrada para esta O.S.',
       });
     }
 
@@ -324,8 +324,8 @@ export class ApprovalsService {
       throw new DomainException({
         status: HttpStatus.FORBIDDEN,
         code: 'STORE_SCOPE_FORBIDDEN',
-        title: 'Acesso negado a concessionaria',
-        detail: 'Voce nao possui permissao para aprovar ou recusar O.S. desta concessionaria.',
+        title: 'Acesso negado à concessionária',
+        detail: 'Você não possui permissão para aprovar ou recusar O.S. desta concessionária.',
       });
     }
 
@@ -336,8 +336,8 @@ export class ApprovalsService {
       throw new DomainException({
         status: HttpStatus.UNPROCESSABLE_ENTITY,
         code: 'APPROVAL_ALREADY_DECIDED',
-        title: 'Solicitacao ja analisada',
-        detail: 'Esta solicitacao de aprovacao ja foi decidida ou a O.S. nao aguarda aprovacao.',
+        title: 'Solicitação já analisada',
+        detail: 'Esta solicitação de aprovação já foi decidida ou a O.S. não aguarda aprovação.',
       });
     }
 
@@ -345,8 +345,9 @@ export class ApprovalsService {
       throw new DomainException({
         status: HttpStatus.CONFLICT,
         code: 'ORDER_VERSION_CONFLICT',
-        title: 'Conflito de concorrencia otimista',
-        detail: 'Esta O.S. foi atualizada por outro usuario. Atualize a Inbox antes de decidir.',
+        title: 'Ordem de Serviço desatualizada',
+        detail:
+          'Esta O.S. foi atualizada por outro usuário. Os dados foram recarregados para sua segurança.',
       });
     }
 
@@ -373,7 +374,7 @@ export class ApprovalsService {
         throw new DomainException({
           status: HttpStatus.CONFLICT,
           code: 'ORDER_VERSION_CONFLICT',
-          title: 'Conflito de concorrencia otimista',
+          title: 'Ordem de Serviço desatualizada',
           detail: 'Esta O.S. foi decidida simultaneamente por outro gestor.',
         });
       }

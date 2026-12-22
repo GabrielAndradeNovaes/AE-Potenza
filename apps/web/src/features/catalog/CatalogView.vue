@@ -91,8 +91,8 @@ onBeforeUnmount(() => {
 
 const categoryFilterItems = [
   { title: 'Todas as categorias', value: '' },
-  { title: 'GERAL (Patio & Estetica)', value: ServiceCategory.GERAL },
-  { title: 'INSULFILM (Peliculas)', value: ServiceCategory.INSULFILM },
+  { title: 'GERAL (Pátio & Estética)', value: ServiceCategory.GERAL },
+  { title: 'INSULFILM (Películas)', value: ServiceCategory.INSULFILM },
 ];
 
 const statusFilterItems = [
@@ -122,11 +122,11 @@ const createMutation = useMutation({
   mutationFn: (payload: CreateCatalogServicePayload) => createCatalogServiceApi(payload),
   onSuccess: async () => {
     dialogOpen.value = false;
-    uiStore.notify('Servico adicionado ao catalogo oficial.', 'success');
+    uiStore.notify('Serviço adicionado ao catálogo oficial.', 'success');
     await queryClient.invalidateQueries({ queryKey: ['catalog'] });
   },
   onError: (err: unknown) => {
-    formError.value = err instanceof ApiError ? err.detail : 'Erro ao criar servico.';
+    formError.value = err instanceof ApiError ? err.detail : 'Erro ao criar serviço.';
   },
 });
 
@@ -135,11 +135,11 @@ const updateMutation = useMutation({
     updateCatalogServiceApi(id, payload),
   onSuccess: async () => {
     dialogOpen.value = false;
-    uiStore.notify('Servico atualizado com sucesso.', 'success');
+    uiStore.notify('Serviço atualizado com sucesso.', 'success');
     await queryClient.invalidateQueries({ queryKey: ['catalog'] });
   },
   onError: (err: unknown) => {
-    formError.value = err instanceof ApiError ? err.detail : 'Erro ao atualizar servico.';
+    formError.value = err instanceof ApiError ? err.detail : 'Erro ao atualizar serviço.';
   },
 });
 
@@ -149,15 +149,15 @@ const toggleStatusMutation = useMutation({
   onSuccess: async (updated) => {
     uiStore.notify(
       updated.isActive
-        ? `Servico "${updated.name}" ativado.`
-        : `Servico "${updated.name}" desativado logicamente.`,
+        ? `Serviço "${updated.name}" ativado.`
+        : `Serviço "${updated.name}" desativado.`,
       updated.isActive ? 'success' : 'warning',
     );
     await queryClient.invalidateQueries({ queryKey: ['catalog'] });
   },
   onError: (err: unknown) => {
     uiStore.notify(
-      err instanceof ApiError ? err.detail : 'Nao foi possivel alterar status do servico.',
+      err instanceof ApiError ? err.detail : 'Não foi possível alterar o status do serviço.',
       'error',
     );
   },
@@ -191,18 +191,18 @@ function handleSave(): void {
   formError.value = null;
   const canonicalPrice = toCanonicalCurrencyDecimal(formPrice.value);
   if (!canonicalPrice) {
-    formError.value = 'Informe um preco-base decimal valido (>= 0, ate 2 casas, ex.: 450.00).';
+    formError.value = 'Informe um preço-base válido (ex.: 450.00).';
     return;
   }
   if (formName.value.trim().length < 3) {
-    formError.value = 'Informe o nome do servico (minimo 3 caracteres).';
+    formError.value = 'Informe o nome do serviço (mínimo 3 caracteres).';
     return;
   }
 
   const minutesDigits = sanitizeDigitsOnly(formMinutes.value, 4);
   const parsedMinutes = minutesDigits ? Number(minutesDigits) : 60;
   if (!Number.isInteger(parsedMinutes) || parsedMinutes < 5 || parsedMinutes > 2880) {
-    formError.value = 'Informe a duracao estimada entre 5 e 2880 minutos.';
+    formError.value = 'Informe a duração estimada entre 5 e 2880 minutos.';
     return;
   }
 
@@ -240,10 +240,10 @@ function formatMoney(decimal: string): string {
     <div class="d-flex flex-wrap align-center justify-space-between ga-4 mb-6">
       <div>
         <h1 id="catalog-heading" class="text-h5 font-weight-bold mb-1">
-          Catalogo Oficial de Servicos
+          Catálogo Oficial de Serviços
         </h1>
         <p class="text-body-2 text-medium-emphasis mb-0">
-          Gestao dos servicos automotivos (22 GERAL + 5 INSULFILM), roteamento de fila e preco-base.
+          Gestão dos serviços automotivos (22 GERAL + 5 INSULFILM), filas e preço-base.
         </p>
       </div>
 
@@ -253,7 +253,7 @@ function formatMoney(decimal: string): string {
         class="potenza-touch-target"
         @click="openCreateDialog"
       >
-        Novo Servico
+        Novo Serviço
       </v-btn>
     </div>
 
@@ -262,7 +262,7 @@ function formatMoney(decimal: string): string {
         <v-col cols="12" md="5">
           <v-text-field
             v-model="search"
-            label="Buscar por nome ou codigo"
+            label="Buscar por nome ou código"
             :prepend-inner-icon="mdiMagnify"
             density="compact"
             hide-details
@@ -293,7 +293,7 @@ function formatMoney(decimal: string): string {
             variant="outlined"
             color="secondary"
             :loading="isLoading"
-            aria-label="Recarregar catalogo"
+            aria-label="Recarregar catálogo"
             class="potenza-touch-target"
             @click="() => refetch()"
           />
@@ -304,7 +304,7 @@ function formatMoney(decimal: string): string {
     <div v-else class="d-flex align-center ga-2 mb-4">
       <v-text-field
         v-model="search"
-        label="Buscar servico ou codigo"
+        label="Buscar serviço ou código"
         :prepend-inner-icon="mdiMagnify"
         density="compact"
         hide-details
@@ -339,7 +339,7 @@ function formatMoney(decimal: string): string {
       class="mb-4"
       role="alert"
     >
-      {{ error instanceof ApiError ? error.detail : 'Erro ao carregar catalogo de servicos.' }}
+      {{ error instanceof ApiError ? error.detail : 'Erro ao carregar catálogo de serviços.' }}
     </v-alert>
 
     <v-card>
@@ -351,7 +351,7 @@ function formatMoney(decimal: string): string {
           v-if="!isLoading && (data?.data.length ?? 0) === 0"
           class="py-8 text-center text-body-2 text-medium-emphasis"
         >
-          Nenhum servico encontrado para os filtros aplicados.
+          Nenhum serviço encontrado para os filtros aplicados.
         </div>
         <div v-else class="d-flex flex-column ga-3">
           <article v-for="item in data?.data ?? []" :key="item.id" class="potenza-card pa-4">
@@ -422,19 +422,19 @@ function formatMoney(decimal: string): string {
         <v-table density="comfortable">
           <thead>
             <tr>
-              <th scope="col" class="text-left">Codigo</th>
-              <th scope="col" class="text-left">Servico</th>
+              <th scope="col" class="text-left">Código</th>
+              <th scope="col" class="text-left">Serviço</th>
               <th scope="col" class="text-left">Fila</th>
-              <th scope="col" class="text-right">Preco-Base</th>
+              <th scope="col" class="text-right">Preço-Base</th>
               <th scope="col" class="text-left">Status</th>
-              <th scope="col" class="text-right">Acoes</th>
+              <th scope="col" class="text-right">Ações</th>
             </tr>
           </thead>
 
           <tbody>
             <tr v-if="!isLoading && (data?.data.length ?? 0) === 0">
               <td colspan="6" class="text-center py-8 text-body-2 text-medium-emphasis">
-                Nenhum servico encontrado para os filtros aplicados.
+                Nenhum serviço encontrado para os filtros aplicados.
               </td>
             </tr>
 
@@ -506,7 +506,7 @@ function formatMoney(decimal: string): string {
 
       <div class="d-flex flex-wrap align-center justify-space-between ga-3 px-4 py-3">
         <span class="text-caption text-medium-emphasis tabular-nums">
-          Total: <strong>{{ data?.meta.total ?? 0 }}</strong> servico(s)
+          Total: <strong>{{ data?.meta.total ?? 0 }}</strong> serviço(s)
         </span>
         <v-pagination
           v-model="page"
@@ -528,7 +528,7 @@ function formatMoney(decimal: string): string {
       <v-card>
         <div class="d-flex align-center justify-space-between px-6 py-4 border-b">
           <h2 id="catalog-dialog-title" class="text-h6 font-weight-bold mb-0">
-            {{ editingService ? 'Editar Servico do Catalogo' : 'Novo Servico do Catalogo' }}
+            {{ editingService ? 'Editar Serviço do Catálogo' : 'Novo Serviço do Catálogo' }}
           </h2>
           <v-btn
             :icon="mdiClose"
@@ -557,7 +557,7 @@ function formatMoney(decimal: string): string {
               <v-col v-if="!editingService" cols="12" sm="4">
                 <v-text-field
                   :model-value="formCode"
-                  label="Codigo (opcional)"
+                  label="Código (opcional)"
                   placeholder="GER-23"
                   maxlength="32"
                   @input="
@@ -571,14 +571,14 @@ function formatMoney(decimal: string): string {
                 />
               </v-col>
               <v-col cols="12" :sm="editingService ? 12 : 8">
-                <v-text-field v-model="formName" label="Nome do Servico" required />
+                <v-text-field v-model="formName" label="Nome do Serviço" required />
               </v-col>
               <v-col cols="12" sm="6">
                 <v-select
                   v-model="formCategory"
                   :items="[
-                    { title: 'GERAL (Patio & Estetica)', value: ServiceCategory.GERAL },
-                    { title: 'INSULFILM (Peliculas)', value: ServiceCategory.INSULFILM },
+                    { title: 'GERAL (Pátio & Estética)', value: ServiceCategory.GERAL },
+                    { title: 'INSULFILM (Películas)', value: ServiceCategory.INSULFILM },
                   ]"
                   label="Fila Operacional"
                   required
@@ -587,7 +587,7 @@ function formatMoney(decimal: string): string {
               <v-col cols="12" sm="3">
                 <v-text-field
                   :model-value="formPrice"
-                  label="Preco-Base (R$)"
+                  label="Preço-Base (R$)"
                   placeholder="450.00"
                   type="text"
                   inputmode="decimal"
@@ -639,7 +639,7 @@ function formatMoney(decimal: string): string {
               <v-col cols="12">
                 <v-textarea
                   v-model="formDescription"
-                  label="Observacoes tecnicas (opcional)"
+                  label="Observações técnicas (opcional)"
                   rows="2"
                   auto-grow
                 />
@@ -660,7 +660,7 @@ function formatMoney(decimal: string): string {
             :loading="createMutation.isPending.value || updateMutation.isPending.value"
             class="potenza-touch-target"
           >
-            Salvar Servico
+            Salvar Serviço
           </v-btn>
         </div>
       </v-card>
@@ -677,7 +677,7 @@ function formatMoney(decimal: string): string {
       <v-card class="potenza-bottom-sheet-card">
         <div class="d-flex align-center justify-space-between px-5 py-4 border-b">
           <h2 id="catalog-mobile-filters-title" class="text-subtitle-1 font-weight-bold mb-0">
-            Filtrar Catalogo
+            Filtrar Catálogo
           </h2>
           <v-btn
             :icon="mdiClose"

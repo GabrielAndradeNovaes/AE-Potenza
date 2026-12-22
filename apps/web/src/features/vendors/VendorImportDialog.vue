@@ -62,7 +62,7 @@ async function handleDownloadTemplate(): Promise<void> {
     await downloadVendorTemplateCsvApi();
   } catch (err: unknown) {
     errorMessage.value =
-      err instanceof ApiError ? err.detail : 'Nao foi possivel baixar o modelo CSV.';
+      err instanceof ApiError ? err.detail : 'Não foi possível baixar o modelo CSV.';
   } finally {
     downloadingTemplate.value = false;
   }
@@ -107,11 +107,11 @@ async function handleImport(): Promise<void> {
           </v-avatar>
           <div>
             <h2 id="vendor-import-title" class="text-h6 font-weight-bold mb-0">
-              Importacao em Lote via CSV
+              Importação em Lote via CSV
             </h2>
             <p class="text-caption text-medium-emphasis mb-0">
-              Aceita <code>Nome;Categoria;Chave Pix;Loja</code> ou simplificado
-              <code>Nome;Chave Pix</code> (UTF-8).
+              Aceita <code>Nome;Categoria;Chave Pix;Loja</code> ou formato simplificado
+              <code>Nome;Chave Pix</code>.
             </p>
           </div>
         </div>
@@ -154,7 +154,7 @@ async function handleImport(): Promise<void> {
 
         <v-file-input
           v-model="selectedFiles"
-          label="Selecionar arquivo .csv (max 2 MB)"
+          label="Selecionar arquivo .csv (máx. 2 MB)"
           accept=".csv,text/csv"
           :prepend-icon="mdiUploadOutline"
           variant="outlined"
@@ -168,7 +168,7 @@ async function handleImport(): Promise<void> {
           <div class="d-flex align-center ga-2 mb-3">
             <v-icon :icon="mdiCheckCircleOutline" color="success" size="20" aria-hidden="true" />
             <span class="text-subtitle-2 font-weight-bold">
-              Resultado da Importacao ({{ report.totalLines }} linha(s) analisadas)
+              Resultado da Importação ({{ report.totalLines }} linha(s) analisadas)
             </span>
           </div>
 
@@ -227,7 +227,7 @@ async function handleImport(): Promise<void> {
           class="potenza-touch-target"
           @click="handleImport"
         >
-          Processar Importacao
+          Processar Importação
         </v-btn>
       </div>
     </v-card>

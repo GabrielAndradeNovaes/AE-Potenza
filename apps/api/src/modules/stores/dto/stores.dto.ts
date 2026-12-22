@@ -17,13 +17,13 @@ import {
 
 export class ListStoresQueryDto {
   @IsOptional()
-  @IsBooleanString({ message: 'includeInactive deve ser "true" ou "false".' })
+  @IsBooleanString({ message: 'Parâmetro de inativos inválido.' })
   includeInactive?: string;
 }
 
 export class CreateStoreDto {
   @IsOptional()
-  @IsUUID('4', { message: 'brandId deve ser um UUID valido.' })
+  @IsUUID('4', { message: 'Selecione uma bandeira válida.' })
   brandId?: string;
 
   @IsOptional()
@@ -31,7 +31,7 @@ export class CreateStoreDto {
   @MinLength(2)
   @MaxLength(24)
   @Matches(/^[A-Za-z0-9_-]+$/, {
-    message: 'Codigo da bandeira deve conter apenas letras, numeros, "_" ou "-".',
+    message: 'O código da bandeira deve conter apenas letras, números, "_" ou "-".',
   })
   newBrandCode?: string;
 
@@ -42,16 +42,16 @@ export class CreateStoreDto {
   newBrandName?: string;
 
   @IsString()
-  @IsNotEmpty({ message: 'Informe o codigo da loja (ex.: FIAT_NP).' })
+  @IsNotEmpty({ message: 'Informe o código da loja (ex.: FIAT_NP).' })
   @MinLength(2)
   @MaxLength(32)
   @Matches(/^[A-Za-z0-9_-]+$/, {
-    message: 'Codigo da loja deve conter apenas letras, numeros, "_" ou "-".',
+    message: 'O código da loja deve conter apenas letras, números, "_" ou "-".',
   })
   code!: string;
 
   @IsString()
-  @IsNotEmpty({ message: 'Informe o nome da concessionaria.' })
+  @IsNotEmpty({ message: 'Informe o nome da concessionária.' })
   @MinLength(2)
   @MaxLength(80)
   name!: string;
@@ -132,6 +132,6 @@ export class UpdateStoreDto {
 }
 
 export class UpdateStoreStatusDto {
-  @IsBoolean({ message: 'isActive deve ser booleano.' })
+  @IsBoolean({ message: 'Informe um status válido (ativo ou inativo).' })
   isActive!: boolean;
 }

@@ -44,7 +44,7 @@ async function handleSubmit(): Promise<void> {
     errorMessage.value =
       err instanceof ApiError
         ? err.detail
-        : 'Nao foi possivel conectar ao servidor. Tente novamente.';
+        : 'Não foi possível conectar ao servidor. Tente novamente.';
   } finally {
     loading.value = false;
   }
@@ -56,7 +56,7 @@ async function handleSubmit(): Promise<void> {
     <div class="mb-6">
       <h1 class="text-h5 font-weight-bold mb-1">Acesso Corporativo</h1>
       <p class="text-body-2 text-medium-emphasis mb-0">
-        Entre com seu CPF (apenas numeros ou formatado) ou e-mail corporativo.
+        Entre com seu CPF (apenas números ou formatado) ou e-mail corporativo.
       </p>
     </div>
 

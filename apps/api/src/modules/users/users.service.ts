@@ -137,9 +137,9 @@ export class UsersService {
       throw new DomainException({
         status: HttpStatus.UNPROCESSABLE_ENTITY,
         code: 'USER_INVALID_CPF',
-        title: 'CPF invalido',
-        detail: 'Informe um CPF valido com 11 digitos.',
-        errors: [{ field: 'cpf', message: 'CPF invalido.' }],
+        title: 'CPF inválido',
+        detail: 'Informe um CPF válido com 11 dígitos.',
+        errors: [{ field: 'cpf', message: 'CPF inválido.' }],
       });
     }
 
@@ -148,13 +148,13 @@ export class UsersService {
       throw new DomainException({
         status: HttpStatus.UNPROCESSABLE_ENTITY,
         code: 'AUTH_WEAK_PASSWORD',
-        title: 'Senha fora da politica de seguranca',
+        title: 'Senha fora da política de segurança',
         detail:
-          'A senha inicial deve ter minimo 8 caracteres, letra maiuscula, minuscula e numero.',
+          'A senha inicial deve ter no mínimo 8 caracteres, com letra maiúscula, minúscula e número.',
         errors: [
           {
             field: 'password',
-            message: 'Use ao menos 8 caracteres com maiuscula, minuscula e numero.',
+            message: 'Use ao menos 8 caracteres com maiúscula, minúscula e número.',
           },
         ],
       });
@@ -165,8 +165,8 @@ export class UsersService {
       throw new DomainException({
         status: HttpStatus.UNPROCESSABLE_ENTITY,
         code: 'USER_STORES_REQUIRED',
-        title: 'Concessionaria obrigatoria',
-        detail: 'Selecione ao menos uma concessionaria ou ative acesso a todas as lojas.',
+        title: 'Concessionária obrigatória',
+        detail: 'Selecione ao menos uma concessionária ou ative o acesso a todas as lojas.',
         errors: [{ field: 'storeIds', message: 'Selecione ao menos uma loja.' }],
       });
     }
@@ -187,14 +187,14 @@ export class UsersService {
       throw new DomainException({
         status: HttpStatus.CONFLICT,
         code: isCpfConflict ? 'USER_CPF_ALREADY_EXISTS' : 'USER_EMAIL_ALREADY_EXISTS',
-        title: isCpfConflict ? 'CPF ja cadastrado' : 'E-mail ja cadastrado',
+        title: isCpfConflict ? 'CPF já cadastrado' : 'E-mail já cadastrado',
         detail: isCpfConflict
-          ? 'Ja existe um colaborador cadastrado com este CPF.'
-          : 'Ja existe um colaborador cadastrado com este e-mail.',
+          ? 'Já existe um colaborador cadastrado com este CPF.'
+          : 'Já existe um colaborador cadastrado com este e-mail.',
         errors: [
           {
             field: isCpfConflict ? 'cpf' : 'email',
-            message: isCpfConflict ? 'CPF ja em uso.' : 'E-mail ja em uso.',
+            message: isCpfConflict ? 'CPF já em uso.' : 'E-mail já em uso.',
           },
         ],
       });
@@ -269,8 +269,8 @@ export class UsersService {
       throw new DomainException({
         status: HttpStatus.UNPROCESSABLE_ENTITY,
         code: 'USER_STORES_REQUIRED',
-        title: 'Concessionaria obrigatoria',
-        detail: 'Selecione ao menos uma concessionaria ou ative acesso a todas as lojas.',
+        title: 'Concessionária obrigatória',
+        detail: 'Selecione ao menos uma concessionária ou ative o acesso a todas as lojas.',
         errors: [{ field: 'storeIds', message: 'Selecione ao menos uma loja.' }],
       });
     }
@@ -288,9 +288,9 @@ export class UsersService {
         throw new DomainException({
           status: HttpStatus.CONFLICT,
           code: 'USER_EMAIL_ALREADY_EXISTS',
-          title: 'E-mail ja cadastrado',
-          detail: 'Ja existe outro colaborador cadastrado com este e-mail.',
-          errors: [{ field: 'email', message: 'E-mail ja em uso.' }],
+          title: 'E-mail já cadastrado',
+          detail: 'Já existe outro colaborador cadastrado com este e-mail.',
+          errors: [{ field: 'email', message: 'E-mail já em uso.' }],
         });
       }
     }
@@ -358,8 +358,8 @@ export class UsersService {
       throw new DomainException({
         status: HttpStatus.UNPROCESSABLE_ENTITY,
         code: 'USER_CANNOT_DEACTIVATE_SELF',
-        title: 'Operacao nao permitida',
-        detail: 'Voce nao pode desativar sua propria conta ativa.',
+        title: 'Operação não permitida',
+        detail: 'Você não pode desativar sua própria conta ativa.',
       });
     }
 
@@ -416,13 +416,13 @@ export class UsersService {
       throw new DomainException({
         status: HttpStatus.UNPROCESSABLE_ENTITY,
         code: 'AUTH_WEAK_PASSWORD',
-        title: 'Senha fora da politica de seguranca',
+        title: 'Senha fora da política de segurança',
         detail:
-          'A senha temporaria deve ter minimo 8 caracteres, letra maiuscula, minuscula e numero.',
+          'A senha temporária deve ter no mínimo 8 caracteres, com letra maiúscula, minúscula e número.',
         errors: [
           {
             field: 'newPassword',
-            message: 'Use ao menos 8 caracteres com maiuscula, minuscula e numero.',
+            message: 'Use ao menos 8 caracteres com maiúscula, minúscula e número.',
           },
         ],
       });
@@ -473,8 +473,8 @@ export class UsersService {
       throw new DomainException({
         status: HttpStatus.NOT_FOUND,
         code: 'USER_NOT_FOUND',
-        title: 'Usuario nao encontrado',
-        detail: 'O colaborador informado nao foi encontrado.',
+        title: 'Usuário não encontrado',
+        detail: 'O colaborador informado não foi encontrado.',
       });
     }
     return user;
@@ -493,8 +493,8 @@ export class UsersService {
       throw new DomainException({
         status: HttpStatus.FORBIDDEN,
         code: 'STORE_SCOPE_FORBIDDEN',
-        title: 'Escopo global restrito',
-        detail: 'Somente um Gestor Global pode conceder acesso a todas as 16 concessionarias.',
+        title: 'Acesso global restrito',
+        detail: 'Somente um Gestor Global pode conceder acesso a todas as 16 concessionárias.',
       });
     }
 
@@ -504,8 +504,8 @@ export class UsersService {
         throw new DomainException({
           status: HttpStatus.FORBIDDEN,
           code: 'STORE_SCOPE_FORBIDDEN',
-          title: 'Concessionaria fora do seu escopo',
-          detail: 'Voce nao pode vincular colaboradores a concessionarias fora do seu escopo.',
+          title: 'Concessionária fora do seu acesso',
+          detail: 'Você não pode vincular colaboradores a concessionárias fora da sua permissão.',
         });
       }
     }
@@ -524,7 +524,7 @@ export class UsersService {
         status: HttpStatus.FORBIDDEN,
         code: 'STORE_SCOPE_FORBIDDEN',
         title: 'Acesso negado ao colaborador',
-        detail: 'Gestores regionais nao podem visualizar ou gerenciar usuarios globais.',
+        detail: 'Gestores regionais não podem visualizar ou gerenciar usuários globais.',
       });
     }
 
@@ -535,7 +535,7 @@ export class UsersService {
         status: HttpStatus.FORBIDDEN,
         code: 'STORE_SCOPE_FORBIDDEN',
         title: 'Acesso negado ao colaborador',
-        detail: 'O colaborador pertence a concessionarias fora do seu escopo de gestao.',
+        detail: 'O colaborador pertence a concessionárias fora da sua área de gestão.',
       });
     }
   }
@@ -554,10 +554,10 @@ export class UsersService {
       throw new DomainException({
         status: HttpStatus.UNPROCESSABLE_ENTITY,
         code: 'INVALID_STORE_IDS',
-        title: 'Concessionaria invalida',
-        detail: 'Uma ou mais concessionarias informadas nao existem ou estao inativas.',
+        title: 'Concessionária inválida',
+        detail: 'Uma ou mais concessionárias informadas não existem ou estão inativas.',
         errors: [
-          { field: 'storeIds', message: 'Selecione apenas concessionarias ativas validas.' },
+          { field: 'storeIds', message: 'Selecione apenas concessionárias ativas válidas.' },
         ],
       });
     }

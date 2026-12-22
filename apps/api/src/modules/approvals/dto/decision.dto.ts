@@ -4,7 +4,7 @@ import { IsInt, IsOptional, IsString, MaxLength, Min, MinLength } from 'class-va
 
 export class ApproveOrderDto {
   @Type(() => Number)
-  @IsInt({ message: 'Informe a versao atual da O.S.' })
+  @IsInt({ message: 'Informe a versão atual da O.S.' })
   @Min(1)
   version!: number;
 
@@ -17,14 +17,14 @@ export class ApproveOrderDto {
 
 export class RejectOrderDto {
   @Type(() => Number)
-  @IsInt({ message: 'Informe a versao atual da O.S.' })
+  @IsInt({ message: 'Informe a versão atual da O.S.' })
   @Min(1)
   version!: number;
 
   @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
   @IsString({ message: 'Informe o motivo da recusa.' })
   @MinLength(MIN_CANCELLATION_REASON_LENGTH, {
-    message: `O motivo da recusa deve ter no minimo ${MIN_CANCELLATION_REASON_LENGTH} caracteres.`,
+    message: `O motivo da recusa deve ter no mínimo ${MIN_CANCELLATION_REASON_LENGTH} caracteres.`,
   })
   @MaxLength(1000)
   decisionNotes!: string;

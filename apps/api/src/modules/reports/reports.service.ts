@@ -72,8 +72,8 @@ export class ReportsService {
       throw new DomainException({
         status: HttpStatus.FORBIDDEN,
         code: 'STORE_SCOPE_FORBIDDEN',
-        title: 'Acesso negado a concessionaria',
-        detail: 'Voce nao possui permissao para consultar indicadores desta concessionaria.',
+        title: 'Acesso negado à concessionária',
+        detail: 'Você não possui permissão para consultar indicadores desta concessionária.',
       });
     }
 
@@ -86,8 +86,8 @@ export class ReportsService {
       throw new DomainException({
         status: HttpStatus.UNPROCESSABLE_ENTITY,
         code: 'REPORT_INVALID_DATE_RANGE',
-        title: 'Periodo invalido',
-        detail: 'A data final (endDate) deve ser igual ou posterior a data inicial (startDate).',
+        title: 'Período inválido',
+        detail: 'A data final deve ser igual ou posterior à data inicial.',
       });
     }
 

@@ -42,6 +42,7 @@ import { useRealtimeStore } from '@/stores/realtime.store';
 import { useScopeStore } from '@/stores/scope.store';
 import { useThemeStore } from '@/stores/theme.store';
 import { useUiStore } from '@/stores/ui.store';
+import { resolveRealtimeIndicatorState } from '@/utils/realtime-indicator';
 
 const route = useRoute();
 const router = useRouter();
@@ -72,6 +73,33 @@ const viewMode = ref<'kanban' | 'list'>('kanban');
 const mobileStatusTab = ref<'pending' | 'inProgress' | 'done'>('pending');
 const dateFilter = ref('');
 const search = ref('');
+const isOnline = ref(typeof navigator !== 'undefined' ? navigator.onLine : true);
+
+const tvRealtimeIndicator = computed(() =>
+  resolveRealtimeIndicatorState({
+    isAuthenticated: Boolean(authStore.user),
+    isOnline: isOnline.value,
+    status: realtimeStore.status,
+    alwaysShowWhenConnected: true,
+  }),
+);
+
+const boardRealtimeIndicator = computed(() =>
+  resolveRealtimeIndicatorState({
+    isAuthenticated: Boolean(authStore.user),
+    isOnline: isOnline.value,
+    status: realtimeStore.status,
+    alwaysShowWhenConnected: false,
+  }),
+);
+
+function handleOnline(): void {
+  isOnline.value = true;
+}
+
+function handleOffline(): void {
+  isOnline.value = false;
+}
 
 // Relogio ao vivo para Modo TV Oficina (America/Sao_Paulo)
 const clockText = ref('');
@@ -98,11 +126,15 @@ onMounted(() => {
   updateClock();
   clockInterval = setInterval(updateClock, 1000);
   window.addEventListener('keydown', handleKeydown);
+  window.addEventListener('online', handleOnline);
+  window.addEventListener('offline', handleOffline);
 });
 
 onUnmounted(() => {
   if (clockInterval) clearInterval(clockInterval);
   window.removeEventListener('keydown', handleKeydown);
+  window.removeEventListener('online', handleOnline);
+  window.removeEventListener('offline', handleOffline);
 });
 
 const canOperate = computed(
@@ -337,13 +369,17 @@ const activeMobileColumn = computed(
         </v-btn-toggle>
 
         <v-chip
+          v-if="tvRealtimeIndicator.visible"
           size="small"
-          :color="realtimeStore.status === 'connected' ? 'success' : 'warning'"
-          :prepend-icon="realtimeStore.status === 'connected' ? mdiWifi : mdiWifiOff"
+          :color="tvRealtimeIndicator.tone"
+          :prepend-icon="tvRealtimeIndicator.connected ? mdiWifi : mdiWifiOff"
           variant="flat"
           class="font-weight-bold"
+          role="status"
+          aria-live="polite"
+          data-testid="tv-connection-status"
         >
-          {{ realtimeStore.status === 'connected' ? 'AO VIVO' : 'RECONECTANDO' }}
+          {{ tvRealtimeIndicator.label }}
         </v-chip>
 
         <div class="tv-clock tabular-nums">{{ clockText }}</div>
@@ -439,13 +475,17 @@ const activeMobileColumn = computed(
             }}
           </h1>
           <v-chip
+            v-if="boardRealtimeIndicator.visible"
             size="x-small"
-            :color="realtimeStore.status === 'connected' ? 'success' : 'warning'"
-            :prepend-icon="realtimeStore.status === 'connected' ? mdiWifi : mdiWifiOff"
+            color="warning"
+            :prepend-icon="mdiWifiOff"
             variant="tonal"
             class="font-weight-semibold"
+            role="status"
+            aria-live="polite"
+            data-testid="board-connection-status"
           >
-            {{ realtimeStore.status === 'connected' ? 'Ao vivo' : 'Reconectando' }}
+            {{ boardRealtimeIndicator.label }}
           </v-chip>
         </div>
         <p class="text-body-2 text-medium-emphasis mb-0">

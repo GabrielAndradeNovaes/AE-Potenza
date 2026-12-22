@@ -63,6 +63,9 @@ test.describe('05 — Tema Escuro Corporativo (potenzaDark), Persistencia via Co
     await expectDarkModeActive(page);
     await expectZeroBrowserStorage(page);
     await expect(page.getByRole('heading', { name: /Dashboard Executivo/i })).toBeVisible();
+    // Quando conectado, o selo "Ao vivo" fica oculto na Topbar para reduzir ruido visual
+    await expect(page.getByTestId('topbar-connection-status')).toHaveCount(0);
+    await expect(page.locator('header[role="banner"]').getByText(/Ao vivo/i)).toHaveCount(0);
     await expectZeroSeriousA11yViolations(page, 'Dashboard Executivo — Tema Escuro Desktop');
 
     // 3b. Valida filtro Personalizado no Dashboard: mantem ativo, bloqueia data invertida sem chamar API, aplica periodo customizado valido
@@ -133,11 +136,22 @@ test.describe('05 — Tema Escuro Corporativo (potenzaDark), Persistencia via Co
       await page.keyboard.press('Escape');
     }
 
-    // 6. Patio Kanban no Escuro (Desktop)
+    // 6. Patio Kanban no Escuro (Desktop): selo oculto no modo normal, visivel exclusivamente no Modo TV Oficina
     await page.goto('/board/geral');
     await expect(page.getByRole('heading', { name: /Pátio/i })).toBeVisible();
     await expect(page.locator('.v-btn--loading')).toHaveCount(0);
+    await expect(page.getByTestId('board-connection-status')).toHaveCount(0);
+    await expect(page.getByTestId('topbar-connection-status')).toHaveCount(0);
     await expectZeroSeriousA11yViolations(page, 'Patio Kanban — Tema Escuro Desktop');
+
+    // Modo TV Oficina: mantem o selo "Ao vivo" visivel e acessivel
+    await page.getByRole('button', { name: /Modo TV Oficina/i }).click();
+    const tvStatusChip = page.getByTestId('tv-connection-status');
+    await expect(tvStatusChip).toBeVisible();
+    await expect(tvStatusChip).toContainText(/Ao vivo/i);
+    await expectZeroSeriousA11yViolations(page, 'Modo TV Oficina — Tema Escuro Desktop');
+    await page.getByRole('button', { name: /Sair do Modo TV/i }).click();
+    await expect(page.getByTestId('tv-connection-status')).toHaveCount(0);
 
     // 6b. Trilha de Auditoria Imutavel + Drawer de Inspecao no Escuro (Desktop)
     await page.goto('/audit');

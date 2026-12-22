@@ -79,7 +79,9 @@ test.describe('04 — Mobile App-like PWA UX, BottomNav RBAC, Seguranca e WCAG (
       );
     expect(minButtonHeight).toBeGreaterThanOrEqual(48);
 
-    // 3. Dashboard Mobile: zero overflow + WCAG AA
+    // 3. Dashboard Mobile: zero overflow + selo "Ao vivo" oculto quando conectado + WCAG AA
+    await expect(page.getByTestId('mobile-connection-status')).toHaveCount(0);
+    await expect(page.locator('header[role="banner"]').getByText(/Ao vivo/i)).toHaveCount(0);
     await expectNoHorizontalOverflow(page, 'Dashboard Mobile 390x844');
     await expectZeroSeriousA11yViolations(page, 'Dashboard Mobile 390x844');
 

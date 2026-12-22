@@ -14,7 +14,6 @@ import {
   mdiUpdate,
   mdiWeatherNight,
   mdiWhiteBalanceSunny,
-  mdiWifi,
   mdiWifiOff,
 } from '@mdi/js';
 import { UserRole } from '@potenza/shared';
@@ -30,6 +29,7 @@ import { useRealtimeStore } from '@/stores/realtime.store';
 import { ALL_SCOPE_VALUE, useScopeStore } from '@/stores/scope.store';
 import { type ThemePreference, useThemeStore } from '@/stores/theme.store';
 import { useUiStore } from '@/stores/ui.store';
+import { resolveRealtimeIndicatorState } from '@/utils/realtime-indicator';
 import { sanitizeRedirectPath } from '@/utils/redirect';
 import MobileBottomNav from './MobileBottomNav.vue';
 import MobileScopeSheet from './MobileScopeSheet.vue';
@@ -209,7 +209,14 @@ const selectedStoreModel = computed({
   set: (val: string) => scopeStore.setStore(val),
 });
 
-const isRealtimeLive = computed(() => isOnline.value && realtimeStore.status === 'connected');
+const topbarRealtimeIndicator = computed(() =>
+  resolveRealtimeIndicatorState({
+    isAuthenticated: Boolean(authStore.user),
+    isOnline: isOnline.value,
+    status: realtimeStore.status,
+    alwaysShowWhenConnected: false,
+  }),
+);
 
 async function handleLogout(): Promise<void> {
   await authStore.logout();
@@ -485,30 +492,20 @@ async function handleVoluntaryPasswordChange(): Promise<void> {
       </v-btn>
 
       <div class="d-flex align-center ga-1 ga-sm-2 mr-1 mr-sm-2">
-        <!-- Desktop: chip completo de status realtime -->
+        <!-- Desktop: exibe selo discreto somente quando desconectado ou reconectando -->
         <v-chip
-          v-if="mdAndUp"
+          v-if="mdAndUp && topbarRealtimeIndicator.visible"
           size="x-small"
-          :color="isRealtimeLive ? 'success' : 'warning'"
-          :prepend-icon="isRealtimeLive ? mdiWifi : mdiWifiOff"
+          color="warning"
+          :prepend-icon="mdiWifiOff"
           variant="tonal"
           class="font-weight-semibold"
-        >
-          {{ !isOnline ? 'Offline' : isRealtimeLive ? 'Ao vivo' : 'Reconectando' }}
-        </v-chip>
-
-        <!-- Mobile: indicador compacto sem sobreposicao -->
-        <span
-          v-else
-          class="mobile-conn-indicator"
-          :class="isRealtimeLive ? 'is-live' : 'is-offline'"
           role="status"
-          :aria-label="
-            !isOnline ? 'Offline' : isRealtimeLive ? 'Conectado ao vivo' : 'Reconectando'
-          "
+          aria-live="polite"
+          data-testid="topbar-connection-status"
         >
-          <v-icon :icon="isRealtimeLive ? mdiWifi : mdiWifiOff" size="16" aria-hidden="true" />
-        </span>
+          {{ topbarRealtimeIndicator.label }}
+        </v-chip>
 
         <!-- Alternancia rapida Claro / Escuro (Desktop e Mobile) -->
         <v-btn
@@ -630,9 +627,22 @@ async function handleVoluntaryPasswordChange(): Promise<void> {
         class="offline-banner px-4 py-2 d-flex align-center justify-center ga-2 text-caption font-weight-semibold"
         role="status"
         aria-live="assertive"
+        data-testid="offline-banner"
       >
         <v-icon :icon="mdiWifiOff" size="16" aria-hidden="true" />
         <span>Sem conexão com a internet — reconectando automaticamente</span>
+      </div>
+
+      <!-- Mobile: aviso discreto quando o aparelho tem internet mas o tempo real esta reconectando -->
+      <div
+        v-else-if="!mdAndUp && topbarRealtimeIndicator.visible"
+        class="realtime-reconnect-banner px-4 py-1 d-flex align-center justify-center ga-2 text-caption font-weight-semibold"
+        role="status"
+        aria-live="polite"
+        data-testid="mobile-connection-status"
+      >
+        <v-icon :icon="mdiWifiOff" size="16" aria-hidden="true" />
+        <span>{{ topbarRealtimeIndicator.label }}</span>
       </div>
 
       <!-- Banner discreto de atualizacao segura do aplicativo (nao interrompe formularios) -->
@@ -845,23 +855,10 @@ async function handleVoluntaryPasswordChange(): Promise<void> {
   display: inline-block;
 }
 
-.mobile-conn-indicator {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 9999px;
-}
-
-.mobile-conn-indicator.is-live {
-  background-color: var(--potenza-live-bg);
-  color: var(--potenza-live-fg);
-}
-
-.mobile-conn-indicator.is-offline {
+.realtime-reconnect-banner {
   background-color: var(--potenza-offline-bg);
   color: var(--potenza-offline-fg);
+  border-bottom: 1px solid var(--potenza-border);
 }
 
 .offline-banner {
